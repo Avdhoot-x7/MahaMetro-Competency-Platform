@@ -3,166 +3,175 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="_csrf" th:content="${_csrf != null ? _csrf.token : ''}">
+  <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
   <title>Sign in - Maha Metro Competency Portal</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
-  <style>
-    body { margin:0; min-height:100vh; background:#eef2f7; }
-    .auth { min-height:100vh; display:grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
-    .auth-hero { position:relative; overflow:hidden; color:#fff; padding:48px 56px; display:flex; flex-direction:column; justify-content:space-between;
-      background: radial-gradient(1200px 600px at -10% -20%, #24569e 0%, transparent 60%), linear-gradient(160deg, #0f2c59 0%, #0a1f40 70%, #081833 100%); }
-    .auth-hero .brand { display:flex; align-items:center; gap:14px; }
-    .auth-hero .brand img { width:56px; height:56px; }
-    .auth-hero .brand b { display:block; font-size:20px; letter-spacing:.06em; }
-    .auth-hero .brand small { display:block; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:#cbd5e1; }
-    .auth-hero h1 { color:#fff; font-size:34px; line-height:1.2; margin:40px 0 12px; max-width:460px; }
-    .auth-hero p.lead { color:#cbd5e1; font-size:15px; max-width:440px; margin:0 0 26px; }
-    .auth-points { list-style:none; padding:0; margin:0; display:grid; gap:10px; max-width:440px; }
-    .auth-points li { display:flex; gap:10px; align-items:flex-start; font-size:14px; color:#e2e8f0; }
-    .auth-points li::before { content:""; width:8px; height:8px; margin-top:7px; border-radius:50%; background:#f59e0b; box-shadow:0 0 0 4px rgba(245,158,11,.18); flex-shrink:0; }
-    .metro-line { position:absolute; left:0; right:0; bottom:70px; height:90px; pointer-events:none; opacity:.9; }
-    .metro-line .track { position:absolute; left:-5%; right:-5%; top:44px; height:4px; background:linear-gradient(90deg, #f59e0b, #f97316 50%, #38bdf8); border-radius:4px; }
-    .metro-line .stop { position:absolute; top:37px; width:18px; height:18px; border-radius:50%; background:#0a1f40; border:4px solid #fff; }
-    .metro-line .train { position:absolute; top:24px; left:-140px; width:120px; height:30px; border-radius:16px 16px 6px 6px; background:#fff; box-shadow:0 6px 18px rgba(0,0,0,.35); animation: ride 9s linear infinite; }
-    .metro-line .train::before { content:""; position:absolute; left:10px; right:10px; top:6px; height:10px; border-radius:4px; background:repeating-linear-gradient(90deg, #7dd3fc 0 16px, transparent 16px 22px); }
-    .metro-line .train::after { content:""; position:absolute; left:0; right:0; bottom:4px; height:4px; background:#f97316; }
-    @keyframes ride { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 160px)); } }
-    @media (prefers-reduced-motion: reduce) { .metro-line .train { animation:none; left:30%; } }
-    .auth-hero .foot { font-size:12px; color:#94a3b8; position:relative; }
-    .auth-main { display:flex; align-items:center; justify-content:center; padding:40px 24px; }
-    .login-card { width:100%; max-width:430px; background:#fff; border:1px solid var(--border); border-radius:14px; padding:32px; box-shadow:0 10px 30px rgba(15,23,42,.08); }
-    .login-card h2 { margin:0 0 4px; font-size:22px; }
-    .login-card .sub { margin:0 0 20px; color:var(--text-muted); font-size:13.5px; }
-    .login-card label { font-size:13px; font-weight:600; }
-    .login-card input[type=text], .login-card input[type=password] { height:44px; font-size:15px; }
-    .login-card .btn-primary { height:46px; font-size:15px; border-radius:10px; }
-    .demo-pill-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap:6px; margin-top:8px; }
-    .demo-pill { font-size:12px; padding:7px 8px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:var(--primary); font-weight:600; cursor:pointer; min-height:auto; text-align:center; }
-    .demo-pill:hover { background:var(--primary-light); border-color:var(--primary); }
-    @media (max-width: 900px) {
-      .auth { grid-template-columns: 1fr; }
-      .auth-hero { padding:22px 20px 70px; min-height:auto; }
-      .auth-hero h1 { font-size:22px; margin:18px 0 6px; }
-      .auth-hero p.lead, .auth-points { display:none; }
-      .auth-hero .foot { display:none; }
-      .metro-line { bottom:4px; transform:scale(.8); transform-origin:left bottom; }
-      .auth-main { padding:0 14px 32px; margin-top:-46px; position:relative; z-index:2; }
-      .login-card { padding:22px 18px; border-radius:12px; }
-      .req-form-grid { grid-template-columns: 1fr !important; }
-    }
-  </style>
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
 </head>
-<body>
+<body class="auth-body">
 <div class="auth">
   <section class="auth-hero" aria-label="About the portal">
-    <div>
-      <div class="brand">
-        <img th:src="@{/images/logo.svg}" alt="Maha Metro logo">
-        <div><b>MAHA METRO</b><small>Competency &amp; Evaluation Portal</small></div>
-      </div>
-      <h1>Know your skills. Grow with every journey.</h1>
-      <p class="lead">One place for assessments, practice, results and development plans across every Maha Metro department.</p>
+    <div class="auth-brand">
+      <img th:src="@{/images/logo.svg}" alt="Maha Metro logo">
+      <div><b>MAHA METRO</b><small>Maharashtra Metro Rail Corporation Limited</small></div>
+    </div>
+    <div class="auth-hero-text">
+      <h1>Competency &amp; Evaluation Portal</h1>
+      <p>Official assessments, practice, results and development plans for Maha Metro staff.</p>
       <ul class="auth-points">
-        <li>Take the tests your role needs, with time left shown clearly</li>
-        <li>Practise any competency at your own pace</li>
-        <li>See your results and what to improve next</li>
+        <li>Scheduled assessments with clear time limits</li>
+        <li>Self-paced practice by competency</li>
+        <li>Results with a personal development plan</li>
       </ul>
     </div>
-    <div class="metro-line" aria-hidden="true">
-      <div class="track"></div>
-      <span class="stop" style="left:12%"></span><span class="stop" style="left:38%"></span>
-      <span class="stop" style="left:64%"></span><span class="stop" style="left:88%"></span>
-      <div class="train"></div>
-    </div>
-    <div class="foot">Maharashtra Metro Rail Corporation Limited</div>
+    <div class="auth-foot">For official use by Maha Metro employees only. Activity on this portal is recorded.</div>
   </section>
 
   <main class="auth-main">
-  <div class="login-card">
-    <h2>Sign in</h2>
-    <p class="sub">Use your Staff / Employee ID and password.</p>
-
-    <div th:if="${param.error}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;">
-      Invalid Staff ID or password, or account temporarily locked after repeated failures. Use the Request Support section below if locked out.
-    </div>
-    <div th:if="${param.rateLimited}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;">
-      Too many sign-in attempts from your address or ID. Please wait 15 minutes before retrying.
-    </div>
-    <div th:if="${param.logout}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;">
-      You have been signed out safely.
-    </div>
-    <div th:if="${param.reqSubmitted}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;">
-      Your access / unlock / password reset request has been submitted to the System Administrator for approval.
-    </div>
-    <div th:if="${reqError}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${reqError}">Request error</div>
-
-    <form th:action="@{/login}" method="post">
-      <label for="username">Staff / Employee ID</label>
-      <input id="username" name="username" type="text" required autofocus autocomplete="username" placeholder="e.g. EMP-001 or DEMO-EMP1">
-
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password">
-
-      <button type="submit" class="btn btn-primary" style="width:100%; margin-top:18px;">Sign In to Portal</button>
-    </form>
-
-    <!-- Development Quick-Fill Accounts (shown strictly when app.demo-data=true) -->
-    <div th:if="${demoDataEnabled}" style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border);">
-      <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Verification / Role Quick-Fill (Dev Sandbox)</div>
-      <div class="demo-pill-grid">
-        <button type="button" class="demo-pill" data-demo-emp="DEMO-EMP1" data-demo-pass="Demo@2027">L1 Candidate (SC)</button>
-        <button type="button" class="demo-pill" data-demo-emp="DEMO-EMP2" data-demo-pass="Demo@2027">L1 Candidate (TO)</button>
-        <button type="button" class="demo-pill" data-demo-emp="DEMO-SUP" data-demo-pass="Demo@2027">L2 Supervisor</button>
-        <button type="button" class="demo-pill" data-demo-emp="DEMO-HOD" data-demo-pass="Demo@2027">L3 Dept HOD</button>
-        <button type="button" class="demo-pill" data-demo-emp="DEMO-MGT" data-demo-pass="Demo@2027">L4 Executive</button>
-        <button type="button" class="demo-pill" data-demo-emp="DEMO-CELL" data-demo-pass="Demo@2027">Assessment Cell</button>
-        <button type="button" class="demo-pill" data-demo-emp="DEMO-PROG" data-demo-pass="Demo@2027">Q-Programmer</button>
-        <button type="button" class="demo-pill" data-demo-emp="DEMO-PROC" data-demo-pass="Demo@2027">Proctor</button>
-        <button type="button" class="demo-pill" data-demo-emp="DEMO-SME" data-demo-pass="Demo@2027">Subject Expert</button>
-        <button type="button" class="demo-pill" style="background:#eef2ff; border-color:#c7d2fe; color:#312e81;" data-demo-emp="ADMIN" data-demo-pass="Admin@12345">System Admin</button>
-        <button type="button" class="demo-pill" style="background:#0f172a; border-color:#0f172a; color:#fde68a;" data-demo-emp="ADMIN" data-demo-pass="Admin@12345">Super Admin</button>
+    <div class="auth-card">
+      <div class="auth-tabs" role="tablist">
+        <button type="button" role="tab" class="auth-tab" data-auth-tab="signin"
+                th:classappend="${param.register == null and param.help == null} ? ' active' : ''">Sign in</button>
+        <button type="button" role="tab" class="auth-tab" data-auth-tab="register"
+                th:classappend="${param.register != null} ? ' active' : ''">New registration</button>
+        <button type="button" role="tab" class="auth-tab" data-auth-tab="help"
+                th:classappend="${param.help != null} ? ' active' : ''">Account help</button>
       </div>
-    </div>
 
-    <!-- Self-Service Access / Unlock / Password Reset Drawer -->
-    <details class="collapsible-drawer" style="margin-top:18px;">
-      <summary>
-        <span>Need New Access, Account Unlock, or Password Reset?</span>
-        <span style="font-size:12px; color:var(--text-muted);">&darr; Open Form</span>
-      </summary>
-      <div class="collapsible-body">
-        <form th:action="@{/access-requests/submit}" method="post">
-          <label for="reqType" style="margin-top:0;">Request Category</label>
-          <select id="reqType" name="requestType" required>
-            <option value="UNLOCK_ACCOUNT">Unlock Locked Account</option>
-            <option value="PASSWORD_RESET">Forgot Password / Reset Request</option>
-            <option value="NEW_ACCOUNT">New Staff Portal Onboarding Request</option>
-          </select>
+      <div th:if="${param.error}" class="auth-msg bad">
+        The Employee ID or password is not correct, or the account is locked after repeated failures. Use <b>Account help</b> if you are locked out.
+      </div>
+      <div th:if="${param.rateLimited}" class="auth-msg bad">Too many sign-in attempts. Please wait 15 minutes and try again.</div>
+      <div th:if="${param.logout}" class="auth-msg good">You have been signed out.</div>
+      <div th:if="${param.reqSubmitted}" class="auth-msg good">Your request has been sent to the System Administrator.</div>
+      <div th:if="${param.registered}" class="auth-msg good">
+        Registration received. The administrator will check your details and create your account. Your Employee ID and a temporary password will be shared with you.
+      </div>
+      <div th:if="${reqError}" class="auth-msg bad" th:text="${reqError}">Request error</div>
 
-          <label for="reqEmpId">SAP / Staff Employee ID</label>
-          <input id="reqEmpId" name="empId" type="text" required placeholder="e.g. EMP-042">
+      <!-- Sign in -->
+      <section class="auth-pane" data-auth-pane="signin">
+        <h2>Sign in</h2>
+        <p class="auth-sub">Use your Employee ID and password.</p>
+        <form th:action="@{/login}" method="post">
+          <label for="username">Employee ID</label>
+          <input id="username" name="username" type="text" required autofocus autocomplete="username" placeholder="e.g. EMP-104">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Your password">
+          <button type="submit" class="btn btn-primary auth-submit">Sign in</button>
+        </form>
+        <p class="auth-hint">New to the portal? Choose <a href="#" data-auth-tab="register">New registration</a>.</p>
 
-          <label for="reqName">Full Name</label>
-          <input id="reqName" name="requesterName" type="text" required placeholder="Full official name">
+        <div th:if="${demoDataEnabled}" class="auth-demo">
+          <div class="auth-demo-title">Test accounts (this computer only)</div>
+          <div class="demo-pill-grid">
+            <button type="button" class="demo-pill" data-demo-emp="DEMO-EMP1" data-demo-pass="Demo@2027">Employee 1</button>
+            <button type="button" class="demo-pill" data-demo-emp="DEMO-EMP2" data-demo-pass="Demo@2027">Employee 2</button>
+            <button type="button" class="demo-pill" data-demo-emp="DEMO-SUP" data-demo-pass="Demo@2027">Supervisor</button>
+            <button type="button" class="demo-pill" data-demo-emp="DEMO-HOD" data-demo-pass="Demo@2027">HoD</button>
+            <button type="button" class="demo-pill" data-demo-emp="DEMO-MGT" data-demo-pass="Demo@2027">Executive</button>
+            <button type="button" class="demo-pill" data-demo-emp="DEMO-CELL" data-demo-pass="Demo@2027">Assessment Cell</button>
+            <button type="button" class="demo-pill" data-demo-emp="DEMO-PROG" data-demo-pass="Demo@2027">Programmer</button>
+            <button type="button" class="demo-pill" data-demo-emp="DEMO-PROC" data-demo-pass="Demo@2027">Proctor</button>
+            <button type="button" class="demo-pill" data-demo-emp="DEMO-SME" data-demo-pass="Demo@2027">Subject expert</button>
+            <button type="button" class="demo-pill" data-demo-emp="ADMIN" data-demo-pass="Admin@12345">Super admin</button>
+          </div>
+        </div>
+      </section>
 
-          <div class="req-form-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <!-- New registration -->
+      <section class="auth-pane" data-auth-pane="register" hidden>
+        <h2>New staff registration</h2>
+        <p class="auth-sub">Fill in your details. The administrator checks them and creates your account.</p>
+        <form th:action="@{/access-requests/submit}" method="post" id="registerForm">
+          <input type="hidden" name="requestType" value="NEW_ACCOUNT">
+
+          <label for="regName">Full name (as in office records) <span class="req">*</span></label>
+          <input id="regName" name="requesterName" type="text" required maxlength="160" autocomplete="name" placeholder="First, middle and last name">
+
+          <label for="regEmpId">Employee ID</label>
+          <input id="regEmpId" name="empId" type="text" maxlength="30" autocomplete="off" placeholder="e.g. EMP-104 (leave blank if you don't have one)">
+          <p class="field-help">
+            Your Employee ID is printed on your <b>Maha Metro ID card</b>, your <b>appointment / joining letter</b> and your <b>salary slip</b>.
+            New joiner without one yet? Leave it blank: the administrator will give you an ID when your account is created.
+          </p>
+
+          <div class="form-2col">
             <div>
-              <label for="reqDept">Department</label>
-              <input id="reqDept" name="department" type="text" placeholder="e.g. Operations">
+              <label for="regDept">Department <span class="req">*</span></label>
+              <select id="regDept" name="department" required>
+                <option value="" disabled selected>Select department</option>
+                <option th:each="d : ${departments}" th:value="${d}" th:text="${d}">Operations</option>
+              </select>
             </div>
             <div>
-              <label for="reqEmail">Official Email / Phone</label>
-              <input id="reqEmail" name="email" type="text" placeholder="email@mahametro.org">
+              <label for="regDesig">Designation <span class="req">*</span></label>
+              <input id="regDesig" name="designation" type="text" required maxlength="160" placeholder="e.g. Station Controller">
             </div>
           </div>
 
-          <label for="reqReason">Details / Justification</label>
-          <textarea id="reqReason" name="reason" rows="2" required placeholder="Explain account lockout, password issue, or onboarding role..."></textarea>
+          <label for="regEmail">Email address <span class="req">*</span></label>
+          <div class="otp-row">
+            <input id="regEmail" name="email" type="email" required maxlength="160" autocomplete="email" placeholder="name@mahametro.org">
+            <button type="button" class="btn btn-outline btn-sm" data-otp-send="email" th:if="${emailOtp}">Send code</button>
+          </div>
+          <div class="otp-check" data-otp-box="email" hidden>
+            <input type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code" data-otp-code="email" aria-label="Email verification code">
+            <button type="button" class="btn btn-primary btn-sm" data-otp-verify="email">Verify</button>
+          </div>
+          <div class="otp-status" data-otp-status="email"></div>
 
-          <button type="submit" class="btn btn-accent btn-sm" style="margin-top:12px; width:100%;">Submit Request to Administrator</button>
+          <label for="regMobile">Mobile number <span class="req">*</span></label>
+          <div class="otp-row">
+            <span class="otp-prefix">+91</span>
+            <input id="regMobile" name="mobile" type="tel" required maxlength="14" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit mobile number">
+            <button type="button" class="btn btn-outline btn-sm" data-otp-send="mobile" th:if="${smsOtp}">Send code</button>
+          </div>
+          <div class="otp-check" data-otp-box="mobile" hidden>
+            <input type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code" data-otp-code="mobile" aria-label="Mobile verification code">
+            <button type="button" class="btn btn-primary btn-sm" data-otp-verify="mobile">Verify</button>
+          </div>
+          <div class="otp-status" data-otp-status="mobile"></div>
+
+          <label for="regReason">Note for the administrator (optional)</label>
+          <textarea id="regReason" name="reason" rows="2" maxlength="1000" placeholder="e.g. Joined Operations on 1 Dec 2026, posted at Sitabuldi"></textarea>
+
+          <button type="submit" class="btn btn-primary auth-submit" id="registerSubmit"
+                  th:attr="data-need-email=${emailOtp}, data-need-mobile=${smsOtp}">Submit registration</button>
+          <p class="auth-hint">Fields marked <span class="req">*</span> are required. Email and mobile must be verified before you can submit.</p>
         </form>
-      </div>
-    </details>
-  </div>
+      </section>
+
+      <!-- Account help -->
+      <section class="auth-pane" data-auth-pane="help" hidden>
+        <h2>Account help</h2>
+        <p class="auth-sub">Locked out or forgot your password? Send a request to the System Administrator.</p>
+        <form th:action="@{/access-requests/submit}" method="post">
+          <label for="reqType">What do you need?</label>
+          <select id="reqType" name="requestType" required>
+            <option value="PASSWORD_RESET">Reset my password</option>
+            <option value="UNLOCK_ACCOUNT">Unlock my account</option>
+          </select>
+          <div class="form-2col">
+            <div>
+              <label for="reqEmpId">Employee ID <span class="req">*</span></label>
+              <input id="reqEmpId" name="empId" type="text" required maxlength="30" placeholder="e.g. EMP-104">
+            </div>
+            <div>
+              <label for="reqName">Full name <span class="req">*</span></label>
+              <input id="reqName" name="requesterName" type="text" required maxlength="160">
+            </div>
+          </div>
+          <label for="reqContact">Mobile number or email to contact you</label>
+          <input id="reqContact" name="email" type="text" maxlength="160" placeholder="So the administrator can reach you">
+          <label for="reqReason">Details <span class="req">*</span></label>
+          <textarea id="reqReason" name="reason" rows="2" required maxlength="1000" placeholder="Briefly describe the problem"></textarea>
+          <button type="submit" class="btn btn-primary auth-submit">Send request</button>
+        </form>
+      </section>
+    </div>
+    <p class="auth-copy">&copy; Maharashtra Metro Rail Corporation Limited</p>
   </main>
 </div>
 

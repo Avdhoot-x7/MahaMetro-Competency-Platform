@@ -26,6 +26,27 @@ public class CandidateTestsService {
                            BigDecimal percent, Long deadlineMillis, boolean isNew) {
         public boolean isTodo() { return "TODO".equals(state) || "IN_PROGRESS".equals(state); }
         public boolean canStart() { return isTodo() && (test.getMaxAttempts() <= 0 || attemptsUsed < test.getMaxAttempts() || "IN_PROGRESS".equals(state)); }
+
+        /** Hours until the test closes, or -1 when it has no closing date. */
+        public long hoursLeft() {
+            if (deadlineMillis == null) return -1;
+            return Math.max(0, (deadlineMillis - System.currentTimeMillis()) / 3_600_000L);
+        }
+
+        /** Still to take and closing within 36 hours: shown as an alert at the top of the home page. */
+        public boolean closingSoon() {
+            return isTodo() && canStart() && deadlineMillis != null && deadlineMillis - System.currentTimeMillis() <= 36L * 3_600_000L
+                    && deadlineMillis > System.currentTimeMillis();
+        }
+
+        /** Colour by time left: dark red under a day, red under three days, yellow after that. */
+        public String urgency() {
+            if (deadlineMillis == null) return "u-none";
+            long h = hoursLeft();
+            if (h < 24) return "u-high";
+            if (h < 72) return "u-mid";
+            return "u-low";
+        }
     }
 
     private static final int NEW_DAYS = 7;

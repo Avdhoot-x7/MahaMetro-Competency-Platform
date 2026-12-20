@@ -41,6 +41,13 @@ public class GlobalNavModelAdvice {
         this.competencies = competencies;
     }
 
+    private in.mahametro.competency.reporting.ProfileSummaryRepository profileSummaries;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setProfileSummaries(in.mahametro.competency.reporting.ProfileSummaryRepository profileSummaries) {
+        this.profileSummaries = profileSummaries;
+    }
+
     /** Full names for role-family and competency codes, so screens show names instead of codes. Cached 5 minutes. */
     private void loadNames() {
         if (familyNames != null && System.currentTimeMillis() - namesLoadedAt < 300_000) return;
@@ -68,6 +75,7 @@ public class GlobalNavModelAdvice {
         model.addAttribute("navCanManageStaff", false);
         model.addAttribute("navCanModerate", false);
         model.addAttribute("navCanApproveProfiles", false);
+        model.addAttribute("navSafetyAlert", false);
 
         if (principal == null) {
             return;
@@ -112,6 +120,15 @@ public class GlobalNavModelAdvice {
         model.addAttribute("navCanManageStaff", canManageStaff);
         model.addAttribute("navCanModerate", canModerate);
         model.addAttribute("navCanApproveProfiles", canApproveProfiles);
+
+        if (me.isAssessee() && !me.isSystemAdmin() && profileSummaries != null) {
+            try {
+                profileSummaries.findById(me.getId())
+                        .ifPresent(s -> model.addAttribute("navSafetyAlert", s.isSafetyDutyBlocked()));
+            } catch (Exception ignored) {
+                // the header alert is optional
+            }
+        }
 
         if (canManageStaff) {
             try {

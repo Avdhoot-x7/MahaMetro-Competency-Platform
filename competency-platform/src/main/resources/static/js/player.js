@@ -355,6 +355,35 @@
     window.location.href = '/';
   }
 
+  // Pop-up from the top at 15, 10, 5 and 1 minute left. Each shows once per test, even across questions.
+  var timeAlertTimer = null;
+  function timeWarnings(diffSec) {
+    if (diffSec <= 0) return;
+    var marks = [900, 600, 300, 60];
+    var key = 'mm_timewarn_' + cfg.attemptId;
+    var shown = '';
+    try { shown = sessionStorage.getItem(key) || ''; } catch (e) { shown = ''; }
+    var due = null;
+    for (var i = 0; i < marks.length; i++) {
+      if (diffSec <= marks[i] && shown.indexOf('|' + marks[i] + '|') < 0) due = marks[i];
+    }
+    if (due === null) return;
+    // Mark this and every larger mark as shown, so a late page load shows only the latest warning.
+    marks.forEach(function (m) { if (m >= due && shown.indexOf('|' + m + '|') < 0) shown += '|' + m + '|'; });
+    try { sessionStorage.setItem(key, shown); } catch (e) {}
+    var el = document.getElementById('timeAlert');
+    if (!el) return;
+    el.textContent = due === 60 ? 'Less than 1 minute left - finish your answer' : (due / 60) + ' minutes remaining';
+    el.classList.toggle('amber', due >= 600);
+    el.hidden = false;
+    requestAnimationFrame(function () { el.classList.add('show'); });
+    clearTimeout(timeAlertTimer);
+    timeAlertTimer = setTimeout(function () {
+      el.classList.remove('show');
+      setTimeout(function () { el.hidden = true; }, 400);
+    }, 5000);
+  }
+
   function startClock() {
     var tick = function () {
       if (submittingOrEnded) return;
@@ -366,9 +395,12 @@
         var secs = diffSec % 60;
         timerEl.textContent = (hrs > 0 ? String(hrs).padStart(2, '0') + ':' : '') +
           String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-        if (diffSec <= 300) timerEl.classList.add('warn');
-        if (diffSec <= 120) { timerEl.classList.remove('warn'); timerEl.classList.add('urgent'); }
+        // Colour by time left: amber under 15 min, red under 5 min, glowing red in the last minute.
+        timerEl.classList.toggle('t-amber', diffSec <= 900 && diffSec > 300);
+        timerEl.classList.toggle('t-red', diffSec <= 300 && diffSec >= 60);
+        timerEl.classList.toggle('t-glow', diffSec < 60);
       }
+      timeWarnings(diffSec);
       // While disconnected the server gives back the lost time, so do not end the test locally.
       if (diffSec === 0 && !submittingOrEnded && !offline) {
         executeFinalSubmit(true);

@@ -2,33 +2,37 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- "New test released" alerts with a live countdown. -->
-<th:block th:fragment="newTests(cards)" th:with="fresh=${cards.?[isNew]}"><div th:if="${!#lists.isEmpty(fresh)}" class="new-tests">
-  <div class="new-test" th:each="c : ${fresh}">
+<!-- Top-of-page alert, only for tests still to take that close within 36 hours. -->
+<th:block th:fragment="newTests(cards)" th:with="soon=${cards.?[closingSoon()]}"><div th:if="${!#lists.isEmpty(soon)}" class="new-tests">
+  <div class="new-test" th:each="c : ${soon}">
     <span class="new-dot" aria-hidden="true"></span>
     <div class="new-test-text">
-      <b>New test released:</b> <span th:text="${c.test.displayTitleEn}">Test</span>
+      <b>Closing soon:</b> <span th:text="${c.test.displayTitleEn}">Test</span>
       <span class="muted" th:text="${'· ' + c.test.durationMinutes + ' min'}"> · 30 min</span>
     </div>
     <span class="countdown" th:attr="data-deadline=${c.deadlineMillis}">No closing date</span>
-    <a th:href="@{/delivery/tests/{id}/briefing(id=${c.test.id})}" class="btn btn-danger btn-sm">Take test</a>
+    <a th:href="@{/delivery/tests/{id}/briefing(id=${c.test.id})}" class="btn btn-danger btn-sm"
+       th:text="${c.state == 'IN_PROGRESS' ? 'Resume' : 'Take test'}">Take test</a>
   </div>
 </div></th:block>
 
-<!-- The test list: name, time left (red, live), click a row for details, Take test. -->
-<div th:fragment="testList(cards)" class="test-list">
+<!-- The test list, closing soonest first: coloured by time left, click a row for details. -->
+<div th:fragment="testList(cards)" class="test-list" id="scheduledTests">
   <th:block th:with="todo=${cards.?[todo]}, done=${cards.?[!todo]}">
     <div class="test-row-head" th:if="${!#lists.isEmpty(todo)}">
       <span>Test</span><span>Time left</span><span></span>
     </div>
-    <details class="test-row" th:each="c : ${todo}">
+    <details class="test-row" th:each="c : ${todo}" th:classappend="${c.urgency()}">
       <summary>
         <span class="test-name">
           <b th:text="${c.test.displayTitleEn}">Test name</b>
           <span th:if="${c.isNew}" class="badge red">New</span>
           <span th:if="${c.state == 'IN_PROGRESS'}" class="badge amber">In progress</span>
         </span>
-        <span class="countdown" th:attr="data-deadline=${c.deadlineMillis}">No closing date</span>
+        <span class="time-left">
+          <span class="time-left-label">Time left</span>
+          <span class="countdown" th:attr="data-deadline=${c.deadlineMillis}">No closing date</span>
+        </span>
         <a th:if="${c.canStart()}" th:href="@{/delivery/tests/{id}/briefing(id=${c.test.id})}" class="btn btn-primary btn-sm"
            th:text="${c.state == 'IN_PROGRESS' ? 'Resume' : 'Take test'}">Take test</a>
         <span th:unless="${c.canStart()}" class="muted" style="font-size:12.5px;">No attempts left</span>

@@ -150,8 +150,9 @@ class CandidateUxAndIdpResourceTest {
         // Candidate lands on /plans (Topic Selector Dropdown mode) even though plan is STILL 'proposed'
         mockMvc.perform(get("/plans").with(user(cand.getEmpId())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"idpTopicSelect\"")))
-                .andExpect(content().string(containsString("Open Study Materials, Links &amp; Wrong Questions")));
+                .andExpect(content().string(containsString("id=\"topicPicker\"")))
+                .andExpect(content().string(containsString("Author-Curated CO2 Fire Guide")))
+                .andExpect(content().string(containsString("Start training")));
 
         // Candidate opens /plans/{id}?comp=C01 and sees authored resource, course URL, PDF download, and wrong question
         mockMvc.perform(get("/plans/" + plan.getId()).param("comp", "C01").with(user(cand.getEmpId())))
@@ -197,7 +198,7 @@ class CandidateUxAndIdpResourceTest {
 
         mockMvc.perform(get("/delivery/attempts/" + flagged.getId() + "/summary").with(user(cand.getEmpId())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Submission Under Routine Verification")))
+                .andExpect(content().string(containsString("Result pending")))
                 .andExpect(content().string(containsString("out of 45 minutes")))
                 .andExpect(content().string(not(containsString("Rapid guessing"))))
                 .andExpect(content().string(not(containsString("rapid guessing"))))
@@ -225,8 +226,7 @@ class CandidateUxAndIdpResourceTest {
         // Verify Home, Practice, Assessments (/delivery), and /me clean UI
         mockMvc.perform(get("/practice").with(user(cand.getEmpId())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Practice Tests")))
-                .andExpect(content().string(containsString("drill-table"))) // one row per competency, tests on the right
+                .andExpect(content().string(containsString("prac-stack"))) // one row per competency
                 .andExpect(content().string(not(containsString("Formative Practice Drills"))));
 
         mockMvc.perform(get("/delivery").with(user(cand.getEmpId())))
@@ -237,10 +237,9 @@ class CandidateUxAndIdpResourceTest {
 
         mockMvc.perform(get("/me").with(user(cand.getEmpId())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Your Result:")))
-                .andExpect(content().string(containsString("Overall Readiness")))
-                .andExpect(content().string(containsString("Competency Score")))
-                .andExpect(content().string(containsString("Priority Safety Topics")))
+                .andExpect(content().string(containsString("class=\"result-row")))
+                .andExpect(content().string(containsString("Readiness")))
+                .andExpect(content().string(containsString("Safety topics")))
                 .andExpect(content().string(not(containsString("BLOCKED FROM INDEPENDENT SAFETY DUTY"))))
                 .andExpect(content().string(not(containsString("Prescriptive Individual Development Plan"))));
 

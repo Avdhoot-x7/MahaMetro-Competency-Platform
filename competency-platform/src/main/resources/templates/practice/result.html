@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Practice Evaluation &amp; Solutions - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
   <style>
     .ledger-card { background:#fff; border:1px solid var(--border); border-left-width:5px; border-radius:var(--radius-md); padding:18px 20px; margin-bottom:16px; }
     .ledger-card.right { border-left-color: var(--success); }
@@ -19,52 +20,33 @@
 <body>
 <header th:replace="~{fragments/navbar :: navbar('practice')}"></header>
 
-<main class="card wide" style="max-width:980px;">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+<main class="card wide emp-page" style="max-width:900px;">
+  <div class="page-head">
+    <a th:href="@{/}" class="home-icon" title="Home" aria-label="Home">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>
+    </a>
     <div>
       <span class="badge blue" th:text="${section.titleEn}">Practice Topic</span>
-      <h1 style="margin:6px 0 4px;">Practice Test Results &amp; Solutions</h1>
-      <p style="margin:0; font-size:13.5px; color:var(--text-muted);" th:text="${performanceBand}">Performance Band</p>
-    </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <a th:href="@{/}" class="btn btn-primary btn-sm">&larr; Back to Home</a>
-      <a th:href="@{/practice}" class="btn btn-outline btn-sm">Practice Another Section</a>
+      <h1 style="margin-top:4px;">Practice result</h1>
     </div>
   </div>
 
-  <!-- Score Dashboard -->
-  <div class="kpi-grid" style="margin-bottom:20px;">
-    <div class="stat-card">
-      <div class="stat-label">Overall Score</div>
-      <div class="stat-value" th:text="${scorePct} + '%'">0%</div>
-      <div class="stat-desc"><span th:text="${correctCount}">0</span> / <span th:text="${totalCount}">0</span> questions</div>
-    </div>
-    <div class="stat-card green">
-      <div class="stat-label">Attempted Accuracy</div>
-      <div class="stat-value" th:text="${accuracyPct} + '%'">0%</div>
-      <div class="stat-desc"><span th:text="${attemptedCount}">0</span> attempted &middot; <span th:text="${unattemptedCount}">0</span> skipped</div>
-    </div>
-    <div class="stat-card orange">
-      <div class="stat-label">Incorrect Responses</div>
-      <div class="stat-value" th:text="${incorrectCount}">0</div>
-      <div class="stat-desc">Review rationales below</div>
+  <!-- One score -->
+  <div class="score-one" th:classappend="${correctCount * 10 >= totalCount * 6 ? 'good' : 'low'}">
+    <div class="score-one-num"><b th:text="${correctCount}">0</b><span th:text="'/ ' + ${totalCount}">/ 0</span></div>
+    <div class="score-one-text">
+      <b th:text="${scorePct} + '%'">0%</b>
+      <span th:text="${performanceBand}">Band</span>
     </div>
   </div>
 
-  <!-- Post-Submission CoE Resource Panel (Revealed ONLY after submit as requested) -->
-  <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:var(--radius-md); padding:16px 20px; margin-bottom:22px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-    <div>
-      <b style="color:var(--primary); font-size:14.5px;">Recommended CoE SOP Reference &amp; Study Material</b>
-      <p style="margin:4px 0 0; font-size:13.5px; color:var(--text-main);" th:text="${section.descriptionEn}">Description</p>
-    </div>
-    <a th:if="${section.coeResourceUrl != null and !section.coeResourceUrl.isEmpty()}"
-       th:href="${section.coeResourceUrl}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">
-      Open Official SOP Manual &nearr;
-    </a>
+  <div th:if="${section.coeResourceUrl != null and !section.coeResourceUrl.isEmpty()}" class="slim-note blue">
+    Study material for this topic:
+    <a th:href="${section.coeResourceUrl}" target="_blank" rel="noopener">Open the SOP manual &nearr;</a>
   </div>
 
   <!-- Question-by-Question Answer Review -->
-  <h2>Question &amp; Solution Review</h2>
+  <h2 style="margin-top:22px;">Answers and explanations</h2>
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 14px; background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); margin:12px 0 16px;">
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
       <button type="button" class="btn btn-primary btn-sm" data-review-filter="all"
@@ -138,9 +120,14 @@
     </div>
   </div>
 
-  <div style="text-align:center; margin-top:24px; padding-top:16px; border-top:1px solid var(--border); display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
-    <a th:href="@{/}" class="btn btn-primary">&larr; Back to Home</a>
-    <a th:href="@{/practice}" class="btn btn-outline">Practice Another Section</a>
+  <div class="end-bar">
+    <div class="end-left">
+      <a th:href="@{/practice}" class="btn btn-primary">Practise another topic</a>
+      <a th:href="@{/delivery}" class="btn btn-outline">Available tests</a>
+    </div>
+    <a th:href="@{/}" class="home-icon" title="Home" aria-label="Home">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>
+    </a>
   </div>
 </main>
 

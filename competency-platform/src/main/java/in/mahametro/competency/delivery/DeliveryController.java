@@ -122,6 +122,93 @@ public class DeliveryController {
     }
 
     private in.mahametro.competency.tests.CandidateTestsService candidateTests;
+    private in.mahametro.competency.development.IdpResourceRepository idpResources;
+    private boolean officialAnswersAfterClose = true;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setIdpResources(in.mahametro.competency.development.IdpResourceRepository idpResources) {
+        this.idpResources = idpResources;
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${app.review.official-answers-after-close:true}")
+    public void setOfficialAnswersAfterClose(boolean v) {
+        this.officialAnswersAfterClose = v;
+    }
+
+    /**
+     * Whether the person may page through this attempt's questions with the right answers.
+     * Practice: as soon as it is scored. Official test: only once the test has closed for everyone,
+     * so nobody still taking it can see the answers. Sealed questions are never shown either way.
+     */
+    private boolean canSeeAnswers(Attempt attempt, AssessmentTest test) {
+        if (test == null || !Attempt.STATUS_SCORED.equalsIgnoreCase(attempt.getStatus())) return false;
+        if (test.isPractice()) return true;
+        return officialAnswersAfterClose && test.getEndAt() != null && test.getEndAt().isBefore(LocalDateTime.now());
+    }
+
+    private List<ReviewItem> buildReviewItems(List<AttemptItem> items) {
+        List<ReviewItem> reviewItems = new ArrayList<>();
+        for (AttemptItem item : items) {
+            Question q = questionRepository.findById(item.getQuestionId()).orElse(null);
+            if (q == null || in.mahametro.competency.questions.QuestionSeal.sealed(q)) {
+                continue;
+            }
+            List<QuestionOption> opts = orderOptions(
+                    optionRepository.findByQuestionIdOrderByOrdAsc(q.getId()),
+                    item.getShuffledOptionIds()
+            );
+            QuestionView qv = new QuestionView(q, opts);
+            reviewItems.add(new ReviewItem(item, q, opts,
+                    QuestionTextRenderer.toHtml(q.getStemEn()),
+                    QuestionTextRenderer.toHtml(q.getSolutionText()),
+                    qv.getMediaUrl(), qv.getMediaKind()));
+        }
+        return reviewItems;
+    }
+
+    /** Per topic in one attempt: name, correct, total and percent, weakest first. */
+    public record TopicResult(String code, String name, int correct, int total, int percent) {}
+
+    private List<TopicResult> topicResults(List<AttemptItem> items) {
+        Map<String, int[]> byComp = new java.util.LinkedHashMap<>();
+        for (AttemptItem it : items) {
+            if (it.getCompetencyCode() == null) continue;
+            int[] ct = byComp.computeIfAbsent(it.getCompetencyCode(), k -> new int[2]);
+            if (Boolean.TRUE.equals(it.getIsCorrect())) ct[0]++;
+            ct[1]++;
+        }
+        Map<String, String> names = new HashMap<>();
+        if (competencyRepository != null) {
+            competencyRepository.findAllById(byComp.keySet()).forEach(c -> names.put(c.getCode(), c.getNameEn()));
+        }
+        List<TopicResult> out = new ArrayList<>();
+        byComp.forEach((code, ct) -> out.add(new TopicResult(code, names.getOrDefault(code, code), ct[0], ct[1],
+                ct[1] == 0 ? 0 : Math.round(ct[0] * 100f / ct[1]))));
+        out.sort(java.util.Comparator.comparingInt(TopicResult::percent));
+        return out;
+    }
+
+    private in.mahametro.competency.framework.CompetencyRepository competencyRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCompetencyRepository(in.mahametro.competency.framework.CompetencyRepository competencyRepository) {
+        this.competencyRepository = competencyRepository;
+    }
+
+    private Map<String, List<in.mahametro.competency.development.IdpResource>> resourcesFor(List<TopicResult> topics) {
+        Map<String, List<in.mahametro.competency.development.IdpResource>> out = new java.util.LinkedHashMap<>();
+        if (idpResources == null || topics.isEmpty()) return out;
+        List<String> codes = topics.stream().map(TopicResult::code).toList();
+        for (in.mahametro.competency.development.IdpResource r
+                : idpResources.findByCompetencyCodeInOrCompetencyCodeIsNullOrderByCompetencyCodeDescCreatedAtDesc(codes)) {
+            if (r.getCompetencyCode() == null || r.getCompetencyCode().isBlank()) {
+                for (String c : codes) out.computeIfAbsent(c, k -> new ArrayList<>()).add(r);
+            } else {
+                out.computeIfAbsent(r.getCompetencyCode(), k -> new ArrayList<>()).add(r);
+            }
+        }
+        return out;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setCandidateTests(in.mahametro.competency.tests.CandidateTestsService candidateTests) {
@@ -297,7 +384,8 @@ public class DeliveryController {
                 : ProctoringService.DEFAULT_MAX_TAB_SWITCHES;
         boolean isPracticeTest = test != null && test.isPractice();
         boolean requireFullscreen = !isPracticeTest && (test == null || test.isRequireFullscreen());
-        boolean requireCamera = test != null && test.isCameraMandatory();
+        // Camera proctoring was removed from the candidate's test screen; tests no longer turn it on.
+        boolean requireCamera = false;
         long pausedSeconds = attempt.getPausedUntil() == null ? 0L
                 : Math.max(0L, ChronoUnit.SECONDS.between(LocalDateTime.now(), attempt.getPausedUntil()));
         boolean allowBack = deliveryService.isBackAllowed(attempt);
@@ -591,8 +679,22 @@ public class DeliveryController {
         model.addAttribute("lockedBanner", Boolean.TRUE.equals(locked) || Attempt.STATUS_FLAGGED.equalsIgnoreCase(attempt.getStatus()));
         model.addAttribute("timeoutBanner", Boolean.TRUE.equals(timeout));
         model.addAttribute("appealSubmitted", Boolean.TRUE.equals(appealed) || hasOpenAppeal);
-        model.addAttribute("canReview", canReview);
+        boolean seeAnswers = !lockedOut && canSeeAnswers(attempt, test);
+        List<TopicResult> topics = topicResults(items);
+        model.addAttribute("canReview", seeAnswers);
+        model.addAttribute("reviewItems", seeAnswers ? buildReviewItems(items) : List.of());
+        model.addAttribute("topicResults", topics);
+        model.addAttribute("answersOpenAt", test != null && !test.isPractice() ? test.getEndAt() : null);
+        model.addAttribute("resultPending", Attempt.STATUS_FLAGGED.equalsIgnoreCase(attempt.getStatus()) || hasPendingManual);
+        long pendingTests = 0;
+        if (candidateTests != null && isOwner) {
+            pendingTests = candidateTests.cards(owner).stream().filter(c -> c.isTodo() && c.canStart()).count();
+        }
+        model.addAttribute("pendingTests", pendingTests);
         model.addAttribute("behaviorReport", behaviorAnalyticsService.generateReport(attempt, isPrivilegedViewer));
+        if (deliveryService != null && isOwner && seeAnswers) {
+            deliveryService.recordAttemptEvent(attemptId, null, "solution_open", "summary");
+        }
         return "delivery/summary";
     }
 
@@ -661,51 +763,46 @@ public class DeliveryController {
             return "redirect:/delivery/attempts/" + attemptId;
         }
 
+        // Answers now sit on the result page itself (All / Wrong / Correct). The old link is refused
+        // while answers are closed (flagged, not scored, or the test still open), as before.
+        AssessmentTest test = testRepository.findById(attempt.getTestId()).orElse(null);
+        if (!isPrivilegedViewer && !canSeeAnswers(attempt, test)) {
+            throw new AccessDeniedException("Answers for this attempt are not open.");
+        }
+        return "redirect:/delivery/attempts/" + attemptId + "/summary#answers";
+    }
+
+    /** The development plan for one test: what to study per weak topic first, then only the questions answered wrong. */
+    @GetMapping("/attempts/{id:\\d+}/idp")
+    public String attemptIdp(@PathVariable("id") Long attemptId, Principal principal, Model model) {
+        Employee me = currentUser.get(principal);
+        Attempt attempt = attemptRepository.findById(attemptId)
+                .orElseThrow(() -> new IllegalArgumentException("Attempt not found: " + attemptId));
+        boolean isPrivilegedViewer = me.isSystemAdmin()
+                || accessService.hasAny(me.getId(), "test.proctor", "access.manage", "test.manage");
+        if (!attempt.getEmployeeId().equals(me.getId()) && !isPrivilegedViewer) {
+            throw new AccessDeniedException("Unauthorized access.");
+        }
+        if (attempt.isInProgress()) {
+            return "redirect:/delivery/attempts/" + attemptId;
+        }
         AssessmentTest test = testRepository.findById(attempt.getTestId()).orElse(null);
         boolean lockedOut = Attempt.STATUS_FLAGGED.equalsIgnoreCase(attempt.getStatus())
                 || Attempt.STATUS_VOID.equalsIgnoreCase(attempt.getStatus());
-        // Worked solutions exist only for practice papers. Official papers are built from sealed items,
-        // so nobody (candidate, proctor or admin) can page through their questions and answers afterwards.
-        boolean canReview = !lockedOut
-                && test != null
-                && test.isPractice()
-                && Attempt.STATUS_SCORED.equalsIgnoreCase(attempt.getStatus());
-        if (!canReview) {
-            throw new AccessDeniedException("Solution review is not enabled for this attempt.");
-        }
-
-        deliveryService.recordAttemptEvent(attemptId, null, "solution_open", "viewed");
-
-        Employee owner = employeeRepository.findById(attempt.getEmployeeId()).orElse(me);
         List<AttemptItem> items = deliveryService.getItems(attemptId);
-        List<ReviewItem> reviewItems = new ArrayList<>();
-
-        for (AttemptItem item : items) {
-            Question q = questionRepository.findById(item.getQuestionId()).orElse(null);
-            if (q == null || in.mahametro.competency.questions.QuestionSeal.sealed(q)) {
-                continue;
-            }
-            List<QuestionOption> opts = orderOptions(
-                    optionRepository.findByQuestionIdOrderByOrdAsc(q.getId()),
-                    item.getShuffledOptionIds()
-            );
-            QuestionView qv = new QuestionView(q, opts);
-            reviewItems.add(new ReviewItem(
-                    item,
-                    q,
-                    opts,
-                    QuestionTextRenderer.toHtml(q.getStemEn()),
-                    QuestionTextRenderer.toHtml(q.getSolutionText()),
-                    qv.getMediaUrl(),
-                    qv.getMediaKind()
-            ));
-        }
-
+        List<TopicResult> topics = topicResults(items);
+        boolean seeAnswers = !lockedOut && canSeeAnswers(attempt, test);
+        List<ReviewItem> wrong = seeAnswers
+                ? buildReviewItems(items).stream().filter(r -> Boolean.FALSE.equals(r.item().getIsCorrect())).toList()
+                : List.of();
         model.addAttribute("attempt", attempt);
         model.addAttribute("test", test);
-        model.addAttribute("employee", owner);
-        model.addAttribute("reviewItems", reviewItems);
-        return "delivery/review";
+        model.addAttribute("topicResults", topics);
+        model.addAttribute("resourcesByComp", resourcesFor(topics));
+        model.addAttribute("wrongItems", wrong);
+        model.addAttribute("canReview", seeAnswers);
+        model.addAttribute("answersOpenAt", test != null && !test.isPractice() ? test.getEndAt() : null);
+        return "delivery/attempt_idp";
     }
 
     private List<QuestionOption> orderOptions(List<QuestionOption> rawOptions, String shuffledOptionIds) {

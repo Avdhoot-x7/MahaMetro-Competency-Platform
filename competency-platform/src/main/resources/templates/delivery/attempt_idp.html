@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IDP for this test - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('plans')}"></header>
+
+<main class="card wide emp-page" style="max-width:900px;">
+  <div class="page-head spread">
+    <div>
+      <span class="eyebrow">Development plan for this test</span>
+      <h1 th:text="${test != null ? test.titleEn : 'Assessment'}">Assessment</h1>
+    </div>
+    <a th:href="@{/delivery/attempts/{id}/summary(id=${attempt.id})}" class="btn btn-outline btn-sm">Back to result</a>
+  </div>
+
+  <!-- 1. IDP first: one card per topic, weakest first, with its study material -->
+  <section>
+    <h2>Study plan</h2>
+    <div th:each="t : ${topicResults}" class="idp-card"
+         th:classappend="${t.percent < 40 ? 'p-red' : (t.percent < 60 ? 'p-amber' : 'p-green')}"
+         th:with="resList=${resourcesByComp.get(t.code)}">
+      <div class="idp-card-head">
+        <span class="prio-dot" th:classappend="${t.percent < 40 ? 'p-red' : (t.percent < 60 ? 'p-amber' : 'p-green')}"></span>
+        <b th:text="${t.name}">Topic</b>
+        <span class="lvl-badge" th:text="${t.correct + '/' + t.total + ' · ' + t.percent + '%'}">3/5 · 60%</span>
+      </div>
+      <p class="idp-advice" th:text="${t.percent >= 60 ? 'Good. A quick revision is enough.' : (t.percent >= 40 ? 'Revise this topic, then practise it.' : 'Study this topic first, then practise it.')}">Advice</p>
+      <ul class="res-list" th:if="${resList != null and !#lists.isEmpty(resList)}">
+        <li th:each="res : ${resList}">
+          <span class="res-kind" th:text="${res.mediaId != null ? (res.mediaKind == 'document' ? 'File' : 'Media') : (!#strings.isEmpty(res.courseUrl) ? 'Link' : (!#strings.isEmpty(res.bookRef) ? 'Book' : 'Note'))}">Link</span>
+          <span class="res-title" th:text="${res.title}">Resource</span>
+          <a th:if="${!#strings.isEmpty(res.courseUrl)}" th:href="${res.courseUrl}" target="_blank" rel="noopener noreferrer">Open link &nearr;</a>
+          <a th:if="${res.mediaId != null}" th:href="@{/idp-resources/{rid}/file(rid=${res.id})}" target="_blank"
+             th:text="${'Download ' + (res.mediaFilename != null ? res.mediaFilename : 'file')}">Download</a>
+          <span th:if="${!#strings.isEmpty(res.bookRef)}" class="res-book" th:text="${res.bookRef}">Book</span>
+        </li>
+      </ul>
+      <div class="idp-card-actions">
+        <a th:href="@{/practice/start(topic=${'comp:' + t.code}, limit=50)}" class="btn btn-primary btn-sm">Practise this topic</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Then only the questions answered wrong -->
+  <section class="answers" style="margin-top:22px;">
+    <h2>Questions you got wrong</h2>
+    <p th:if="${canReview and #lists.isEmpty(wrongItems)}" class="empty-good"><b>No wrong answers in this test.</b></p>
+    <p th:if="${!canReview and answersOpenAt != null}" class="empty-note">
+      Wrong answers will be shown after the test closes on <b th:text="${#temporals.format(answersOpenAt, 'dd MMM yyyy, HH:mm')}">date</b>.
+    </p>
+    <article th:each="r : ${wrongItems}" class="ans-card bad question">
+      <div class="ans-head"><b th:text="'Q' + ${r.item.position}">Q1</b><span class="badge red">Wrong</span></div>
+      <div class="stem" th:utext="${r.html}">Question stem</div>
+      <div class="stem-mr" th:if="${!#strings.isEmpty(r.question.stemMr)}" th:text="${r.question.stemMr}">Marathi stem</div>
+      <th:block th:each="opt : ${r.options}" th:with="picked=${r.item.selectedOptions != null and #arrays.contains(#strings.arraySplit(r.item.selectedOptions, ','), opt.id.toString())}">
+      <div class="ans-opt" th:if="${opt.correct or picked}" th:classappend="${opt.correct ? 'right' : (picked ? 'picked' : '')}">
+        <div class="ans-opt-text">
+          <span th:text="${opt.textEn}">Option</span>
+          <span th:if="${!#strings.isEmpty(opt.textMr)}" class="mr-line" th:text="${opt.textMr}">Option MR</span>
+          <span th:if="${!opt.correct and picked and !#strings.isEmpty(opt.misconception)}" class="why-wrong" th:text="${'Why this is wrong: ' + opt.misconception}"></span>
+        </div>
+        <span th:if="${picked}" class="badge red">Your answer</span>
+        <span th:if="${opt.correct}" class="badge green">Right answer</span>
+      </div>
+      </th:block>
+      <div th:if="${#lists.isEmpty(r.options)}" class="ans-text">
+        <div><b>Your answer:</b> <span th:text="${!#strings.isEmpty(r.item.answeredText) ? r.item.answeredText : '(not answered)'}">-</span></div>
+        <div th:if="${!#strings.isEmpty(r.question.acceptedAnswers)}"><b>Accepted answer:</b> <span th:text="${r.question.acceptedAnswers}">-</span></div>
+      </div>
+      <div class="solution" th:if="${!#strings.isEmpty(r.question.rationaleEn) or !#strings.isEmpty(r.solutionHtml)}">
+        <b>Solution</b>
+        <div th:if="${!#strings.isEmpty(r.question.rationaleEn)}" th:text="${r.question.rationaleEn}"></div>
+        <div th:if="${!#strings.isEmpty(r.question.rationaleMr)}" class="mr-line" th:text="${r.question.rationaleMr}"></div>
+        <div th:if="${#strings.isEmpty(r.question.rationaleEn) and !#strings.isEmpty(r.solutionHtml)}" th:utext="${r.solutionHtml}"></div>
+      </div>
+    </article>
+  </section>
+
+  <div class="end-bar">
+    <div class="end-left"></div>
+    <a th:href="@{/}" class="btn btn-outline">Back to Home</a>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

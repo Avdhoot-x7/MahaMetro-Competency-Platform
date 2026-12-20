@@ -62,11 +62,11 @@
     <h2 style="margin-top:0; font-size:16px;">Examination Rules &amp; Integrity Guidelines</h2>
     <ul style="margin:8px 0 0; padding-left:20px; line-height:1.7; font-size:14px; color:var(--text-main);">
       <li><b>Fullscreen Discipline:</b> <span th:text="${test.requireFullscreen ? 'Fullscreen Proctored Mode is enforced continuously across all questions. Opening floating apps, sidebar overlays, or split-screen pauses questions and logs a focus violation.' : 'Standard window mode permitted.'}">Rule</span></li>
-      <li><b>Alerts:</b> Leaving the exam screen (another tab, another app, leaving fullscreen, switching the camera off) is an alert. Before alert <b th:text="${maxTabSwitches}">3</b> you get a warning. At alert <b th:text="${maxTabSwitches}">3</b> your paper is locked for one minute while the clock keeps running. One more alert submits your paper automatically for proctor review.</li>
+      <li><b>Alerts:</b> Leaving the exam screen (another tab, another app, leaving fullscreen) is an alert. Before alert <b th:text="${maxTabSwitches}">3</b> you get a warning. At alert <b th:text="${maxTabSwitches}">3</b> your paper is locked for one minute while the clock keeps running. One more alert submits your paper automatically for proctor review.</li>
       <li th:if="${!test.practice}"><b>Server checks:</b> The exam page must stay connected. If it is closed, offline or frozen for more than two minutes in total, your result is held for proctor review.</li>
       <li><b>Autosave Guarantee:</b> Every answer is saved immediately before moving between questions and upon timer expiry.</li>
       <li><b>Safe Navigation:</b> If disconnected or returning Home temporarily, your countdown timer continues on the server; resume from your dashboard before deadline expiry.</li>
-      <li th:if="${test.cameraMandatory}"><b>Camera:</b> This test cannot be taken without a working webcam. A photo is taken before the first question, then every 20 seconds and at every alert. Questions stay hidden until the camera is on. Keep your face in view and do not cover the camera.</li>
+      <li th:if="${false}"><b>Camera:</b> This test cannot be taken without a working webcam. A photo is taken before the first question, then every 20 seconds and at every alert. Questions stay hidden until the camera is on. Keep your face in view and do not cover the camera.</li>
       <li th:if="${test.allowedNetworks != null and !test.allowedNetworks.isEmpty()}"><b>Location:</b> This test can only be taken from an approved office computer or exam centre.</li>
     </ul>
     <div th:if="${test.instructionsEn != null and !test.instructionsEn.isEmpty()}" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border); font-size:13.5px;">
@@ -83,7 +83,7 @@
       </button>
       <span id="fsStatusBadge" class="badge">Locks on Exam Screen</span>
 
-      <th:block th:if="${test.cameraMandatory}">
+      <th:block th:if="${false}">
         <button type="button" id="btnCheckCam" class="btn btn-outline btn-sm">
           Verify Webcam Permission
         </button>

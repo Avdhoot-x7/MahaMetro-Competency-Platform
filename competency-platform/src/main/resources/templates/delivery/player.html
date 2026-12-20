@@ -7,6 +7,7 @@
   <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
   <title>Assessment Exam Player - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
   <style>
     body { background: #f1f5f9; }
     .exam-shell { max-width: 1080px; margin: 16px auto; padding: 0 12px 48px; }
@@ -205,6 +206,36 @@
     .kbd-hint kbd { border:1px solid #cbd5e1; border-bottom-width:2px; border-radius:4px; padding:0 5px; font-size:11px; background:#f8fafc; }
     .review-list { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 12px; }
   </style>
+  <style>
+    /* Compact question strip, bigger timer, time warnings */
+    .palette-bar { flex-wrap:nowrap !important; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:6px 8px !important; margin-bottom:4px !important; gap:5px !important; scrollbar-width:thin; }
+    .pal-btn { min-width:30px !important; height:30px !important; font-size:12.5px !important; flex-shrink:0; padding:0 6px !important; }
+    .pal-legend { flex-wrap:nowrap !important; overflow-x:auto; gap:10px !important; font-size:11px !important; margin:0 0 12px !important; padding:0 4px; white-space:nowrap; }
+    .pal-legend i { width:10px !important; height:10px !important; vertical-align:-1px !important; }
+    .cand-sub { font-size:12px; color:var(--text-muted); font-weight:600; }
+    .cand-badges { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:4px; }
+    .timer-wrap { display:flex; gap:10px; align-items:center; }
+    .timer-box { display:flex; flex-direction:column; align-items:flex-end; }
+    .timer-label { font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); }
+    .exam-timer { font-size:30px !important; padding:4px 16px !important; border-radius:10px !important; min-width:130px; text-align:center; transition:background .3s, color .3s; }
+    .exam-timer.t-amber { background:#fffbeb !important; color:#b45309 !important; border-color:#fcd34d !important; }
+    .exam-timer.t-red { background:#fef2f2 !important; color:#dc2626 !important; border-color:#fca5a5 !important; }
+    .exam-timer.t-glow { background:#dc2626 !important; color:#fff !important; border-color:#b91c1c !important; animation:timerGlow 1s ease-in-out infinite; }
+    @keyframes timerGlow { 0%,100% { box-shadow:0 0 0 0 rgba(220,38,38,.7); } 50% { box-shadow:0 0 18px 6px rgba(220,38,38,.55); } }
+    .time-alert { position:fixed; top:-80px; left:50%; transform:translateX(-50%); z-index:900; background:#b91c1c; color:#fff; font-weight:700; font-size:15px;
+      padding:12px 22px; border-radius:0 0 12px 12px; box-shadow:0 8px 24px rgba(0,0,0,.25); transition:top .35s ease; white-space:nowrap; }
+    .time-alert.amber { background:#b45309; }
+    .time-alert.show { top:0; }
+    .question-box .lang-tools { flex-wrap:wrap; }
+    .q-marks { font-size:12px; color:var(--text-muted); margin-left:6px; }
+    @media (max-width: 640px) {
+      .exam-timer { font-size:24px !important; min-width:104px; padding:2px 10px !important; }
+      .time-alert { font-size:13.5px; padding:10px 16px; white-space:normal; width:92%; text-align:center; }
+      .exam-top-bar { flex-wrap:nowrap !important; align-items:flex-start !important; }
+      .cand-name { font-size:13.5px !important; }
+    }
+    @media (prefers-reduced-motion: reduce) { .exam-timer.t-glow { animation:none; } }
+  </style>
 </head>
 <body>
 
@@ -231,16 +262,13 @@
   <!-- Exam Control Header -->
   <div class="exam-top-bar">
     <div class="cand-id">
-      <img th:if="${attempt.startPhotoMediaId != null}" class="cand-photo" alt="Your photo"
-           th:src="@{/media/{id}(id=${attempt.startPhotoMediaId})}">
-      <div th:if="${attempt.startPhotoMediaId == null}" class="cand-photo-empty" th:text="${requireCamera ? 'Photo pending' : 'No photo'}">No photo</div>
       <div>
         <div class="cand-name" th:text="${employee.nameEn}">Candidate Name</div>
-        <div style="font-size:12px; color:var(--text-muted); font-weight:600;">
-          ID <b th:text="${employee.empId}">EMP</b>
-          &middot; <span th:text="${test != null ? test.displayCode + ' ' + test.titleEn : 'Official Competency Assessment'}">Assessment</span>
+        <div class="cand-sub">
+          <span th:text="${employee.empId}">EMP</span>
+          &middot; <span th:text="${test != null ? test.titleEn : 'Assessment'}">Assessment</span>
         </div>
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:4px;">
+        <div class="cand-badges">
           <span class="badge blue" th:text="'Question ' + ${currentPos} + ' of ' + ${totalItems}">Question 1 of 20</span>
           <span class="badge" id="answeredBadge" th:text="'Answered: ' + ${answeredCount} + '/' + ${totalItems}">Answered</span>
           <span th:if="${!isPracticeTest}" id="proctorCounterBadge"
@@ -250,28 +278,24 @@
       </div>
     </div>
 
-    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <div class="lang-tools" role="group" aria-label="Question language">
-        <button type="button" class="btn btn-outline btn-sm" data-lang-choice="EN">English</button>
-        <button type="button" class="btn btn-outline btn-sm" data-lang-choice="MR">मराठी</button>
-        <button type="button" class="btn btn-outline btn-sm" data-lang-choice="BOTH">Both</button>
-      </div>
-      <div class="lang-tools" role="group" aria-label="Text size">
-        <button type="button" class="btn btn-outline btn-sm" data-font-step="-1" title="Smaller text">A&minus;</button>
-        <button type="button" class="btn btn-outline btn-sm" data-font-step="1" title="Larger text">A+</button>
-      </div>
+    <div class="timer-wrap">
       <button type="button" id="btnFullscreen" class="btn btn-outline btn-sm"
               th:if="${requireFullscreen}">Fullscreen</button>
-      <div id="examTimer" class="exam-timer" aria-live="polite" title="Time left">--:--</div>
+      <div class="timer-box">
+        <span class="timer-label">Time left</span>
+        <div id="examTimer" class="exam-timer" aria-live="polite" title="Time left">--:--</div>
+      </div>
     </div>
   </div>
+
+  <!-- Time warnings slide in from the top -->
+  <div id="timeAlert" class="time-alert" role="status" aria-live="assertive" hidden></div>
 
   <!-- Status Ribbon (Non-blocking autosave feedback) -->
   <div id="statusToast" style="display:none; padding:8px 14px; margin-bottom:10px; border-radius:6px; font-size:13px; font-weight:600;"></div>
 
   <!-- Question Palette -->
   <div class="palette-bar" aria-label="Question Navigation Palette">
-    <span style="font-size:12px; font-weight:700; color:var(--text-muted); margin-right:6px;">Questions:</span>
     <th:block th:each="it : ${items}">
       <a th:if="${allowBack or it.position >= currentPos}"
          href="#"
@@ -287,13 +311,13 @@
             title="This test does not allow going back"
             th:text="${it.position}">1</span>
     </th:block>
-    <div class="pal-legend">
-      <span><i style="background:var(--primary); border-color:var(--primary);"></i>Current</span>
-      <span><i style="background:#f0fdf4; border-color:#16a34a;"></i>Answered</span>
-      <span><i style="background:#fef2f2; border-color:#fca5a5;"></i>Seen, not answered</span>
-      <span><i style="background:#fff;"></i>Not seen yet</span>
-      <span><i style="background:#fffbeb; border-color:#d97706;"></i>Marked for review</span>
-    </div>
+  </div>
+  <div class="pal-legend">
+    <span><i style="background:var(--primary); border-color:var(--primary);"></i>Now</span>
+    <span><i style="background:#f0fdf4; border-color:#16a34a;"></i>Answered</span>
+    <span><i style="background:#fef2f2; border-color:#fca5a5;"></i>Skipped</span>
+    <span><i style="background:#fff;"></i>Not seen</span>
+    <span><i style="background:#fffbeb; border-color:#d97706;"></i>Review</span>
   </div>
 
   <!-- Linked Passage Context Panel (when item belongs to a passage/caselet group) -->
@@ -320,10 +344,11 @@
       <span th:each="i : ${#numbers.sequence(1, 24)}" th:text="${employee.empId + ' · ' + employee.nameEn}">EMP</span>
     </div>
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; border-bottom:1px solid var(--border); padding-bottom:10px;">
-      <div>
-        <span class="badge" th:text="${currentItem.attemptItem.competencyCode}">COMP</span>
-        <span class="badge blue" th:text="${currentItem.renderMode}">RADIO</span>
-        <span style="font-size:12px; color:var(--text-muted); margin-left:6px;" th:text="${currentItem.attemptItem.marks} + ' mark(s)'">1 mark</span>
+      <div class="lang-tools" role="group" aria-label="Question language">
+        <button type="button" class="btn btn-outline btn-sm" data-lang-choice="EN">English</button>
+        <button type="button" class="btn btn-outline btn-sm" data-lang-choice="MR">मराठी</button>
+        <button type="button" class="btn btn-outline btn-sm" data-lang-choice="BOTH">Both</button>
+        <span class="q-marks" th:text="${currentItem.attemptItem.marks} + ' mark(s)'">1 mark</span>
       </div>
       <div style="display:flex; gap:10px; align-items:center;">
         <button type="button" id="btnMarkReview" class="btn btn-outline btn-sm">Mark for Review</button>
@@ -469,8 +494,8 @@
         </button>
       </div>
 
-      <button type="button" id="btnOpenSubmitModal" class="btn btn-accent">
-        Review &amp; Submit Exam
+      <button type="button" id="btnOpenSubmitModal" class="btn btn-accent" th:if="${currentPos == totalItems}">
+        Review &amp; Submit
       </button>
     </div>
     <div class="kbd-hint">
@@ -481,11 +506,6 @@
 </div>
 </div>
 
-<!-- Camera Proctoring HUD -->
-<div th:if="${requireCamera}" class="cam-hud" id="camHud">
-  <video id="proctorVideo" autoplay muted playsinline></video>
-  <span id="camStateText">Camera Initializing</span>
-</div>
 
 <!-- Fullscreen & Focus Lock Gate (Android / Desktop Shield) -->
 <div class="psu-modal-backdrop" id="fsGateModal">

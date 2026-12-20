@@ -10,6 +10,9 @@
         <div class="brand-subtitle">Competency &amp; Evaluation Portal</div>
       </div>
     </a>
+    <a th:if="${navSafetyAlert == true}" th:href="@{/plans}" class="nav-alert" title="Safety refresher training is due">
+      <span class="nav-alert-dot" aria-hidden="true"></span><span class="nav-alert-text">Training due</span>
+    </a>
     <button type="button" id="navToggleBtn" class="nav-toggle-btn" aria-expanded="false" aria-controls="primaryNavCollapse" aria-label="Toggle navigation menu">
       <span aria-hidden="true">&#9776;</span> Menu
     </button>
@@ -142,11 +145,7 @@
     </nav>
 
     <div class="top-nav-user" th:if="${navUser != null}">
-      <a th:href="@{/profile}" class="user-pill" title="View Account &amp; Preferences">
-        <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#15803d; flex-shrink:0;"></span>
-        <span class="user-pill-name" th:text="${navUser.nameEn}">User</span>
-        <span class="user-pill-id" th:text="'(' + ${navUser.empId} + ')'">ID</span>
-      </a>
+      <a th:href="@{/profile}" class="top-nav-link" th:classappend="${activeTab == 'profile'} ? ' active' : ''">My Profile</a>
       <form th:action="@{/logout}" method="post" style="margin:0;">
         <button type="submit" class="btn btn-outline btn-sm">Sign out</button>
       </form>

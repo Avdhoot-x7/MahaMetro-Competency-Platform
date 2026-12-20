@@ -173,7 +173,57 @@ public class ResultsController {
                 && access.can(actor.getId(), "department.view", "DEPARTMENT", target.getDepartment());
     }
 
+    /** One finished official test on the results page: title, when, score, pass mark and status. */
+    public record TestResultRow(Long attemptId, String title, java.time.LocalDateTime when, java.math.BigDecimal percent,
+                                int passPercent, String status, int questions) {
+        public boolean passed() { return percent != null && percent.doubleValue() >= passPercent; }
+        public String label() {
+            if ("FLAGGED".equalsIgnoreCase(status)) return "Result pending";
+            if (percent == null) return "Submitted";
+            return passed() ? "Passed" : "Below pass mark";
+        }
+    }
+
+    private in.mahametro.competency.delivery.AttemptRepository attemptRepo;
+    private in.mahametro.competency.tests.AssessmentTestRepository testRepo;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTestSources(in.mahametro.competency.delivery.AttemptRepository attemptRepo,
+                               in.mahametro.competency.tests.AssessmentTestRepository testRepo) {
+        this.attemptRepo = attemptRepo;
+        this.testRepo = testRepo;
+    }
+
+    private List<TestResultRow> testRows(Employee target) {
+        if (attemptRepo == null || testRepo == null) return List.of();
+        List<in.mahametro.competency.delivery.Attempt> done = attemptRepo.findByEmployeeIdOrderByStartedAtDesc(target.getId()).stream()
+                .filter(a -> "SCORED".equalsIgnoreCase(a.getStatus()) || "SUBMITTED".equalsIgnoreCase(a.getStatus())
+                        || "FLAGGED".equalsIgnoreCase(a.getStatus()))
+                .toList();
+        Map<Long, in.mahametro.competency.tests.AssessmentTest> tests = testRepo.findAllById(
+                done.stream().map(in.mahametro.competency.delivery.Attempt::getTestId).distinct().toList()).stream()
+                .collect(Collectors.toMap(in.mahametro.competency.tests.AssessmentTest::getId, t -> t));
+        List<TestResultRow> out = new java.util.ArrayList<>();
+        for (in.mahametro.competency.delivery.Attempt a : done) {
+            in.mahametro.competency.tests.AssessmentTest t = tests.get(a.getTestId());
+            if (t == null || t.isPractice()) continue;
+            out.add(new TestResultRow(a.getId(), t.getDisplayTitleEn(), a.getSubmittedAt() != null ? a.getSubmittedAt() : a.getStartedAt(),
+                    a.getPercent(), t.getPassPercent(), a.getStatus(), t.getMaxItems()));
+        }
+        return out;
+    }
+
     private void attachPlan(Employee viewer, Employee target, Model model) {
+        model.addAttribute("testRows", testRows(target));
+        Object p = model.getAttribute("profile");
+        Map<String, List<ProfileRow>> groups = new java.util.LinkedHashMap<>();
+        if (p instanceof Profile prof) {
+            for (ProfileRow r : prof.getRows()) {
+                String cat = r.getCategory() == null || r.getCategory().isBlank() ? "Other" : r.getCategory();
+                groups.computeIfAbsent(cat, k -> new java.util.ArrayList<>()).add(r);
+            }
+        }
+        model.addAttribute("topicGroups", groups);
         prescriptionService.getLatestPlan(target.getId()).ifPresent(plan -> {
             model.addAttribute("plan", plan);
             List<DevelopmentPlanItem> items = prescriptionService.getItems(plan.getId());

@@ -5,157 +5,149 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Result - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
-  <style>
-    .summary-kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-      gap: 14px;
-      margin: 18px 0;
-    }
-    .summary-kpi-card {
-      background: #ffffff;
-      border: 1.5px solid #cbd5e1;
-      border-radius: var(--radius-md);
-      padding: 14px 16px;
-      min-width: 0;
-      word-break: break-word;
-      overflow-wrap: anywhere;
-    }
-    .summary-kpi-label {
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      letter-spacing: 0.4px;
-    }
-    .summary-kpi-value {
-      font-size: 20px;
-      font-weight: 800;
-      color: #0f172a;
-      margin: 6px 0 4px;
-      line-height: 1.3;
-    }
-    .summary-kpi-desc {
-      font-size: 12.5px;
-      color: var(--text-muted);
-    }
-  </style>
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
 </head>
 <body>
 <header th:replace="~{fragments/navbar :: navbar('delivery')}"></header>
 
-<main class="card wide">
-  <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+<main class="card wide emp-page" style="max-width:900px;">
+  <div class="page-head spread">
     <div>
-      <h1 style="margin:0 0 4px;">Result</h1>
-      <div style="font-size:14px; color:var(--text-main); font-weight:600;" th:text="${test != null ? test.titleEn : 'Competency Assessment'}">Assessment</div>
-      <div th:if="${test != null and !#strings.isEmpty(test.titleMr)}"
-           style="font-size:13px; color:#1e293b; font-weight:700; margin-top:2px;"
-           th:text="${test.titleMr}">Marathi Title</div>
+      <span class="eyebrow">Result</span>
+      <h1 th:text="${test != null ? test.titleEn : 'Assessment'}">Assessment</h1>
+      <div th:if="${test != null and !#strings.isEmpty(test.titleMr)}" class="h-mr-line" th:text="${test.titleMr}">Marathi Title</div>
     </div>
-    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+    <a th:href="@{/}" class="btn btn-outline btn-sm">Home</a>
   </div>
 
-  <!-- Calm Neutral Verification Notice -->
-  <div th:if="${lockedBanner}"
-       style="background:#f8fafc; border:1.5px solid #94a3b8; border-left:5px solid #2563eb; padding:16px 18px; border-radius:var(--radius-md); margin:16px 0;">
-    <h2 style="margin:0 0 6px; color:#0f172a; font-size:16.5px;">
-      Submission Under Routine Verification
-    </h2>
-    <p style="margin:0 0 6px; font-size:14px; color:#1e293b; line-height:1.55;">
-      Your assessment answers have been saved safely. Your submission is currently under routine verification and your final result will be confirmed shortly.
-    </p>
-    <p style="margin:0; font-size:13.5px; color:#0f172a; font-weight:700; line-height:1.55;">
-      तुमची चाचणीची उत्तरे सुरक्षितपणे जतन झाली आहेत. ही चाचणी सध्या नियमित तपासणीसाठी प्रलंबित असून, अंतिम निकाल लवकरच जाहीर केला जाईल.
-    </p>
+  <div th:if="${successMsg}" class="slim-note green" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="slim-note red" th:text="${errorMsg}">Error</div>
+
+  <div th:if="${lockedBanner}" class="slim-note blue">
+    <b>Result pending.</b> Your answers are saved. This test is being checked and your result will be confirmed soon.
+    <div class="mr-line">तुमची उत्तरे जतन झाली आहेत. चाचणीची तपासणी सुरू आहे; निकाल लवकरच कळवला जाईल.</div>
+  </div>
+  <div th:if="${timeoutBanner and !lockedBanner}" class="slim-note amber">Time ran out, so your saved answers were submitted automatically.</div>
+  <div th:if="${hasPendingManual and !lockedBanner}" class="slim-note blue">Result pending for written or spoken answers: an evaluator will mark them.</div>
+
+  <!-- Result block -->
+  <section class="result-block">
+    <div class="rb-score" th:if="${attempt.status != 'FLAGGED'}">
+      <b th:text="${attempt.percent != null ? attempt.percent + '%' : '-'}">72%</b>
+      <span th:text="${'Marks ' + attempt.score + ' / ' + attempt.maxScore}">Marks 18 / 25</span>
+    </div>
+    <div class="rb-score pending" th:if="${attempt.status == 'FLAGGED'}"><b>Pending</b><span>Under check</span></div>
+    <div class="rb-facts">
+      <div><span>Status</span>
+        <b th:text="${resultPending ? 'Result pending' : (attempt.status == 'SCORED' ? 'Completed' : 'Submitted')}">Completed</b></div>
+      <div><span>Answered</span><b th:text="${answeredItems + ' / ' + totalItems}">20 / 20</b></div>
+      <div><span>Correct</span><b th:text="${correctItems}">15</b></div>
+      <div><span>Time taken</span>
+        <b th:text="${timing.totalSeconds >= 60 ? (timing.totalSeconds / 60) + ' min' : timing.totalSeconds + ' sec'}">12 min</b>
+        <small th:if="${allowedMinutes != null}" style="font-size:11.5px; color:var(--text-muted);" th:text="${'out of ' + allowedMinutes + ' minutes'}">out of 30 minutes</small></div>
+    </div>
+  </section>
+
+  <div class="action-row">
+    <a th:href="@{/delivery/attempts/{id}/idp(id=${attempt.id})}" class="btn btn-accent">Open IDP for this test</a>
+    <a th:if="${test != null and !test.practice and attempt.status == 'SCORED' and attempt.percent != null}"
+       th:href="@{/delivery/attempts/{id}/certificate(id=${attempt.id})}" class="btn btn-outline">Download certificate</a>
   </div>
 
-  <div th:if="${timeoutBanner and !lockedBanner}"
-       style="background:#fffbeb; border:1px solid #f59e0b; border-left:4px solid #d97706; padding:12px 16px; border-radius:var(--radius-md); margin:14px 0; font-size:13.5px; color:#92400e;">
-    Time limit reached: your saved responses were submitted automatically.
-  </div>
-
-  <div th:if="${hasPendingManual and !lockedBanner}"
-       style="background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid var(--primary); padding:12px 16px; border-radius:var(--radius-md); margin:14px 0; font-size:13.5px; color:#1e3a8a;">
-    Objective questions are scored. Written or audio responses are queued for evaluator review.
-  </div>
-
-  <!-- 4 Clean Responsive KPI Summary Cards -->
-  <div class="summary-kpi-grid">
-    <div class="summary-kpi-card">
-      <div class="summary-kpi-label">Submission Status</div>
-      <div style="margin-top:8px;">
-        <span th:if="${attempt.status == 'FLAGGED'}" class="badge blue" style="font-size:13px;">Under Verification</span>
-        <span th:if="${attempt.status == 'SCORED'}" class="badge green" style="font-size:13px;">Completed</span>
-        <span th:if="${attempt.status != 'FLAGGED' and attempt.status != 'SCORED'}" class="badge" style="font-size:13px;">Submitted</span>
-      </div>
-      <div class="summary-kpi-desc" style="margin-top:6px;">
-        Candidate: <b th:text="${employee.nameEn}">Name</b>
-      </div>
-      <div class="summary-kpi-desc" th:if="${attempt.questionSetNo != null}" style="margin-top:4px;">
-        Question set: <b th:text="${attempt.questionSetNo}">COM-F-2026H2-000001</b>
-      </div>
-      <div class="summary-kpi-desc" th:if="${attempt.submittedAt != null}" style="margin-top:4px;">
-        Submitted: <b th:text="${#temporals.format(attempt.submittedAt, 'dd MMM yyyy HH:mm')}">time</b>
-      </div>
-    </div>
-
-    <div class="summary-kpi-card">
-      <div class="summary-kpi-label" th:text="${hasPendingManual ? 'Provisional Score' : 'Score'}">Score</div>
-      <div class="summary-kpi-value" th:if="${attempt.status != 'FLAGGED'}"
-           th:text="${attempt.percent != null ? attempt.percent + '%' : '-'}">0%</div>
-      <div class="summary-kpi-value" th:if="${attempt.status == 'FLAGGED'}"
-           style="font-size:16px; color:#475569;">Pending Confirmation</div>
-      <div class="summary-kpi-desc" th:if="${attempt.status != 'FLAGGED'}">
-        Marks: <b th:text="${attempt.score}">0</b> / <b th:text="${attempt.maxScore}">0</b>
-      </div>
-    </div>
-
-    <div class="summary-kpi-card">
-      <div class="summary-kpi-label">Questions Answered</div>
-      <div class="summary-kpi-value" th:text="${answeredItems} + ' / ' + ${totalItems}">0 / 0</div>
-      <div class="summary-kpi-desc">Total questions in this test</div>
-    </div>
-
-    <div class="summary-kpi-card">
-      <div class="summary-kpi-label">Time Taken</div>
-      <div class="summary-kpi-value"
-           th:text="'time = ' + (${timing.totalSeconds >= 60} ? (${timing.totalSeconds / 60} + ' min') : (${timing.totalSeconds} + ' sec'))">time = 5 min</div>
-      <div class="summary-kpi-desc"
-           th:text="${allowedMinutes != null ? 'out of ' + allowedMinutes + ' minutes' : 'Time recorded'}">out of 30 minutes</div>
-    </div>
-  </div>
-
-  <!-- Optional Note Form (Calm tone when under verification) -->
-  <div th:if="${isOwner and attempt.status == 'FLAGGED'}" style="margin:18px 0; padding:16px; border:1px solid #cbd5e1; border-radius:var(--radius-md); background:#f8fafc;">
-    <h3 style="margin:0 0 6px; font-size:15px; color:#0f172a;">Optional Note for Verification</h3>
-    <div th:if="${appealSubmitted}" style="color:var(--success); font-weight:600; font-size:13.5px;">
-      Your note has been recorded and forwarded for review.
-    </div>
+  <!-- Note when the test was interrupted -->
+  <div th:if="${isOwner and attempt.status == 'FLAGGED'}" class="soft-box">
+    <b>Anything we should know?</b>
+    <div th:if="${appealSubmitted}" class="c-green" style="margin-top:4px;">Your note has been sent for review.</div>
     <form th:if="${!appealSubmitted}" th:action="@{/delivery/attempts/{id}/appeal(id=${attempt.id})}" method="post" style="margin:0;">
-      <label for="appealReason" style="margin-top:4px; font-size:13px;">If you faced any network or device interruption, describe it briefly:</label>
+      <label for="appealReason" style="font-size:13px;">If your network or phone had a problem during the test, describe it briefly:</label>
       <textarea id="appealReason" name="reason" rows="2" maxlength="1000" required
-                placeholder="Example: Mobile screen timed out or network disconnected briefly during the test..."></textarea>
-      <button type="submit" class="btn btn-primary btn-sm" style="margin-top:6px;">Submit Note</button>
+                placeholder="Example: the network dropped for a minute during question 12"></textarea>
+      <button type="submit" class="btn btn-primary btn-sm" style="margin-top:6px;">Send note</button>
     </form>
   </div>
 
-  <div style="margin-top:24px; display:flex; gap:10px; flex-wrap:wrap;">
-    <a th:href="@{/}" class="btn btn-outline">&larr; Back to Home</a>
-    <a th:href="@{/delivery}" class="btn btn-outline">Assessments</a>
-    <a th:if="${canReview}" th:href="@{/delivery/attempts/{id}/review(id=${attempt.id})}" class="btn btn-primary">
-      View Answers &amp; Solutions
-    </a>
-    <a th:if="${test != null and !test.practice and attempt.status == 'SCORED' and attempt.percent != null}"
-       th:href="@{/delivery/attempts/{id}/certificate(id=${attempt.id})}" class="btn btn-primary">
-      Download Certificate (PDF)
-    </a>
-    <a th:href="@{/plans}" class="btn btn-accent">
-      Open Learning Plan (IDP) &rarr;
-    </a>
+  <!-- Answers in test order -->
+  <section id="answers" class="answers">
+    <h2>Your answers</h2>
+    <th:block th:if="${canReview and !#lists.isEmpty(reviewItems)}">
+      <div class="seg-tabs" role="tablist">
+        <button type="button" class="seg active" data-review-filter="all" th:text="'All (' + ${#lists.size(reviewItems)} + ')'">All</button>
+        <button type="button" class="seg" data-review-filter="wrong" th:text="'Wrong (' + ${#lists.size(reviewItems.?[item.isCorrect == false])} + ')'">Wrong</button>
+        <button type="button" class="seg" data-review-filter="correct" th:text="'Correct (' + ${#lists.size(reviewItems.?[item.isCorrect == true])} + ')'">Correct</button>
+      </div>
+      <div id="reviewEmptyFilterMsg" class="empty-note" style="display:none;">No questions in this view.</div>
+
+      <article th:each="r : ${reviewItems}" class="ans-card question"
+               th:attr="data-outcome=${r.item.isCorrect == true ? 'correct' : (r.item.isCorrect == false ? 'wrong' : 'pending')}"
+               th:classappend="${r.item.isCorrect == true ? 'ok' : (r.item.isCorrect == false ? 'bad' : '')}">
+        <div class="ans-head">
+          <b th:text="'Q' + ${r.item.position}">Q1</b>
+          <span th:if="${r.item.isCorrect == true}" class="badge green">Correct</span>
+          <span th:if="${r.item.isCorrect == false}" class="badge red">Wrong</span>
+          <span th:if="${r.item.isCorrect == null}" class="badge">Being marked</span>
+        </div>
+        <div class="stem" th:utext="${r.html}">Question stem</div>
+        <div class="stem-mr" th:if="${!#strings.isEmpty(r.question.stemMr)}" th:text="${r.question.stemMr}">Marathi stem</div>
+        <div class="question-media-container" th:if="${r.mediaUrl != null and !r.mediaUrl.isEmpty()}">
+          <img th:if="${r.mediaKind == 'image'}" th:src="@{${r.mediaUrl}}" alt="Question picture" style="max-height:260px;" data-hide-on-error="true"/>
+          <audio th:if="${r.mediaKind == 'audio'}" controls style="width:100%; max-width:480px;"><source th:src="@{${r.mediaUrl}}"></audio>
+          <video th:if="${r.mediaKind == 'video'}" controls style="width:100%; max-width:520px;"><source th:src="@{${r.mediaUrl}}"></video>
+        </div>
+        <div th:each="opt : ${r.options}" class="ans-opt"
+             th:with="picked=${r.item.selectedOptions != null and #arrays.contains(#strings.arraySplit(r.item.selectedOptions, ','), opt.id.toString())}"
+             th:classappend="${opt.correct ? 'right' : (picked ? 'picked' : '')}">
+          <div class="ans-opt-text">
+            <span th:text="${opt.textEn}">Option</span>
+            <span th:if="${!#strings.isEmpty(opt.textMr)}" class="mr-line" th:text="${opt.textMr}">Option MR</span>
+            <span th:if="${!opt.correct and picked and !#strings.isEmpty(opt.misconception)}" class="why-wrong" th:text="${'Why this is wrong: ' + opt.misconception}"></span>
+          </div>
+          <span th:if="${picked}" class="badge blue">Your answer</span>
+          <span th:if="${opt.correct}" class="badge green">Right answer</span>
+        </div>
+        <div th:if="${#lists.isEmpty(r.options)}" class="ans-text">
+          <div><b>Your answer:</b> <span th:text="${!#strings.isEmpty(r.item.answeredText) ? r.item.answeredText : '(not answered)'}">-</span></div>
+          <div th:if="${!#strings.isEmpty(r.question.acceptedAnswers)}"><b>Accepted answer:</b> <span th:text="${r.question.acceptedAnswers}">-</span></div>
+          <div th:if="${r.question.answerNumeric != null}"><b>Expected value:</b> <span th:text="${r.question.answerNumeric}">-</span></div>
+        </div>
+        <div class="solution" th:if="${!#strings.isEmpty(r.solutionHtml) or !#strings.isEmpty(r.question.rationaleEn) or !#strings.isEmpty(r.question.rationaleMr)}">
+          <b>Solution</b>
+          <div th:if="${!#strings.isEmpty(r.question.rationaleEn)}" th:text="${r.question.rationaleEn}"></div>
+          <div th:if="${!#strings.isEmpty(r.question.rationaleMr)}" class="mr-line" th:text="${r.question.rationaleMr}"></div>
+          <div th:if="${#strings.isEmpty(r.question.rationaleEn) and !#strings.isEmpty(r.solutionHtml)}" th:utext="${r.solutionHtml}"></div>
+          <div th:if="${!#strings.isEmpty(r.question.sourceRef)}" class="src-line" th:text="${'Reference: ' + r.question.sourceRef}"></div>
+        </div>
+      </article>
+    </th:block>
+    <p th:if="${!canReview and answersOpenAt != null}" class="empty-note">
+      Questions and right answers will be shown here after the test closes on
+      <b th:text="${#temporals.format(answersOpenAt, 'dd MMM yyyy, HH:mm')}">date</b>, so nobody still taking it can see them.
+    </p>
+    <p th:if="${!canReview and answersOpenAt == null}" class="empty-note">This test has no closing date, so its questions and answers stay hidden to keep the paper safe for others.</p>
+  </section>
+
+  <!-- IDP for this test, at the end -->
+  <section class="idp-end" th:if="${!#lists.isEmpty(topicResults)}">
+    <h2>What to work on</h2>
+    <div class="thin-list">
+      <a th:each="t : ${topicResults}" class="thin-row link-row" th:href="@{/plans(comp=${t.code})}">
+        <span class="prio-dot" th:classappend="${t.percent < 40 ? 'p-red' : (t.percent < 60 ? 'p-amber' : 'p-green')}"></span>
+        <span class="thin-name" th:text="${t.name}">Topic</span>
+        <span class="lvl-badge" th:text="${t.correct + '/' + t.total + ' · ' + t.percent + '%'}">3/5 · 60%</span>
+        <span class="thin-go">&rsaquo;</span>
+      </a>
+    </div>
+  </section>
+
+  <div class="end-bar">
+    <div class="end-left">
+      <a th:if="${pendingTests > 0}" th:href="@{/delivery}" class="btn btn-primary"
+         th:text="${pendingTests == 1 ? '1 more test to take' : pendingTests + ' more tests to take'}">Pending tests</a>
+    </div>
+    <a th:href="@{/}" class="btn btn-outline">Back to Home</a>
   </div>
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/employee.js}" defer></script>
 </body>
 </html>

@@ -462,6 +462,18 @@ public class PracticeController {
             }
         }
 
+        if (catalog != null && !resultItems.isEmpty()) {
+            Map<String, double[]> byComp = new HashMap<>();
+            for (PracticeResultItem ri : resultItems) {
+                String code = ri.getQuestion().getCompetencyCode();
+                if (code == null) continue;
+                double[] ct = byComp.computeIfAbsent(code, k -> new double[2]);
+                if (ri.isCorrect()) ct[0]++;
+                ct[1]++;
+            }
+            catalog.recordScores(me.getId(), byComp);
+        }
+
         int totalCount = resultItems.size();
         int incorrectCount = attemptedCount - correctCount;
         int unattemptedCount = totalCount - attemptedCount;

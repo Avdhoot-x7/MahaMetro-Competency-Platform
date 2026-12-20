@@ -27,19 +27,95 @@ public class PracticeCatalogService {
 
     public record Drill(String key, String label, long questions) {}
 
-    public record Row(String competencyCode, String name, Integer requiredLevel, boolean forMyRole, List<Drill> drills) {
+    /**
+     * One competency on the practice list. currentLevel is the level from official tests (null = not tested yet);
+     * bestPct is the best practice score so far (null = never practised).
+     */
+    public record Row(String competencyCode, String name, Integer requiredLevel, boolean forMyRole, List<Drill> drills,
+                      Integer currentLevel, Double bestPct) {
         public long total() { return drills.isEmpty() ? 0 : drills.get(0).questions(); }
+
+        /** Practised with 60% or more: shows a green tick. */
+        public boolean practised() { return bestPct != null && bestPct >= 60.0; }
+
+        /** met / below / untested - colours the row. */
+        public String state() {
+            if (currentLevel == null || requiredLevel == null) return "untested";
+            return currentLevel >= requiredLevel ? "met" : "below";
+        }
+
+        public String note() {
+            if (requiredLevel == null) return currentLevel == null ? "Optional practice" : "Your level " + currentLevel;
+            if (currentLevel == null) return "Not tested yet - practise before your test";
+            int gap = requiredLevel - currentLevel;
+            if (gap <= 0) return "Meets the required level - keep it sharp";
+            return gap == 1 ? "1 level below required - practise this" : gap + " levels below required - practise this first";
+        }
     }
 
     private final QuestionRepository questions;
     private final CompetencyRepository competencies;
     private final RoleProfileRepository roleProfiles;
 
+    private in.mahametro.competency.scoring.ProfileService profileService;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     public PracticeCatalogService(QuestionRepository questions, CompetencyRepository competencies,
                                   RoleProfileRepository roleProfiles) {
         this.questions = questions;
         this.competencies = competencies;
         this.roleProfiles = roleProfiles;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setProgressSources(in.mahametro.competency.scoring.ProfileService profileService,
+                                   org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.profileService = profileService;
+        this.jdbc = jdbc;
+    }
+
+    /** Saves practice scores per competency: keeps the best and the latest. Never throws. */
+    public void recordScores(Long employeeId, Map<String, double[]> correctAndTotalByComp) {
+        if (jdbc == null || employeeId == null || correctAndTotalByComp == null) return;
+        correctAndTotalByComp.forEach((code, ct) -> {
+            if (code == null || code.isBlank() || ct[1] <= 0) return;
+            double pct = Math.round(ct[0] * 1000.0 / ct[1]) / 10.0;
+            try {
+                int n = jdbc.update("UPDATE practice_score SET best_pct = GREATEST(best_pct, ?), last_pct = ?, attempts = attempts + 1, "
+                        + "updated_at = CURRENT_TIMESTAMP WHERE employee_id = ? AND competency_code = ?", pct, pct, employeeId, code);
+                if (n == 0) {
+                    jdbc.update("INSERT INTO practice_score (employee_id, competency_code, best_pct, last_pct, attempts, updated_at) "
+                            + "VALUES (?, ?, ?, ?, 1, CURRENT_TIMESTAMP)", employeeId, code, pct, pct);
+                }
+            } catch (Exception ignored) {
+                // a missing score row must never break the practice result page
+            }
+        });
+    }
+
+    private Map<String, Double> bestScores(Long employeeId) {
+        Map<String, Double> out = new HashMap<>();
+        if (jdbc == null || employeeId == null) return out;
+        try {
+            jdbc.query("SELECT competency_code, best_pct FROM practice_score WHERE employee_id = ?",
+                    rs -> { out.put(rs.getString(1), rs.getDouble(2)); }, employeeId);
+        } catch (Exception ignored) {
+            // table may not exist yet on an old database
+        }
+        return out;
+    }
+
+    private Map<String, Integer> currentLevels(Employee me) {
+        Map<String, Integer> out = new HashMap<>();
+        if (profileService == null || me == null) return out;
+        try {
+            for (in.mahametro.competency.scoring.ProfileRow r : profileService.build(me).getRows()) {
+                if (r.isAssessed()) out.put(r.getCode(), r.getLevel());
+            }
+        } catch (Exception ignored) {
+            // levels are a hint on the practice list only
+        }
+        return out;
     }
 
     @Transactional(readOnly = true)
@@ -58,6 +134,8 @@ public class PracticeCatalogService {
         }
         Map<String, String> names = new HashMap<>();
         for (Competency c : competencies.findAll()) names.put(c.getCode(), c.getNameEn());
+        Map<String, Integer> levels = currentLevels(me);
+        Map<String, Double> best = bestScores(me == null ? null : me.getId());
 
         List<Row> rows = new ArrayList<>();
         counts.forEach((code, byLevel) -> {
@@ -68,9 +146,11 @@ public class PracticeCatalogService {
             byLevel.forEach((lvl, n) -> {
                 if (lvl > 0) drills.add(new Drill("comp:" + code + ":" + lvl, "Level " + lvl, n));
             });
-            rows.add(new Row(code, names.getOrDefault(code, code), required.get(code), required.containsKey(code), drills));
+            rows.add(new Row(code, names.getOrDefault(code, code), required.get(code), required.containsKey(code), drills,
+                    levels.get(code), best.get(code)));
         });
         rows.sort(Comparator.comparing(Row::forMyRole).reversed()
+                .thenComparing(r -> "below".equals(r.state()) ? 0 : ("untested".equals(r.state()) ? 1 : 2))
                 .thenComparing(Row::name, String.CASE_INSENSITIVE_ORDER));
         return rows;
     }

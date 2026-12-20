@@ -36,6 +36,9 @@ public class AccessRequestController {
     private static final Set<String> RESTRICTED_SELF_REQUEST_ROLES = Set.of("superadmin", "system_admin", "cell", "management");
     private static final Set<String> ALLOWED_SELF_REQUEST_ROLES = Set.of(
             "employee", "supervisor", "hod", "subject_expert", "programmer", "proctor");
+    /** Roles a signed-in person may ask for from My Profile (an administrator still decides). Never the admin roles. */
+    private static final Set<String> PROFILE_REQUEST_ROLES = Set.of(
+            "employee", "supervisor", "proctor", "programmer", "subject_expert", "hod", "cell", "management");
     private static final int PUBLIC_RATE_LIMIT_MAX = 15;
     private static final long PUBLIC_RATE_WINDOW_SEC = 900L;
 
@@ -81,6 +84,64 @@ public class AccessRequestController {
         this.rateLimiter = rateLimiter;
     }
 
+    private OtpService otp;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setVerification(OtpService otp, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.otp = otp;
+        this.jdbc = jdbc;
+    }
+
+    /** Sends a one-time code to the email address or mobile number typed on the registration form. */
+    @PostMapping("/access-requests/otp/send")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public java.util.Map<String, Object> sendCode(@RequestParam("channel") String channel,
+                                                  @RequestParam("target") String target,
+                                                  HttpServletRequest httpRequest) {
+        if (otp == null) return java.util.Map.of("ok", false, "message", "Verification is not available.");
+        String key = httpRequest != null && httpRequest.getRemoteAddr() != null ? httpRequest.getRemoteAddr() : "unknown";
+        OtpService.SendResult r = otp.send(channel, target, key);
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("ok", r.ok());
+        out.put("message", r.message());
+        if (r.devCode() != null) out.put("devCode", r.devCode());
+        return out;
+    }
+
+    /** Checks the code the person typed. */
+    @PostMapping("/access-requests/otp/verify")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public java.util.Map<String, Object> verifyCode(@RequestParam("channel") String channel,
+                                                    @RequestParam("target") String target,
+                                                    @RequestParam("code") String code,
+                                                    HttpServletRequest httpRequest) {
+        if (otp == null) return java.util.Map.of("ok", false, "message", "Verification is not available.");
+        String key = httpRequest != null && httpRequest.getRemoteAddr() != null ? httpRequest.getRemoteAddr() : "unknown";
+        if (!rateLimiter.allow("otp-verify:" + key, 30, 900)) {
+            return java.util.Map.of("ok", false, "message", "Too many tries. Please wait 15 minutes.");
+        }
+        String err = otp.verify(channel, target, code);
+        return err == null ? java.util.Map.of("ok", true, "message", "Verified.") : java.util.Map.of("ok", false, "message", err);
+    }
+
+    /** Next free employee ID in the EMP-### series, for a new joiner who does not have one yet. */
+    private String nextEmployeeId() {
+        int max = 0;
+        if (jdbc != null) {
+            for (String id : jdbc.queryForList("SELECT emp_id FROM employee WHERE emp_id LIKE 'EMP-%'", String.class)) {
+                String rest = id.substring(4);
+                if (rest.matches("\\d{1,9}")) max = Math.max(max, Integer.parseInt(rest));
+            }
+        }
+        String next;
+        do {
+            max++;
+            next = "EMP-" + String.format("%03d", max);
+        } while (employees.findByEmpId(next).isPresent());
+        return next;
+    }
+
     @PostMapping("/access-requests/submit")
     public String submitPublicRequest(@RequestParam("requestType") String requestType,
                                       @RequestParam(value = "empId", required = false, defaultValue = "") String empId,
@@ -106,6 +167,32 @@ public class AccessRequestController {
         String normEmpId = empId == null ? "" : empId.trim().toUpperCase(Locale.ROOT);
         String normName = requesterName == null ? "" : requesterName.trim();
         String normReason = reason == null ? "" : reason.trim();
+        boolean isNew = AccessRequest.TYPE_NEW_ACCOUNT.equals(normalizedType);
+        boolean emailOk = false;
+        boolean mobileOk = false;
+        if (isNew) {
+            if (normReason.isBlank()) normReason = "New staff registration";
+            if (normName.isBlank()) {
+                redirect.addFlashAttribute("reqError", "Please enter your full name.");
+                return "redirect:/login?register=1";
+            }
+            if (!normEmpId.isBlank() && !normEmpId.matches("[A-Z0-9][A-Z0-9._-]{1,29}")) {
+                redirect.addFlashAttribute("reqError", "Employee ID can only have letters, numbers, dot, dash or underscore.");
+                return "redirect:/login?register=1";
+            }
+            if (otp != null) {
+                emailOk = otp.isVerified(OtpService.EMAIL, email);
+                mobileOk = otp.isVerified(OtpService.MOBILE, mobile);
+                if (otp.emailReady() && !emailOk) {
+                    redirect.addFlashAttribute("reqError", "Please confirm your email address with the code we send you.");
+                    return "redirect:/login?register=1";
+                }
+                if (otp.smsReady() && !mobileOk) {
+                    redirect.addFlashAttribute("reqError", "Please confirm your mobile number with the code we send you.");
+                    return "redirect:/login?register=1";
+                }
+            }
+        }
         if (normEmpId.isBlank() && normName.isBlank()) {
             redirect.addFlashAttribute("reqError", "Please provide your Staff ID or Full Name.");
             return "redirect:/login";
@@ -130,11 +217,19 @@ public class AccessRequestController {
         req.setDepartment(truncate(department.trim(), 120));
         req.setDesignation(truncate(designation.trim(), 160));
         req.setRequestedRole(truncate(safeReqRole, 40));
+        req.setEmailVerified(emailOk);
+        req.setMobileVerified(mobileOk);
+        if (isNew && emailOk && otp != null) req.setEmail(truncate(OtpService.normalise(OtpService.EMAIL, email), 160));
+        if (isNew && mobileOk && otp != null) req.setMobile(truncate(OtpService.normalise(OtpService.MOBILE, mobile), 20));
         requests.save(req);
+        if (isNew && otp != null) {
+            otp.consume(OtpService.EMAIL, email);
+            otp.consume(OtpService.MOBILE, mobile);
+        }
 
         audit.record(req.getEmpId().isEmpty() ? "ANONYMOUS" : req.getEmpId(),
                 "access_request_submitted", "access_request", req.getId(), normalizedType);
-        return "redirect:/login?reqSubmitted=true";
+        return isNew ? "redirect:/login?registered=true" : "redirect:/login?reqSubmitted=true";
     }
 
     @PostMapping("/requests/submit")
@@ -157,8 +252,7 @@ public class AccessRequestController {
             return "redirect:/profile";
         }
         String safeReqRole = requestedRole == null ? "" : requestedRole.trim().toLowerCase(Locale.ROOT);
-        if (RESTRICTED_SELF_REQUEST_ROLES.contains(safeReqRole)
-                || (!safeReqRole.isBlank() && !ALLOWED_SELF_REQUEST_ROLES.contains(safeReqRole))) {
+        if (!safeReqRole.isBlank() && !PROFILE_REQUEST_ROLES.contains(safeReqRole)) {
             redirect.addFlashAttribute("errorMsg", "Privileged or unknown roles cannot be requested via self-service.");
             return "redirect:/profile";
         }
@@ -234,8 +328,8 @@ public class AccessRequestController {
         switch (req.getRequestType()) {
             case AccessRequest.TYPE_NEW_ACCOUNT -> {
                 if (req.getEmpId().isBlank()) {
-                    redirect.addFlashAttribute("errorMsg", "Cannot create user without a Staff ID.");
-                    return "redirect:/admin/requests";
+                    // New joiner without an ID yet: give the next EMP-### number and tell the administrator.
+                    req.setEmpId(nextEmployeeId());
                 }
                 if (employees.findByEmpId(req.getEmpId()).isPresent()) {
                     redirect.addFlashAttribute("errorMsg",

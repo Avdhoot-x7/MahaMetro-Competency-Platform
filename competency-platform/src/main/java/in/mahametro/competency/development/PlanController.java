@@ -127,8 +127,10 @@ public class PlanController {
             DevelopmentPlan activePlan = planRepository.findFirstByEmployeeIdOrderByCreatedAtDescIdDesc(me.getId())
                     .orElseGet(() -> prescriptionService.generatePlan(me, "T0"));
             List<DevelopmentPlanItem> allItems = prescriptionService.getItems(activePlan.getId());
+            // Weakest topics first: the first one is the suggested place to start.
             List<DevelopmentPlanItem> gapItems = allItems.stream()
                     .filter(it -> !"strength".equalsIgnoreCase(it.getGapType()))
+                    .sorted(java.util.Comparator.comparing((DevelopmentPlanItem it) -> it.getScore() == null ? java.math.BigDecimal.ZERO : it.getScore()))
                     .toList();
 
             List<String> compCodes = gapItems.stream().map(DevelopmentPlanItem::getCompetencyCode).distinct().toList();
@@ -163,6 +165,7 @@ public class PlanController {
             model.addAttribute("interventions", ivMap);
             model.addAttribute("wrongCounts", wrongCounts);
             model.addAttribute("resourceCounts", resourceCounts);
+            model.addAttribute("resourcesByComp", resByComp);
             model.addAttribute("initialComp", initialComp);
             model.addAttribute("employee", me);
             model.addAttribute("currentUser", me);

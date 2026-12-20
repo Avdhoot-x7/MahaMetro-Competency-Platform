@@ -134,7 +134,7 @@ class RemainingWorkIntegrationTest {
         // Candidate home displays plain-language safety training banner
         mockMvc.perform(get("/").with(user(emp.getEmpId())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Safety Refresher Training Required")));
+                .andExpect(content().string(containsString("Safety training needed")));
 
         // Closure refused while open safety gate remains
         mockMvc.perform(post("/results/" + emp.getId() + "/close-safety-gate")

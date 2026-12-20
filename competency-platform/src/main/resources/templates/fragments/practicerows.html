@@ -1,48 +1,78 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<!-- One row per competency: name on the left, its practice drills scrolling sideways on the right. -->
-<div th:fragment="drillRows(rows, sections)" class="drill-table">
+<!-- A stack of rows, one per competency. Colour = your level against the required level.
+     Tap a row to see both levels and start practising. Green tick = practised with 60% or more. -->
+<div th:fragment="drillRows(rows, sections)" class="prac-stack">
   <th:block th:with="mine=${rows.?[forMyRole]}, others=${rows.?[!forMyRole]}">
-    <div class="drill-group-title" th:if="${!#lists.isEmpty(mine)}">For my role</div>
-    <div class="drill-row" th:each="r : ${mine}">
-      <div class="drill-name">
-        <b th:text="${r.name}">Rolling Stock Systems</b>
-        <small class="muted" th:text="${(r.requiredLevel != null ? 'Required level ' + r.requiredLevel + ' · ' : '') + r.total() + ' questions'}">Required level 3 · 40 questions</small>
-      </div>
-      <div class="drill-scroll">
-        <a th:each="d : ${r.drills}" th:href="@{/practice/start(topic=${d.key}, limit=50)}" class="drill-chip">
-          <span th:text="${d.label}">Level 1</span><small th:text="${d.questions + ' Q'}">12 Q</small>
-        </a>
-      </div>
+    <div class="prac-legend" th:if="${!#lists.isEmpty(rows)}">
+      <span><i class="lg-below"></i>Below required</span>
+      <span><i class="lg-untested"></i>Not tested yet</span>
+      <span><i class="lg-met"></i>Meets required</span>
+      <span><b class="tick-mini">&#10003;</b>Practised 60%+</span>
     </div>
 
-    <details class="drill-more" th:if="${!#lists.isEmpty(others)}" th:open="${#lists.isEmpty(mine)}">
-      <summary th:text="${'Other competencies (' + #lists.size(others) + ')'}">Other competencies</summary>
-      <div class="drill-row" th:each="r : ${others}">
-        <div class="drill-name">
-          <b th:text="${r.name}">Competency</b>
-          <small class="muted" th:text="${r.total() + ' questions'}">40 questions</small>
+    <div class="prac-group-title" th:if="${!#lists.isEmpty(mine)}">For my role</div>
+    <details class="prac-row" th:each="r : ${mine}" th:classappend="${'st-' + r.state()}">
+      <summary>
+        <span class="prac-bar" aria-hidden="true"></span>
+        <span class="prac-main">
+          <b th:text="${r.name}">Rolling Stock Systems</b>
+          <small th:text="${r.note()}">1 level below required</small>
+        </span>
+        <span class="prac-tick" th:if="${r.practised()}" title="Practised with 60% or more">&#10003;</span>
+        <span class="prac-chev" aria-hidden="true">&rsaquo;</span>
+      </summary>
+      <div class="prac-open">
+        <div class="prac-levels">
+          <div><span>Required level</span><b th:text="${r.requiredLevel != null ? 'Level ' + r.requiredLevel : '-'}">Level 3</b></div>
+          <div><span>Your level</span><b th:text="${r.currentLevel != null ? 'Level ' + r.currentLevel : 'Not tested'}">Level 2</b></div>
+          <div><span>Best practice</span><b th:text="${r.bestPct != null ? #numbers.formatDecimal(r.bestPct, 1, 0) + '%' : '-'}">-</b></div>
         </div>
-        <div class="drill-scroll">
-          <a th:each="d : ${r.drills}" th:href="@{/practice/start(topic=${d.key}, limit=50)}" class="drill-chip">
-            <span th:text="${d.label}">Level 1</span><small th:text="${d.questions + ' Q'}">12 Q</small>
-          </a>
+        <div class="prac-actions">
+          <a th:href="@{/practice/start(topic=${'comp:' + r.competencyCode}, limit=50)}" class="btn btn-primary btn-sm"
+             th:text="${'Start practising (' + r.total() + ' questions)'}">Start practising</a>
+          <a th:href="@{/practice/start(topic=${'comp:' + r.competencyCode + ':quick'}, limit=10)}" class="btn btn-outline btn-sm">Quick 10</a>
         </div>
       </div>
     </details>
 
-    <div class="drill-row" th:if="${sections != null and !#lists.isEmpty(sections)}">
-      <div class="drill-name">
-        <b>General topics</b>
-        <small class="muted">Mixed operational practice</small>
-      </div>
-      <div class="drill-scroll">
-        <a th:each="sec : ${sections}" th:if="${sec.availableQuestions > 0}" th:href="@{/practice/start(topic=${sec.key}, limit=50)}" class="drill-chip">
-          <span th:text="${sec.titleEn}">Train Operations</span><small th:text="${sec.availableQuestions + ' Q'}">12 Q</small>
-        </a>
-      </div>
-    </div>
+    <details class="prac-more" th:if="${!#lists.isEmpty(others)}" th:open="${#lists.isEmpty(mine)}">
+      <summary th:text="${'Other competencies (' + #lists.size(others) + ')'}">Other competencies</summary>
+      <details class="prac-row" th:each="r : ${others}" th:classappend="${'st-' + r.state()}">
+        <summary>
+          <span class="prac-bar" aria-hidden="true"></span>
+          <span class="prac-main">
+            <b th:text="${r.name}">Competency</b>
+            <small th:text="${r.note()}">Optional practice</small>
+          </span>
+          <span class="prac-tick" th:if="${r.practised()}" title="Practised with 60% or more">&#10003;</span>
+          <span class="prac-chev" aria-hidden="true">&rsaquo;</span>
+        </summary>
+        <div class="prac-open">
+          <div class="prac-levels">
+            <div><span>Required level</span><b>Not required for your role</b></div>
+            <div><span>Your level</span><b th:text="${r.currentLevel != null ? 'Level ' + r.currentLevel : 'Not tested'}">-</b></div>
+            <div><span>Best practice</span><b th:text="${r.bestPct != null ? #numbers.formatDecimal(r.bestPct, 1, 0) + '%' : '-'}">-</b></div>
+          </div>
+          <div class="prac-actions">
+            <a th:href="@{/practice/start(topic=${'comp:' + r.competencyCode}, limit=50)}" class="btn btn-primary btn-sm"
+               th:text="${'Start practising (' + r.total() + ' questions)'}">Start practising</a>
+            <a th:href="@{/practice/start(topic=${'comp:' + r.competencyCode + ':quick'}, limit=10)}" class="btn btn-outline btn-sm">Quick 10</a>
+          </div>
+        </div>
+      </details>
+    </details>
+
+    <details class="prac-more" th:if="${sections != null and !#lists.isEmpty(sections.?[availableQuestions > 0])}">
+      <summary>General topics</summary>
+      <a th:each="sec : ${sections}" th:if="${sec.availableQuestions > 0}" class="prac-row prac-link st-untested"
+         th:href="@{/practice/start(topic=${sec.key}, limit=50)}">
+        <span class="prac-bar" aria-hidden="true"></span>
+        <span class="prac-main"><b th:text="${sec.titleEn}">Train Operations</b><small th:text="${sec.availableQuestions + ' questions'}">12 questions</small></span>
+        <span class="prac-chev" aria-hidden="true">&rsaquo;</span>
+      </a>
+    </details>
     <p th:if="${#lists.isEmpty(rows) and (sections == null or #lists.isEmpty(sections))}" class="empty-note">No practice questions are available yet.</p>
   </th:block>
 </div>

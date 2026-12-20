@@ -35,6 +35,8 @@ public class AccessRequest {
     private String requesterName = "";
     private String email = "";
     private String mobile = "";
+    private boolean emailVerified;
+    private boolean mobileVerified;
     private String department = "";
     private String designation = "";
     private String requestedRole = "";
@@ -73,6 +75,10 @@ public class AccessRequest {
     public void setRequesterName(String requesterName) { this.requesterName = requesterName != null ? requesterName : ""; }
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email != null ? email : ""; }
+    public boolean isEmailVerified() { return emailVerified; }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+    public boolean isMobileVerified() { return mobileVerified; }
+    public void setMobileVerified(boolean mobileVerified) { this.mobileVerified = mobileVerified; }
     public String getMobile() { return mobile; }
     public void setMobile(String mobile) { this.mobile = mobile != null ? mobile : ""; }
     public String getDepartment() { return department; }

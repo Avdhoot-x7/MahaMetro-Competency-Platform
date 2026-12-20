@@ -1,2 +1,12 @@
 my list 
 Check whats manin admins workcheck every profile and functionality, decide wht to keep and remove 
+
+add a system in which when test is configured for any of the emp, he'll receive a email or some sms thing (need to do traffic research on this),  **Notifications:** Multi-channel (in-app, email, SMS) for test reminders, results, missed tests, weekly HoD digests, and immediate safety red-flag escalations (requiremenet)
+
+######    understand this {• **Exceptions:** Flagged attempts are held (3-day review target)[20]. Retests require a 14-day cooling-off + remedial plan (max 2 per cycle, *Provisional*)[20]. Candidates have 3 days to challenge an item[20].}
+#####
+
+weakness loop test testing and logic building
+
+
+

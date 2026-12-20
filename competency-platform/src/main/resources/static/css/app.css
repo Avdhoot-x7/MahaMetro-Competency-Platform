@@ -33,9 +33,12 @@
 html, body {
   background-color: var(--bg-body);
   color: var(--text-main);
-  overflow-x: hidden;
   min-height: 100%;
 }
+/* "clip" (not "hidden") stops sideways scrolling without turning the body into a scroll box,
+   so the sticky header stays at the top while the page scrolls. */
+html { overflow-x: hidden; }
+body { overflow-x: clip; }
 
 html:fullscreen, body:fullscreen, :fullscreen {
   background-color: var(--bg-body) !important;
@@ -1435,4 +1438,27 @@ img, svg, video { max-width: 100%; }
 }
 @media (max-width: 960px) {
   .nav-drop-menu.nav-drop-right { right: auto; }
+}
+
+/* Header alert: red blinking "Training due" for staff with a safety refresher pending. */
+.nav-alert { display:inline-flex; align-items:center; gap:6px; margin-left:auto; margin-right:10px; padding:4px 10px; border-radius:999px;
+  background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; font-size:12.5px; font-weight:700; text-decoration:none; white-space:nowrap; }
+.nav-alert:hover { background:#fee2e2; text-decoration:none; }
+.nav-alert-dot { width:9px; height:9px; border-radius:50%; background:#dc2626; box-shadow:0 0 0 0 rgba(220,38,38,.6); animation:navAlertPulse 1.4s infinite; }
+@keyframes navAlertPulse { 0% { box-shadow:0 0 0 0 rgba(220,38,38,.6); } 70% { box-shadow:0 0 0 8px rgba(220,38,38,0); } 100% { box-shadow:0 0 0 0 rgba(220,38,38,0); } }
+@media (prefers-reduced-motion: reduce) { .nav-alert-dot { animation:none; } }
+.top-nav-user .top-nav-link { width:auto; }
+@media (max-width: 960px) {
+  .top-nav-brand-row { gap:8px; }
+  .nav-alert { margin-right:0; padding:3px 8px; font-size:12px; }
+  .top-nav-user .top-nav-link { flex:1; }
+}
+/* Phone: keep the header on one line so the menu button stays visible */
+@media (max-width: 480px) {
+  .brand-subtitle { display:none; }
+  .nav-alert { padding:3px 7px; font-size:11px; margin-right:6px; }
+}
+@media (max-width: 380px) {
+  .nav-alert-text { display:none; }
+  .nav-alert { padding:6px; }
 }

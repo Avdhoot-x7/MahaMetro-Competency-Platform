@@ -60,7 +60,7 @@
       <h1 style="margin:6px 0 2px;">Practice Test</h1>
       <p style="margin:0; font-size:13.5px; color:var(--text-muted);" th:if="${section.titleMr != null and !section.titleMr.isEmpty()}" th:text="${section.titleMr}">Marathi</p>
     </div>
-    <a th:href="@{/practice}" class="btn btn-outline btn-sm">&larr; Choose Different Section</a>
+    <a th:href="@{/practice}" class="btn btn-outline btn-sm">Choose another topic</a>
   </div>
 
   <form id="practiceForm" th:action="@{/practice/submit}" method="post">
@@ -73,8 +73,7 @@
         Answered: <b id="answeredCounter">0</b> / <b th:text="${totalCount}">0</b>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <a th:href="@{/}" class="btn btn-outline btn-sm">Home</a>
-        <button type="submit" class="btn btn-primary btn-sm">Submit &amp; View Solutions &rarr;</button>
+        <button type="submit" class="btn btn-primary btn-sm">Submit &amp; see answers &rarr;</button>
       </div>
     </div>
 
@@ -171,9 +170,8 @@
       </div>
     </div>
 
-    <div th:if="${!#lists.isEmpty(questions)}" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:20px;">
-      <a th:href="@{/}" class="btn btn-outline">&larr; Back to Home</a>
-      <button type="submit" class="btn btn-primary">Submit Practice &amp; Reveal Solutions &rarr;</button>
+    <div th:if="${!#lists.isEmpty(questions)}" style="display:flex; justify-content:flex-end; margin-top:20px;">
+      <button type="submit" class="btn btn-primary">Submit &amp; see answers &rarr;</button>
     </div>
   </form>
 </main>

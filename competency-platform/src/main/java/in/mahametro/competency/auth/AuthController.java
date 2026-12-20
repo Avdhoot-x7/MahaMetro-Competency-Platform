@@ -176,10 +176,23 @@ public class AuthController {
         this.demoDataEnabled = demoDataEnabled;
     }
 
+    private in.mahametro.competency.employees.DepartmentDirectory departmentDirectory;
+    private in.mahametro.competency.access.OtpService otpService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRegistrationSupport(in.mahametro.competency.employees.DepartmentDirectory departmentDirectory,
+                                       in.mahametro.competency.access.OtpService otpService) {
+        this.departmentDirectory = departmentDirectory;
+        this.otpService = otpService;
+    }
+
     @GetMapping("/login")
     public String login(Model model) {
         // Quick-fill demo buttons only on a developer PC, never under the production profile.
         model.addAttribute("demoDataEnabled", demoDataEnabled && !environment.matchesProfiles("prod"));
+        model.addAttribute("departments", departmentDirectory == null ? List.of() : departmentDirectory.names());
+        model.addAttribute("emailOtp", otpService != null && otpService.emailReady());
+        model.addAttribute("smsOtp", otpService != null && otpService.smsReady());
         return "login";
     }
 

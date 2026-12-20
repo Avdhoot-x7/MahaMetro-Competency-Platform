@@ -52,6 +52,13 @@ public class ProfileController {
         this.audit = audit;
     }
 
+    private DepartmentDirectory departmentDirectory;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDepartmentDirectory(DepartmentDirectory departmentDirectory) {
+        this.departmentDirectory = departmentDirectory;
+    }
+
     @GetMapping("/profile")
     public String myProfile(@RequestParam(name = "forcePasswordChange", required = false) Boolean forcePasswordChange,
                             Principal principal, Model model) {
@@ -105,10 +112,11 @@ public class ProfileController {
             redirect.addFlashAttribute("errorMsg", "Please enter a valid email address.");
             return "redirect:/profile";
         }
-        if (nameMr != null) {
+        // Marathi name, age and email are set once by the person; after that only the administrator changes them.
+        if (nameMr != null && isBlank(me.getNameMr())) {
             me.setNameMr(truncate(nameMr.trim(), 200));
         }
-        if (age != null) {
+        if (age != null && me.getAge() == null) {
             me.setAge(age);
         }
         if (sector != null) {
@@ -117,7 +125,7 @@ public class ProfileController {
         if (mobile != null) {
             me.setMobile(truncate(mobile.trim(), 20));
         }
-        if (email != null && !email.isBlank()) {
+        if (email != null && !email.isBlank() && isBlank(me.getEmail())) {
             me.setEmail(truncate(email.trim(), 160));
         }
         if (location != null) {
@@ -161,6 +169,10 @@ public class ProfileController {
         return "redirect:/profile?pwdChanged=1";
     }
 
+    private static boolean isBlank(String v) {
+        return v == null || v.isBlank();
+    }
+
     private String truncate(String val, int max) {
         if (val == null) return "";
         return val.length() <= max ? val : val.substring(0, max);
@@ -185,5 +197,9 @@ public class ProfileController {
 
         List<EmployeeRole> grants = employeeRoles.findByEmployeeId(emp.getId());
         model.addAttribute("grants", grants);
+        model.addAttribute("departments", departmentDirectory == null ? List.of() : departmentDirectory.names());
+        model.addAttribute("nameMrLocked", !isBlank(emp.getNameMr()));
+        model.addAttribute("ageLocked", emp.getAge() != null);
+        model.addAttribute("emailLocked", !isBlank(emp.getEmail()));
     }
 }
