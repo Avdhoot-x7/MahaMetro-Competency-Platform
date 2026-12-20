@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System Audit Logs - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('audit')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div>
+      <h1 style="margin:0 0 4px;">Immutable System Audit Trail</h1>
+      <p style="margin:0; color:var(--text-muted); font-size:14px;">Chronological governance records of logins, lockouts, DB edits, exam submissions, proctor rulings, and access approvals.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/admin/audit/verify}" class="btn btn-outline btn-sm">Check for tampering</a>
+      <a th:href="@{/admin/audit/export(q=${q},action=${action},from=${from},to=${to})}" class="btn btn-outline btn-sm">Export CSV</a>
+      <a th:href="@{/}" class="btn btn-primary btn-sm">&larr; Home</a>
+    </div>
+  </div>
+
+  <form th:action="@{/admin/audit}" method="get" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px;">
+    <input type="text" name="q" th:value="${q}" placeholder="Filter actor ID, entity, detail..." style="max-width:260px; margin:0;">
+    <input type="text" name="action" th:value="${action}" placeholder="Action filter (e.g. access_denied)" style="max-width:220px; margin:0;">
+    <input type="date" name="from" th:value="${from}" title="From Date" style="max-width:150px; margin:0;">
+    <input type="date" name="to" th:value="${to}" title="To Date" style="max-width:150px; margin:0;">
+    <button type="submit" class="btn btn-primary btn-sm">Search Logs</button>
+    <a th:if="${!q.isEmpty() or (action != null and !action.isEmpty()) or (from != null and !from.isEmpty()) or (to != null and !to.isEmpty())}"
+       th:href="@{/admin/audit}" class="btn btn-outline btn-sm">Reset</a>
+  </form>
+
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Actor</th>
+          <th>Action</th>
+          <th>Entity</th>
+          <th>Target ID</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="log : ${logs.content}">
+          <td style="white-space:nowrap; font-size:12.5px;" th:text="${log.at != null ? #temporals.format(log.at, 'yyyy-MM-dd HH:mm:ss') : ''}">Time</td>
+          <td><b th:text="${log.actor}">ADMIN</b></td>
+          <td><span class="badge blue" th:text="${log.action}">ACTION</span></td>
+          <td th:text="${log.entity}">entity</td>
+          <td th:text="${log.entityId}">id</td>
+          <td style="font-size:13px;" th:text="${log.detail}">detail</td>
+        </tr>
+        <tr th:if="${logs.content.isEmpty()}">
+          <td colspan="6" style="text-align:center; color:var(--text-muted); padding:20px;">No matching audit records found.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
+    <span style="font-size:13px; color:var(--text-muted);">
+      Page <b th:text="${logs.number + 1}">1</b> of <b th:text="${logs.totalPages > 0 ? logs.totalPages : 1}">1</b>
+      (<span th:text="${logs.totalElements}">0</span> entries)
+    </span>
+    <div style="display:flex; gap:8px;">
+      <a th:if="${logs.hasPrevious()}" th:href="@{/admin/audit(q=${q},action=${action},from=${from},to=${to},page=${logs.number - 1})}" class="btn btn-outline btn-sm">&larr; Previous</a>
+      <a th:if="${logs.hasNext()}" th:href="@{/admin/audit(q=${q},action=${action},from=${from},to=${to},page=${logs.number + 1})}" class="btn btn-outline btn-sm">Next &rarr;</a>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

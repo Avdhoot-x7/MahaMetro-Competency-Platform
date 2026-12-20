@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual Rubric Grading Queue - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('grading')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+      <h1 style="margin:0 0 4px;">Open-Response Manual Grading Queue</h1>
+      <p style="margin:0; color:var(--text-muted); font-size:14px;">Evaluate short-text and oral transcript responses awaiting Assessment Cell rubric marks.</p>
+    </div>
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+
+  <div th:if="${#lists.isEmpty(pendingRows)}" style="padding:28px; text-align:center; background:#f8fafc; border-radius:var(--radius-md); border:1px solid var(--border);">
+    <p style="margin:0; color:var(--text-muted);">No open-text or audio responses pending manual evaluation.</p>
+  </div>
+
+  <div th:each="row : ${pendingRows}" style="background:#ffffff; border:1px solid var(--border); border-radius:var(--radius-md); padding:18px 20px; margin-bottom:16px; box-shadow:var(--shadow-sm);">
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:8px;">
+      <div>
+        <span class="badge blue" th:text="${row.test != null ? row.test.code : 'TEST'}">TEST</span>
+        <span class="badge" th:text="${row.item.competencyCode}">COMP</span>
+        <span class="badge amber" th:text="${row.item.qtype}">short_text</span>
+        <span style="margin-left:8px; font-size:13px;">
+          Candidate: <b th:text="${row.candidate != null ? row.candidate.nameEn + ' (' + row.candidate.empId + ')' : 'EMP'}">Candidate</b>
+        </span>
+      </div>
+      <span style="font-size:12.5px; color:var(--text-muted);" th:text="'Max Marks: ' + ${row.item.marks}">Max: 1</span>
+    </div>
+
+    <div style="margin-bottom:10px;">
+      <b style="font-size:13px; color:var(--primary);">Question Prompt:</b>
+      <div style="font-size:14.5px; margin-top:4px;" th:text="${row.question != null ? row.question.stemEn : 'Question'}">Stem</div>
+    </div>
+
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:6px; padding:12px; margin-bottom:12px;">
+      <b style="font-size:12.5px; color:var(--text-muted);">Candidate Response:</b>
+      <div th:if="${row.item.answeredText != null and !row.item.answeredText.isEmpty()}" style="margin-top:4px; font-size:14px; white-space:pre-wrap;" th:text="${row.item.answeredText}">Response</div>
+      <div th:if="${row.item.responseMediaId != null}" style="margin-top:8px;">
+        <b style="font-size:12.5px; color:var(--primary);">Recorded Oral Audio Submission:</b><br>
+        <audio controls style="width:100%; max-width:480px; margin-top:4px;" th:src="@{/media/{mid}(mid=${row.item.responseMediaId})}"></audio>
+      </div>
+    </div>
+
+    <div th:if="${row.question != null and ((row.question.rubricEn != null and !row.question.rubricEn.isEmpty()) or (row.question.rationaleEn != null and !row.question.rationaleEn.isEmpty()))}" style="font-size:13px; color:#334155; margin-bottom:12px;">
+      <div th:if="${row.question.rubricEn != null and !row.question.rubricEn.isEmpty()}">
+        <b>Scoring Rubric:</b> <span th:text="${row.question.rubricEn}">Rubric</span>
+        <span th:if="${row.question.rubricMr != null and !row.question.rubricMr.isEmpty()}" style="display:block; color:var(--text-muted);" th:text="${row.question.rubricMr}">Rubric MR</span>
+      </div>
+      <div th:if="${row.question.rationaleEn != null and !row.question.rationaleEn.isEmpty()}">
+        <b>Official Rationale:</b> <span th:text="${row.question.rationaleEn}">Rationale</span>
+      </div>
+    </div>
+
+    <form th:action="@{/scoring/manual/{itemId}(itemId=${row.item.id})}" method="post" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0;">
+      <label style="margin:0; font-size:13px;">Marks (0 - <span th:text="${row.item.marks}">1</span>):</label>
+      <input type="number" step="0.25" min="0" th:max="${row.item.marks}" name="awardedScore" required style="max-width:110px; padding:6px 8px;">
+      <input type="text" name="note" placeholder="Grader feedback note..." style="max-width:300px; padding:6px 8px;">
+      <button type="submit" class="btn btn-primary btn-sm">Award Score</button>
+    </form>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

@@ -8,6 +8,7 @@ import in.mahametro.competency.employees.Employee;
 import in.mahametro.competency.employees.EmployeeRepository;
 import in.mahametro.competency.employees.GradeRepository;
 import in.mahametro.competency.employees.RoleFamilyRepository;
+import in.mahametro.competency.reporting.ReportingService;
 import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
@@ -36,24 +37,26 @@ public class EmployeeImportController {
     private final RoleFamilyRepository roleFamilies;
     private final GradeRepository grades;
     private final EmployeeRepository employees;
+    private final ReportingService reportingService;
     private final CurrentUser currentUser;
     private final AuditService audit;
 
     public EmployeeImportController(EmployeeImportService importService, DesignationMapRepository designationMaps,
             RoleFamilyRepository roleFamilies, GradeRepository grades, EmployeeRepository employees,
-            CurrentUser currentUser, AuditService audit) {
+            ReportingService reportingService, CurrentUser currentUser, AuditService audit) {
         this.importService = importService;
         this.designationMaps = designationMaps;
         this.roleFamilies = roleFamilies;
         this.grades = grades;
         this.employees = employees;
+        this.reportingService = reportingService;
         this.currentUser = currentUser;
         this.audit = audit;
     }
 
     @GetMapping("/admin/employees/import")
     public String importPage(Principal principal, Model model) {
-        currentUser.require(principal, "employee.manage");
+        currentUser.requireAny(principal, "employee.manage", "access.manage");
         return "admin/employee_import";
     }
 
@@ -61,7 +64,7 @@ public class EmployeeImportController {
     public String handleImport(@RequestParam("file") MultipartFile file,
             @RequestParam(name = "dryRun", defaultValue = "false") boolean dryRun,
             Principal principal, RedirectAttributes redirectAttributes) {
-        Employee actor = currentUser.require(principal, "employee.manage");
+        Employee actor = currentUser.requireAny(principal, "employee.manage", "access.manage");
 
         if (file == null || file.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please select a valid CSV or Excel file to upload.");
@@ -89,7 +92,7 @@ public class EmployeeImportController {
 
     @GetMapping("/admin/employees/template")
     public ResponseEntity<byte[]> downloadTemplate(Principal principal) throws IOException {
-        currentUser.require(principal, "employee.manage");
+        currentUser.requireAny(principal, "employee.manage", "access.manage");
         byte[] bytes = importService.generateTemplate();
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"employee_master_template.xlsx\"")
@@ -99,7 +102,7 @@ public class EmployeeImportController {
 
     @GetMapping("/admin/designations")
     public String listDesignations(Principal principal, Model model) {
-        currentUser.require(principal, "employee.manage");
+        currentUser.requireAny(principal, "employee.manage", "access.manage");
         model.addAttribute("mappings", designationMaps.findAllByOrderByDesignationAsc());
         model.addAttribute("families", roleFamilies.findAll(Sort.by("code")));
         model.addAttribute("grades", grades.findAll(Sort.by("code")));
@@ -110,19 +113,29 @@ public class EmployeeImportController {
     public String saveDesignation(@RequestParam("designation") String designation,
             @RequestParam(name = "roleFamilyCode", defaultValue = "") String roleFamilyCode,
             @RequestParam(name = "gradeCode", defaultValue = "") String gradeCode,
-            @RequestParam(name = "applyToExisting", defaultValue = "true") boolean applyToExisting,
+            @RequestParam(name = "applyToExisting", defaultValue = "false") boolean applyToExisting,
             Principal principal, RedirectAttributes redirectAttributes) {
-        Employee actor = currentUser.require(principal, "employee.manage");
+        Employee actor = currentUser.requireAny(principal, "employee.manage", "access.manage");
         String desig = designation.trim();
         if (desig.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Designation title cannot be empty.");
             return "redirect:/admin/designations";
         }
+        String cleanRf = roleFamilyCode == null ? "" : roleFamilyCode.trim();
+        String cleanGr = gradeCode == null ? "" : gradeCode.trim();
+        if (!cleanRf.isEmpty() && !roleFamilies.existsById(cleanRf)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Unknown role family: " + cleanRf);
+            return "redirect:/admin/designations";
+        }
+        if (!cleanGr.isEmpty() && !grades.existsById(cleanGr)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Unknown grade band: " + cleanGr);
+            return "redirect:/admin/designations";
+        }
 
         Optional<DesignationMap> existingOpt = designationMaps.findByDesignationIgnoreCase(desig);
         DesignationMap map = existingOpt.orElseGet(() -> new DesignationMap(desig, null, null));
-        map.setRoleFamilyCode(roleFamilyCode);
-        map.setGradeCode(gradeCode);
+        map.setRoleFamilyCode(cleanRf.isEmpty() ? null : cleanRf);
+        map.setGradeCode(cleanGr.isEmpty() ? null : cleanGr);
         designationMaps.save(map);
 
         int updatedCount = 0;
@@ -140,23 +153,24 @@ public class EmployeeImportController {
                 }
                 if (changed) {
                     employees.save(e);
+                    reportingService.refreshSummary(e.getId());
                     updatedCount++;
                 }
             }
         }
 
         audit.record(actor.getEmpId(), "designation_mapped", "designation_map", desig,
-                "family=" + roleFamilyCode + ", grade=" + gradeCode + ", applied=" + updatedCount);
+                "family=" + cleanRf + ", grade=" + cleanGr + ", applied=" + updatedCount);
 
         redirectAttributes.addFlashAttribute("successMessage",
                 "Saved mapping for '" + desig + "'." + (updatedCount > 0 ? " Applied to " + updatedCount + " employee(s)." : ""));
         return "redirect:/admin/designations";
     }
 
-    @PostMapping("/admin/designations/{id}/delete")
+    @PostMapping("/admin/designations/{id:\\d+}/delete")
     public String deleteDesignation(@PathVariable("id") Long id, Principal principal,
             RedirectAttributes redirectAttributes) {
-        Employee actor = currentUser.require(principal, "employee.manage");
+        Employee actor = currentUser.requireAny(principal, "employee.manage", "access.manage");
         designationMaps.findById(id).ifPresent(d -> {
             designationMaps.delete(d);
             audit.record(actor.getEmpId(), "designation_unmapped", "designation_map", d.getDesignation(), "");

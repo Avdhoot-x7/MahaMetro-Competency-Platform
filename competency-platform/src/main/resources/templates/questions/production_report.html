@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Production report - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+    <div>
+      <h1 style="margin:0 0 4px;">Weekly production report</h1>
+      <p style="margin:0; color:var(--text-muted); font-size:14px;">
+        Week of <b th:text="${#temporals.format(report.weekStart, 'dd MMM yyyy')}">01 Dec</b> to
+        <b th:text="${#temporals.format(report.weekEnd, 'dd MMM yyyy')}">07 Dec</b>.
+        SME capacity is counted at <span th:text="${report.smeWeeklyCapacity}">100</span> items per SME per week.
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/questions/production-report(week=${prevWeek})}" class="btn btn-outline btn-sm">&larr; Previous week</a>
+      <a th:unless="${isCurrentWeek}" th:href="@{/questions/production-report(week=${nextWeek})}" class="btn btn-outline btn-sm">Next week &rarr;</a>
+      <a th:href="@{/questions/review-desk}" class="btn btn-outline btn-sm">Review desk</a>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:16px;">
+    <div class="stat-card"><div class="stat-label">Drafted</div><div class="stat-value" th:text="${report.totals.drafted}">0</div></div>
+    <div class="stat-card"><div class="stat-label">Sent to review</div><div class="stat-value" th:text="${report.totals.submitted}">0</div></div>
+    <div class="stat-card"><div class="stat-label">Approved</div><div class="stat-value" th:text="${report.totals.approved}">0</div></div>
+    <div class="stat-card"><div class="stat-label">Sent back</div><div class="stat-value" th:text="${report.totals.returned}">0</div></div>
+    <div class="stat-card"><div class="stat-label">Rejected</div><div class="stat-value" th:text="${report.totals.rejected}">0</div></div>
+    <div class="stat-card"><div class="stat-label">Waiting now</div><div class="stat-value" th:text="${report.totals.pending}">0</div></div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:16px; margin-bottom:16px;">
+    <section>
+      <h3 style="margin:0 0 6px;">Waiting by review stage</h3>
+      <p th:if="${report.pendingByStage.isEmpty()}" style="color:var(--text-muted); font-size:13.5px;">Nothing is under review.</p>
+      <table th:unless="${report.pendingByStage.isEmpty()}">
+        <tbody><tr th:each="e : ${report.pendingByStage}"><td th:text="${e.key}">SME review</td><td th:text="${e.value}">0</td></tr></tbody>
+      </table>
+    </section>
+    <section>
+      <h3 style="margin:0 0 6px;">Why drafts were sent back or rejected</h3>
+      <p th:if="${report.reasons.isEmpty()}" style="color:var(--text-muted); font-size:13.5px;">No reasons recorded this week.</p>
+      <table th:unless="${report.reasons.isEmpty()}">
+        <tbody><tr th:each="e : ${report.reasons}"><td th:text="${e.key}">Wrong key</td><td th:text="${e.value}">0</td></tr></tbody>
+      </table>
+    </section>
+  </div>
+
+  <h3 style="margin:0 0 6px;">By competency</h3>
+  <div class="table-responsive">
+    <table>
+      <thead>
+      <tr><th>Competency</th><th>Drafted</th><th>To review</th><th>Approved</th><th>Sent back</th><th>Rejected</th>
+          <th>Waiting</th><th>Active</th><th>SMEs</th><th>Capacity / week</th><th>Weeks to clear</th></tr>
+      </thead>
+      <tbody>
+      <tr th:each="r : ${report.competencies}">
+        <td><b th:text="${r.code}">C01</b> <span style="font-size:12.5px; color:var(--text-muted);" th:text="${r.name}">name</span></td>
+        <td th:text="${r.drafted}">0</td><td th:text="${r.submitted}">0</td><td th:text="${r.approved}">0</td>
+        <td th:text="${r.returned}">0</td><td th:text="${r.rejected}">0</td><td th:text="${r.pending}">0</td>
+        <td th:text="${r.active}">0</td><td th:text="${r.smes}">0</td><td th:text="${r.capacity}">0</td>
+        <td>
+          <span th:if="${r.pending == 0}">-</span>
+          <span th:if="${r.pending > 0 and r.smes == 0}" class="badge red">No SME</span>
+          <span th:if="${r.pending > 0 and r.smes > 0}" class="badge" th:classappend="${r.overCapacity() ? 'amber' : 'green'}"
+                th:text="${r.weeksToClear}">0.5</span>
+        </td>
+      </tr>
+      <tr th:if="${report.competencies.isEmpty()}"><td colspan="11" style="text-align:center; color:var(--text-muted);">No items in the bank yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin:18px 0 6px;">Sub-competency pools against target</h3>
+  <p style="margin:0 0 8px; font-size:13px; color:var(--text-muted);">
+    Target: <span th:text="${report.targetPerSub}">30</span> Active items per sub-competency. "To draft" is 1.5&times; the gap
+    (target less Active and in-review items), to allow for rejections.
+  </p>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Sub-competency</th><th>Active</th><th>In review</th><th>Coverage</th><th>To draft</th><th></th></tr></thead>
+      <tbody>
+      <tr th:each="s : ${report.subs}">
+        <td><b th:text="${s.code}">D07.3</b> <span style="font-size:12.5px; color:var(--text-muted);" th:text="${s.name}">name</span></td>
+        <td th:text="${s.active}">0</td>
+        <td th:text="${s.inReview}">0</td>
+        <td><span class="badge" th:classappend="${s.coveragePercent() >= 100 ? 'green' : (s.coveragePercent() >= 50 ? 'amber' : 'red')}"
+                  th:text="${s.coveragePercent()} + '%'">0%</span></td>
+        <td th:text="${s.toDraft}">45</td>
+        <td><a th:if="${s.toDraft > 0}" th:href="@{/questions/studio(competencyCode=${s.competencyCode})}" style="font-size:12.5px;">Generate</a></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

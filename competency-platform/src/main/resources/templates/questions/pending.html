@@ -3,29 +3,42 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Approve questions - Maha Metro Competency Assessment</title>
+  <title>Questions awaiting approval - Maha Metro Competency Assessment</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
+
 <main class="card wide">
-  <p><a th:href="@{/questions}">Back to the question bank</a></p>
-  <h1>Questions waiting for your approval</h1>
-  <p class="msg" th:if="${message}" th:text="${message}"></p>
-  <p class="msg error" th:if="${error}" th:text="${error}"></p>
-  <p th:if="${#lists.isEmpty(views)}">Nothing is waiting for you.</p>
-  <section th:each="v : ${views}" class="pending">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <div>
+      <p style="margin:0;"><a th:href="@{/questions}">&larr; Back to Question Bank</a></p>
+      <h1 style="margin:6px 0 0;">Questions Waiting SME Review</h1>
+    </div>
+    <a th:href="@{/}" class="btn btn-outline btn-sm">Home</a>
+  </div>
+
+  <p th:if="${message}" class="msg" th:text="${message}"></p>
+  <p th:if="${error}" class="msg error" th:text="${error}"></p>
+  <p th:if="${errorMsg}" class="msg error" th:text="${errorMsg}"></p>
+  <p th:if="${#lists.isEmpty(items)}">Nothing waiting for your decision right now.</p>
+
+  <div th:each="v : ${items}">
     <div th:replace="~{questions/_card :: card(${v})}"></div>
-    <div class="row">
-      <form th:action="@{/questions/{id}/approve(id=${v.question.id})}" method="post" class="row">
-        <input name="note" type="text" placeholder="Comment (optional)">
-        <button type="submit">Approve - add to bank</button>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:28px;">
+      <a th:href="@{/questions/{id}/edit(id=${v.question.id})}" class="btn btn-outline btn-sm">Edit Before Approving</a>
+      <form th:action="@{/questions/{id}/approve(id=${v.question.id})}" method="post" class="row" style="margin:0;">
+        <input name="note" type="text" placeholder="Approval note (optional)" style="width:200px;">
+        <button type="submit" class="btn btn-primary btn-sm">Approve into Bank</button>
       </form>
-      <form th:action="@{/questions/{id}/reject(id=${v.question.id})}" method="post" class="row">
-        <input name="note" type="text" placeholder="Reason" required>
-        <button type="submit" class="danger">Reject</button>
+      <form th:action="@{/questions/{id}/reject(id=${v.question.id})}" method="post" class="row" style="margin:0;">
+        <input name="note" type="text" placeholder="Reason for rejection" required style="width:200px;">
+        <button type="submit" class="btn btn-danger btn-sm">Reject</button>
       </form>
     </div>
-  </section>
+  </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

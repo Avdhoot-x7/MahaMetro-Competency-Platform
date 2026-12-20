@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit Assessment Test - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('tests')}"></header>
+
+<main class="card wide" style="max-width:920px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+    <div>
+      <span class="badge blue" th:text="${test.code}">CODE</span>
+      <h1 style="margin:6px 0 0;">Edit Assessment Configuration</h1>
+    </div>
+    <a th:href="@{/admin/tests/{id}(id=${test.id})}" class="btn btn-outline btn-sm">&larr; Back to Details</a>
+  </div>
+
+  <form th:action="@{/admin/tests/{id}/edit(id=${test.id})}" method="post">
+    <div style="display:grid; grid-template-columns:2fr 1fr; gap:12px;">
+      <div>
+        <label style="margin-top:0;">Assessment Title (English) *</label>
+        <input type="text" name="titleEn" th:value="${test.titleEn}" required>
+      </div>
+      <div>
+        <label style="margin-top:0;">Cycle / Kind</label>
+        <select name="kind">
+          <option value="T0" th:selected="${test.kind == 'T0'}">T0 (Baseline)</option>
+          <option value="T1" th:selected="${test.kind == 'T1'}">T1</option>
+          <option value="T2" th:selected="${test.kind == 'T2'}">T2</option>
+          <option value="T3" th:selected="${test.kind == 'T3'}">T3</option>
+          <option value="PRACTICE" th:selected="${test.kind == 'PRACTICE'}">PRACTICE</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Assessment Title (Marathi)</label>
+    <input type="text" name="titleMr" th:value="${test.titleMr}">
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px;">
+      <div>
+        <label>Duration (Minutes)</label>
+        <input type="number" name="durationMinutes" th:value="${test.durationMinutes}" min="5" max="240" required>
+      </div>
+      <div>
+        <label>Pass mark (%)</label>
+        <input type="number" name="passPercent" th:value="${test.passPercent}" min="1" max="100" required>
+      </div>
+      <div>
+        <label>Max Questions</label>
+        <input type="number" name="maxItems" th:value="${test.maxItems}" min="1" max="200" required>
+      </div>
+      <div>
+        <label>Items / Competency</label>
+        <input type="number" name="itemsPerCompetency" th:value="${test.itemsPerCompetency}" min="1" max="20">
+      </div>
+      <div>
+        <label>Max Attempts</label>
+        <input type="number" name="maxAttempts" th:value="${test.maxAttempts}" min="1" max="10">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+      <div>
+        <label>Target Scope</label>
+        <select name="targetType">
+          <option value="ALL" th:selected="${test.targetType == 'ALL'}">ALL Assessees</option>
+          <option value="ROLE_FAMILY" th:selected="${test.targetType == 'ROLE_FAMILY'}">ROLE_FAMILY</option>
+          <option value="GRADE" th:selected="${test.targetType == 'GRADE'}">GRADE</option>
+          <option value="DEPARTMENT" th:selected="${test.targetType == 'DEPARTMENT'}">DEPARTMENT</option>
+          <option value="EMPLOYEE" th:selected="${test.targetType == 'EMPLOYEE'}">Specific EMP IDs</option>
+        </select>
+      </div>
+      <div>
+        <label>Target Value</label>
+        <input type="text" name="targetValue" th:value="${test.targetValue}">
+      </div>
+      <div>
+        <label>Blueprint</label>
+        <select name="blueprintId">
+          <option value="">Auto Role Profile</option>
+          <option th:each="bp : ${blueprints}" th:value="${bp.id}" th:selected="${bp.id == test.blueprintId}" th:text="${bp.name}">Blueprint</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div>
+        <label for="startAtInput">Window Opens At (Optional)</label>
+        <input id="startAtInput" type="datetime-local" name="startAt"
+               th:value="${test.startAt != null ? #temporals.format(test.startAt, 'yyyy-MM-dd''T''HH:mm') : ''}">
+      </div>
+      <div>
+        <label for="endAtInput">Window Closes At (Optional)</label>
+        <input id="endAtInput" type="datetime-local" name="endAt"
+               th:value="${test.endAt != null ? #temporals.format(test.endAt, 'yyyy-MM-dd''T''HH:mm') : ''}">
+      </div>
+    </div>
+
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:16px; margin-top:16px;">
+      <h3 style="margin-top:0;">Proctoring &amp; Paper Controls</h3>
+      <div style="display:grid; grid-template-columns:1fr 2fr; gap:12px; align-items:center;">
+        <div>
+          <label style="margin-top:0;">Max Focus Departures</label>
+          <input type="number" name="maxTabSwitches" th:value="${test.maxTabSwitches}" min="1" max="20">
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:14px; padding-top:14px;">
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="requireFullscreen" value="true" th:checked="${test.requireFullscreen}" style="width:auto;"> Enforce Fullscreen</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="requireCamera" value="true" th:checked="${test.requireCamera}" style="width:auto;"> Require camera (always on for T1, T2 and T3)</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="shuffleQuestions" value="true" th:checked="${test.shuffleQuestions}" style="width:auto;"> Shuffle Questions</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="shuffleOptions" value="true" th:checked="${test.shuffleOptions}" style="width:auto;"> Shuffle Options</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="showFeedback" value="true" th:checked="${test.showFeedback}" style="width:auto;"> Show competency feedback (worked solutions are only ever shown for practice papers)</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="allowBack" value="true" th:checked="${test.allowBack}" style="width:auto;"> Allow Back Nav</label>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 2fr; gap:14px; padding-top:14px;">
+          <label style="margin:0;">Start PIN (optional)
+            <input type="text" name="startPin" th:value="${test.startPin}" inputmode="numeric" maxlength="12" pattern="\d{4,12}" autocomplete="off" placeholder="e.g. 482913">
+            <small style="color:var(--text-muted);">The invigilator reads it out in the hall. Leave blank for no PIN.</small>
+          </label>
+          <label style="margin:0;">Allowed office networks (optional)
+            <input type="text" name="allowedNetworks" th:value="${test.allowedNetworks}" maxlength="500" placeholder="e.g. 10.20.0.0/16, 192.168.5.0/24">
+            <small style="color:var(--text-muted);">The test can only be started and taken from these networks. Leave blank to allow any office PC.</small>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <label>Briefing Instructions</label>
+    <textarea name="instructionsEn" rows="3" th:text="${test.instructionsEn}"></textarea>
+
+    <div style="margin-top:18px; display:flex; gap:10px;">
+      <button type="submit" class="btn btn-primary">Save Assessment Changes</button>
+      <a th:href="@{/admin/tests/{id}(id=${test.id})}" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

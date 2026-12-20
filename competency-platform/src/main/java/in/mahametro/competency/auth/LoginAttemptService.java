@@ -23,12 +23,16 @@ public class LoginAttemptService {
 
     @Transactional
     public void failed(String empId) {
-        employees.findByEmpId(empId).ifPresent(employee -> {
+        if (empId == null || empId.trim().isEmpty()) {
+            return;
+        }
+        String cleanId = empId.trim();
+        employees.findByEmpId(cleanId).ifPresent(employee -> {
             int failures = employee.getFailedLogins() + 1;
             if (failures >= MAX_FAILURES) {
                 employee.setFailedLogins(0);
                 employee.setLockedUntil(LocalDateTime.now().plusMinutes(LOCK_MINUTES));
-                audit.record(empId, "account_locked", "employee", empId, MAX_FAILURES + " wrong passwords");
+                audit.record(employee.getEmpId(), "account_locked", "employee", employee.getEmpId(), MAX_FAILURES + " wrong passwords");
             } else {
                 employee.setFailedLogins(failures);
             }
@@ -38,7 +42,10 @@ public class LoginAttemptService {
 
     @Transactional
     public void succeeded(String empId) {
-        employees.findByEmpId(empId).ifPresent(employee -> {
+        if (empId == null || empId.trim().isEmpty()) {
+            return;
+        }
+        employees.findByEmpId(empId.trim()).ifPresent(employee -> {
             employee.setFailedLogins(0);
             employee.setLockedUntil(null);
             employee.setLastLogin(LocalDateTime.now());

@@ -59,4 +59,19 @@ class ProfileServiceTests {
         assertEquals(80.0, ProfileService.composite(Map.of("knowledge", 80.0), weights));
         assertEquals(60.0, ProfileService.composite(Map.of("knowledge", 80.0, "practical", 40.0), weights));
     }
+
+    @Test
+    void ratingCapAt40PercentAndRatingOnlyReturnsNull() {
+        Map<String, Integer> weights = Map.of("knowledge", 20, "rating", 80);
+        // Rating-only cannot establish a score
+        assertEquals(null, ProfileService.composite(Map.of("rating", 90.0), weights));
+        // Rating + objective capped at 40% rating / 60% objective -> 0.6*50 + 0.4*100 = 70.0
+        assertEquals(70.0, ProfileService.composite(Map.of("knowledge", 50.0, "rating", 100.0), weights));
+
+        assertEquals(25.0, ProfileService.ratingLevelToMidpoint(1));
+        assertEquals(47.0, ProfileService.ratingLevelToMidpoint(2));
+        assertEquals(62.0, ProfileService.ratingLevelToMidpoint(3));
+        assertEquals(77.0, ProfileService.ratingLevelToMidpoint(4));
+        assertEquals(92.0, ProfileService.ratingLevelToMidpoint(5));
+    }
 }

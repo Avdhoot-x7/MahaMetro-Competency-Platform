@@ -3,43 +3,175 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Staff - Maha Metro Competency Assessment</title>
+  <title>Staff Master Database - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('employees')}"></header>
+
 <main class="card wide">
-  <p><a th:href="@{/}">Home</a></p>
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-    <h1 style="margin: 0;">Staff (<span th:text="${result.totalElements}">0</span>)</h1>
-    <div style="display: flex; gap: 10px;">
-      <a th:href="@{/admin/employees/import}" style="display: inline-block; padding: 6px 12px; background: #1f3a5f; color: #fff; border-radius: 4px; text-decoration: none; font-size: 14px;">Import Staff</a>
-      <a th:href="@{/admin/designations}" style="display: inline-block; padding: 6px 12px; background: #e3e8ef; color: #1f3a5f; border-radius: 4px; text-decoration: none; font-size: 14px;">Designation Mappings</a>
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div>
+      <h1 style="margin:0 0 4px;">Staff Directory &amp; Role Administration (<span th:text="${result.totalElements}">0</span>)</h1>
+      <p style="margin:0; font-size:14px; color:var(--text-muted);">Create accounts, edit hierarchy/role families, unlock locked accounts, reset passwords, or bulk import HR sheets.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/admin/requests}" class="btn btn-accent btn-sm">Access Requests</a>
+      <a th:href="@{/admin/employees/import}" class="btn btn-outline btn-sm">Bulk Import</a>
+      <a th:href="@{/admin/designations}" class="btn btn-outline btn-sm">Designations</a>
     </div>
   </div>
-  <form th:action="@{/admin/employees}" method="get" class="row">
-    <input name="q" type="text" th:value="${q}" placeholder="Employee ID or name">
-    <button type="submit">Search</button>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <!-- First sign-in password slips for accounts that have no password yet -->
+  <div th:if="${withoutPasswordCount != null and withoutPasswordCount > 0}"
+       style="background:#fff7ed; border:1px solid #fed7aa; border-radius:var(--radius-md); padding:14px 18px; margin-bottom:18px;">
+    <b th:text="${withoutPasswordCount} + ' active account(s) cannot sign in yet'">0 accounts cannot sign in yet</b>
+    <p style="margin:6px 0 10px; font-size:13px; color:var(--text-muted);">
+      Each person gets their own one-time password on a printed slip and must change it at first sign-in.
+      The download is the only copy of these passwords. Up to <span th:text="${maxSlipsPerBatch}">200</span> slips per download.
+    </p>
+    <form th:action="@{/admin/employees/issue-credentials}" method="post" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0;">
+      <input type="text" name="department" placeholder="Department (blank = all)" style="max-width:240px;">
+      <button type="submit" class="btn btn-accent btn-sm">Issue first sign-in passwords (.xlsx)</button>
+    </form>
+  </div>
+
+  <!-- Collapsible Add New Employee Drawer -->
+  <details class="collapsible-drawer" style="margin-top:0; margin-bottom:18px;">
+    <summary>
+      <span>+ Create New Staff / Governance Account</span>
+      <span style="font-size:12px; color:var(--text-muted);">&darr; Open Creation Form</span>
+    </summary>
+    <div class="collapsible-body">
+      <form th:action="@{/admin/employees/create}" method="post">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
+          <div>
+            <label style="margin-top:0;">Staff / Emp ID *</label>
+            <input type="text" name="empId" required placeholder="e.g. EMP-105">
+          </div>
+          <div>
+            <label style="margin-top:0;">Full Name (English) *</label>
+            <input type="text" name="nameEn" required placeholder="Full Name">
+          </div>
+          <div>
+            <label style="margin-top:0;">Account Category *</label>
+            <select name="accountCategory">
+              <option value="OPERATIONAL_STAFF">Operational Staff (Assessee)</option>
+              <option value="GOVERNANCE_STAFF">Governance / Management / Proctor (Non-Assessee)</option>
+            </select>
+          </div>
+          <div>
+            <label style="margin-top:0;">Initial Temporary Password</label>
+            <input type="text" name="tempPassword" value="" autocomplete="off" placeholder="Leave blank to generate one">
+          </div>
+          <div>
+            <label style="margin-top:0;">Department</label>
+            <input type="text" name="department" placeholder="e.g. Operations">
+          </div>
+          <div>
+            <label style="margin-top:0;">Designation</label>
+            <input type="text" name="designation" placeholder="e.g. Train Operator">
+          </div>
+          <div>
+            <label style="margin-top:0;">Role Family</label>
+            <select name="roleFamilyCode">
+              <option value="">-- Optional --</option>
+              <option th:each="rf : ${families}" th:value="${rf.code}" th:text="${rf.code + ' - ' + rf.nameEn}">RF</option>
+            </select>
+          </div>
+          <div>
+            <label style="margin-top:0;">Grade Band</label>
+            <select name="gradeCode">
+              <option value="">-- Optional --</option>
+              <option th:each="g : ${grades}" th:value="${g.code}" th:text="${g.code + ' (' + g.bandEn + ')'}">G1</option>
+            </select>
+          </div>
+          <div>
+            <label style="margin-top:0;">Reporting Officer ID</label>
+            <input type="text" name="reportingOfficer" placeholder="e.g. DEMO-SUP">
+          </div>
+          <div th:if="${navIsSysAdmin}">
+            <label style="margin-top:0;">Portal System Role</label>
+            <select name="initialRole">
+              <option value="employee">Standard Candidate (No Admin Role)</option>
+              <option th:each="r : ${roles}" th:value="${r.code}" th:text="${r.code + ' - ' + r.nameEn}">Role</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label style="display:inline-flex; align-items:center; gap:6px; margin:0 16px 0 0;">
+            <input type="checkbox" name="assessee" value="true" checked style="width:auto;"> Evaluated Operational Assessee
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm">Create Database Account</button>
+        </div>
+      </form>
+    </div>
+  </details>
+
+  <!-- Search Form -->
+  <form th:action="@{/admin/employees}" method="get" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+    <input type="text" name="q" th:value="${q}" placeholder="Search by Staff ID or Full Name..." style="max-width:360px;">
+    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+    <a th:if="${!q.isEmpty()}" th:href="@{/admin/employees}" class="btn btn-outline btn-sm">Clear</a>
   </form>
-  <table>
-    <thead><tr><th>Employee ID</th><th>Name</th><th>Designation</th><th>Department</th><th>Role family</th><th>Grade</th><th>Active</th><th>Profile</th></tr></thead>
-    <tbody>
-    <tr th:each="e : ${result.content}">
-      <td><a th:href="@{/admin/employees/{id}(id=${e.id})}" th:text="${e.empId}">ID</a></td>
-      <td th:text="${e.nameEn}">Name</td>
-      <td th:text="${e.designation}"></td>
-      <td th:text="${e.department}"></td>
-      <td th:text="${e.roleFamilyCode}"></td>
-      <td th:text="${e.gradeCode}"></td>
-      <td><span class="badge" th:classappend="${e.active ? 'green' : 'red'}" th:text="${e.active} ? 'Yes' : 'No'"></span></td>
-      <td><a th:href="@{/profile/{id}(id=${e.id})}" class="btn btn-outline btn-sm" style="padding:3px 8px; font-size:12px;">👤 Profile</a></td>
-    </tr>
-    </tbody>
-  </table>
-  <p class="row">
-    <a th:if="${result.hasPrevious()}" th:href="@{/admin/employees(q=${q},page=${result.number - 1})}">Previous</a>
-    <span>Page <span th:text="${result.number + 1}">1</span> of <span th:text="${result.totalPages}">1</span></span>
-    <a th:if="${result.hasNext()}" th:href="@{/admin/employees(q=${q},page=${result.number + 1})}">Next</a>
-  </p>
+
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Staff ID</th>
+          <th>Name</th>
+          <th>Category</th>
+          <th>Department &amp; Designation</th>
+          <th>Family / Grade</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="e : ${result.content}">
+          <td><a th:href="@{/admin/employees/{id}(id=${e.id})}"><b th:text="${e.empId}">ID</b></a></td>
+          <td>
+            <div th:text="${e.nameEn}" style="font-weight:600;">Name</div>
+            <div th:if="${!#strings.isEmpty(e.nameMr)}" style="font-size:12px; color:var(--text-muted);" th:text="${e.nameMr}">MR</div>
+          </td>
+          <td>
+            <span th:if="${e.systemAdmin}" class="badge red">SYSTEM ADMIN</span>
+            <span th:if="${!e.systemAdmin and !e.assessee}" class="badge amber">GOVERNANCE</span>
+            <span th:if="${!e.systemAdmin and e.assessee}" class="badge blue">ASSESSEE</span>
+          </td>
+          <td>
+            <div th:text="${e.department}">Dept</div>
+            <div style="font-size:12px; color:var(--text-muted);" th:text="${e.designation}">Desig</div>
+          </td>
+          <td th:text="${(e.roleFamilyCode ?: '-') + ' / ' + (e.gradeCode ?: '-')}">SC / G1</td>
+          <td>
+            <span th:if="${e.locked}" class="badge red">LOCKED</span>
+            <span th:if="${!e.locked and e.active}" class="badge green">Active</span>
+            <span th:if="${!e.active}" class="badge">Inactive</span>
+          </td>
+          <td>
+            <a th:href="@{/admin/employees/{id}(id=${e.id})}" class="btn btn-primary btn-sm">Edit / Roles</a>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
+    <span style="font-size:13px; color:var(--text-muted);">
+      Page <b th:text="${result.number + 1}">1</b> of <b th:text="${result.totalPages > 0 ? result.totalPages : 1}">1</b>
+    </span>
+    <div style="display:flex; gap:8px;">
+      <a th:if="${result.hasPrevious()}" th:href="@{/admin/employees(q=${q},page=${result.number - 1})}" class="btn btn-outline btn-sm">&larr; Previous</a>
+      <a th:if="${result.hasNext()}" th:href="@{/admin/employees(q=${q},page=${result.number + 1})}" class="btn btn-outline btn-sm">Next &rarr;</a>
+    </div>
+  </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IDP Study Resources Authoring - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar(${activeTab})}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+    <div>
+      <span class="badge blue">IDP Study Materials</span>
+      <h1 style="margin:6px 0 4px;">IDP Learning Resources &amp; Books</h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        Publish study guidance text, course links, book/SOP references, PDF books, and media shown directly inside employees' Individual Development Plans (proposed &amp; approved).
+      </p>
+    </div>
+    <a th:href="@{${studioBackUrl}}" class="btn btn-outline btn-sm">&larr; Back to Question Studio</a>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <!-- Add New IDP Resource Form -->
+  <section style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:var(--radius-md); padding:18px; margin:18px 0;">
+    <h2 style="margin:0 0 12px; font-size:16.5px; color:var(--primary);">Add Study Material / Book / Course Link for IDP</h2>
+    <form th:action="@{${postPath}}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="returnTo" th:value="${postPath}">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap:12px;">
+        <div>
+          <label for="idpComp" style="margin-top:0;">Target Competency Topic</label>
+          <select id="idpComp" name="competencyCode">
+            <option value="ALL">All Competencies (General Study Guide)</option>
+            <option th:each="c : ${competencies}" th:value="${c.code}"
+                    th:selected="${c.code == selectedCompetency}"
+                    th:text="${c.code + ' - ' + c.nameEn}">C01</option>
+          </select>
+        </div>
+        <div>
+          <label for="idpTitle" style="margin-top:0;">Resource / Material Title *</label>
+          <input type="text" id="idpTitle" name="title" required placeholder="e.g. CBTC Degraded Mode Driving Refresher">
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap:12px;">
+        <div>
+          <label for="idpUrl">Course / Practice Portal Link</label>
+          <input type="text" id="idpUrl" name="courseUrl" placeholder="https://... or /practice/start?topic=train_ops">
+        </div>
+        <div>
+          <label for="idpBook">Reference Book / SOP Manual Title</label>
+          <input type="text" id="idpBook" name="bookRef" placeholder="e.g. Maha Metro GR/SR Rulebook Sec 4.2">
+        </div>
+      </div>
+
+      <label for="idpGuidance">Study Guidance Text (English / Marathi)</label>
+      <textarea id="idpGuidance" name="guidanceText" rows="3"
+                placeholder="Write step-by-step study instructions, key clauses, or revision notes that the employee should follow..."></textarea>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap:12px; align-items:end;">
+        <div>
+          <label for="idpFile">Upload Book PDF or Study Media (Image / Audio / Video, Max 50MB)</label>
+          <input type="file" id="idpFile" name="file" accept=".pdf,image/*,audio/*,video/*" style="background:#fff;">
+        </div>
+        <div style="padding-bottom:6px;">
+          <button type="submit" class="btn btn-primary">Publish to Candidate IDP &rarr;</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- Filter & Existing Resources List -->
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:20px 0 12px;">
+    <h2 style="margin:0; font-size:17px;">Published IDP Resources (<span th:text="${#lists.size(resources)}">0</span>)</h2>
+    <form th:action="@{${postPath}}" method="get" style="display:flex; gap:8px; align-items:center; margin:0; flex-wrap:wrap;">
+      <select name="competencyCode" style="margin:0; min-width:220px;">
+        <option value="">All Topics (<span th:text="${allCount}">0</span>)</option>
+        <option th:each="c : ${competencies}" th:value="${c.code}"
+                th:selected="${c.code == selectedCompetency}"
+                th:text="${c.code + ' - ' + c.nameEn}">C01</option>
+      </select>
+      <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+    </form>
+  </div>
+
+  <div th:each="r : ${resources}" style="background:#fff; border:1px solid var(--border); border-left:4px solid var(--primary); border-radius:var(--radius-md); padding:14px 16px; margin-bottom:12px;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+      <div>
+        <span class="badge blue" th:text="${r.competencyCode != null ? r.competencyCode : 'ALL TOPICS'}">C01</span>
+        <b style="font-size:15px; margin-left:6px;" th:text="${r.title}">Title</b>
+        <span style="font-size:12px; color:var(--text-muted); margin-left:8px;" th:text="'By ' + ${r.createdBy}">CELL</span>
+      </div>
+      <form th:if="${isCellOrAdmin or #strings.equalsIgnoreCase(r.createdBy, currentEmpId)}"
+            th:action="@{/questions/idp-resources/{id}/delete(id=${r.id})}" method="post" style="margin:0;">
+        <input type="hidden" name="returnTo" th:value="${postPath}">
+        <button type="submit" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#fecaca;">Delete</button>
+      </form>
+    </div>
+
+    <p th:if="${!#strings.isEmpty(r.guidanceText)}" style="margin:8px 0 0; font-size:13.5px; color:#1e293b; white-space:pre-line;" th:text="${r.guidanceText}">Guidance</p>
+    <div th:if="${!#strings.isEmpty(r.bookRef)}" style="margin-top:6px; font-size:13px; color:#334155;">
+      <b>Book / SOP:</b> <span th:text="${r.bookRef}">Book</span>
+    </div>
+    <div style="margin-top:8px; display:flex; gap:10px; flex-wrap:wrap; font-size:13px;">
+      <a th:if="${!#strings.isEmpty(r.courseUrl)}" th:href="${r.courseUrl}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Course / Practice Link &nearr;</a>
+      <a th:if="${r.mediaId != null}" th:href="@{/idp-resources/{id}/file(id=${r.id})}" target="_blank" class="btn btn-outline btn-sm"
+         th:text="'Attachment: ' + ${r.mediaFilename}">File</a>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

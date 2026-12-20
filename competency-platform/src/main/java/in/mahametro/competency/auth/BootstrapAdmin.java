@@ -22,16 +22,19 @@ public class BootstrapAdmin implements ApplicationRunner {
     private final EmployeeRepository employees;
     private final EmployeeRoleRepository employeeRoles;
     private final PasswordEncoder passwordEncoder;
+    private final org.springframework.core.env.Environment env;
     private final String empId;
     private final String password;
 
     public BootstrapAdmin(EmployeeRepository employees, EmployeeRoleRepository employeeRoles,
             PasswordEncoder passwordEncoder,
+            org.springframework.core.env.Environment env,
             @Value("${app.bootstrap-admin.emp-id:}") String empId,
             @Value("${app.bootstrap-admin.password:}") String password) {
         this.employees = employees;
         this.employeeRoles = employeeRoles;
         this.passwordEncoder = passwordEncoder;
+        this.env = env;
         this.empId = empId;
         this.password = password;
     }
@@ -43,8 +46,15 @@ public class BootstrapAdmin implements ApplicationRunner {
             return;
         }
         Employee admin = new Employee(empId, "System Administrator");
+        admin.setAccountCategory(Employee.CAT_SYSTEM_ADMIN);
+        admin.setAssessee(false);
+        admin.setDesignation("Super Administrator");
+        admin.setDepartment("IT & System Administration");
         admin.setPasswordHash(passwordEncoder.encode(password));
         admin.setSource("bootstrap");
+        if (java.util.Arrays.asList(env.getActiveProfiles()).contains("prod")) {
+            admin.setMustChangePassword(true);
+        }
         admin = employees.save(admin);
         employeeRoles.save(new EmployeeRole(admin.getId(), Role.SUPERADMIN, EmployeeRole.SCOPE_ALL, "", "system"));
     }

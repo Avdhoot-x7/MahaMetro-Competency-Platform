@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Role Profile Governance &amp; HoD Approvals - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('approvals')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div>
+      <span class="badge blue">HoD / Executive Governance Gate</span>
+      <h1 style="margin:6px 0 4px;">Role-Profile Matrix Approvals &amp; Annual Review</h1>
+      <p style="margin:0; color:var(--text-muted); font-size:13.5px;">
+        Assessment Cell proposals require Head of Department sign-off before updating official role competency targets (valid 1 year).
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:if="${navIsCell or navIsSysAdmin}" th:href="@{/admin/framework}" class="btn btn-outline btn-sm">Framework Editor</a>
+      <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Home</a>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Success</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <h2 style="font-size:17px; margin-top:8px;">Pending HoD Sign-Off Queue (<span th:text="${#lists.size(pendingProfiles)}">0</span>)</h2>
+  <div class="table-responsive" style="margin-bottom:26px;">
+    <table>
+      <thead>
+        <tr>
+          <th>Role Family</th>
+          <th>Competency</th>
+          <th>Current Level</th>
+          <th>Proposed Level</th>
+          <th>Proposed By &amp; Date</th>
+          <th>Decision</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="rp : ${pendingProfiles}"
+            th:with="rf=${familyMap[rp.roleFamilyCode]}, comp=${compMap[rp.competencyCode]}">
+          <td>
+            <b th:text="${rp.roleFamilyCode}">SC</b>
+            <div style="font-size:12px; color:var(--text-muted);" th:if="${rf != null}" th:text="${rf.nameEn}">Station Controller</div>
+          </td>
+          <td>
+            <b th:text="${rp.competencyCode}">C01</b>
+            <div style="font-size:12px; color:var(--text-muted);" th:if="${comp != null}" th:text="${comp.nameEn}">Competency</div>
+          </td>
+          <td><span class="badge" th:text="'L' + ${rp.baseLevel}">L2</span></td>
+          <td>
+            <span class="badge amber" th:text="${rp.pendingBaseLevel != null ? 'L' + rp.pendingBaseLevel : 'L' + rp.baseLevel}">L3</span>
+          </td>
+          <td>
+            <b th:text="${rp.proposedBy}">CELL</b>
+            <div style="font-size:12px; color:var(--text-muted);" th:if="${rp.proposedAt != null}"
+                 th:text="${#temporals.format(rp.proposedAt, 'yyyy-MM-dd HH:mm')}">Date</div>
+          </td>
+          <td>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <form th:action="@{/admin/framework/approvals/{id}/approve(id=${rp.id})}" method="post" style="margin:0;">
+                <button type="submit" class="btn btn-primary btn-sm">Approve (1-Year Sign-Off)</button>
+              </form>
+              <form th:action="@{/admin/framework/approvals/{id}/reject(id=${rp.id})}" method="post" style="margin:0;"
+                    data-confirm="Reject proposed role-profile change and keep existing level?">
+                <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(pendingProfiles)}">
+          <td colspan="6" style="text-align:center; padding:22px; color:var(--text-muted);">No role-profile proposals pending HoD approval.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 style="font-size:17px;">Profiles Requiring Annual Re-Certification (Unstamped or Expiring Within 30 Days)</h2>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr><th>Role Family</th><th>Competency</th><th>Approved Level</th><th>Status</th><th>Expires At</th><th>Re-Approve</th></tr>
+      </thead>
+      <tbody>
+        <tr th:each="rp : ${expiringProfiles}" th:with="comp=${compMap[rp.competencyCode]}">
+          <td><b th:text="${rp.roleFamilyCode}">SC</b></td>
+          <td>
+            <b th:text="${rp.competencyCode}">C01</b>
+            <span style="font-size:12px; color:var(--text-muted);" th:if="${comp != null}" th:text="' - ' + ${comp.nameEn}"></span>
+          </td>
+          <td><span class="badge blue" th:text="'L' + ${rp.baseLevel}">L3</span></td>
+          <td><span class="badge" th:classappend="${rp.approvalStatus == 'APPROVED' ? 'green' : 'amber'}" th:text="${rp.approvalStatus}">APPROVED</span></td>
+          <td th:text="${rp.expiresAt != null ? #temporals.format(rp.expiresAt, 'yyyy-MM-dd') : 'Baseline / Needs Annual Sign-off'}">-</td>
+          <td>
+            <form th:action="@{/admin/framework/approvals/{id}/approve(id=${rp.id})}" method="post" style="margin:0;">
+              <button type="submit" class="btn btn-outline btn-sm">Renew 1-Year Approval</button>
+            </form>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

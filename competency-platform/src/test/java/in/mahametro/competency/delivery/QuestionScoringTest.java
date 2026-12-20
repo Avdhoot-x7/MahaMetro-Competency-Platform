@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Unit tests verifying scoring algorithms across all question types
@@ -48,6 +49,7 @@ class QuestionScoringTest {
     void testMultiSelectPartialCredit() {
         Question q = new Question("Q2", "CORE-01", "Multi select question", "EMP1");
         q.setQtype("multi");
+        q.setPartialCredit(true);
         List<QuestionOption> options = List.of(
                 new QuestionOption(10L, 200L, 1, "Correct 1", "सत्य १", true, ""),
                 new QuestionOption(20L, 200L, 2, "Correct 2", "सत्य २", true, ""),
@@ -147,5 +149,49 @@ class QuestionScoringTest {
         // Wrong input
         item.setAnsweredText("Onboard Computer Controller");
         assertEquals(0, deliveryService.calculateItemScore(item, q, List.of()).compareTo(BigDecimal.ZERO));
+    }
+
+    @Test
+    void testTrueFalseMultiAllOrNothingAndManualTypesReturnNull() {
+        Question tf = new Question("Q6", "C01", "Is SPAD reported immediately to OCC?", "EMP1");
+        tf.setQtype("truefalse");
+        List<QuestionOption> tfOpts = List.of(
+                new QuestionOption(201L, 400L, 1, "True", "सत्य", true, ""),
+                new QuestionOption(202L, 400L, 2, "False", "असत्य", false, "Delays safety stop")
+        );
+        AttemptItem tfItem = new AttemptItem(1L, 6L, 1, "C01", "1", "truefalse", BigDecimal.ONE, "201,202");
+        tfItem.setSelectedOptions("201");
+        assertEquals(0, deliveryService.calculateItemScore(tfItem, tf, tfOpts).compareTo(BigDecimal.ONE));
+
+        // Multi with partialCredit=false -> all-or-nothing
+        Question multiStrict = new Question("Q7", "C01", "Select both checks", "EMP1");
+        multiStrict.setQtype("multi");
+        multiStrict.setPartialCredit(false);
+        List<QuestionOption> multiOpts = List.of(
+                new QuestionOption(301L, 500L, 1, "Check A", "A", true, ""),
+                new QuestionOption(302L, 500L, 2, "Check B", "B", true, ""),
+                new QuestionOption(303L, 500L, 3, "Wrong C", "C", false, "Wrong")
+        );
+        AttemptItem multiItem = new AttemptItem(1L, 7L, 2, "C01", "1", "multi", BigDecimal.valueOf(2.0), "301,302,303");
+        multiItem.setSelectedOptions("301");
+        assertEquals(0, deliveryService.calculateItemScore(multiItem, multiStrict, multiOpts).compareTo(BigDecimal.ZERO));
+        multiItem.setSelectedOptions("301,302");
+        assertEquals(0, deliveryService.calculateItemScore(multiItem, multiStrict, multiOpts).compareTo(BigDecimal.valueOf(2.0)));
+
+        // short_text & audio_response always set isCorrect = null (pending manual grading) and provisional 0 score
+        Question st = new Question("Q8", "C01", "Explain isolation step", "EMP1");
+        st.setQtype("short_text");
+        st.setAcceptedAnswers("isolation");
+        AttemptItem stItem = new AttemptItem(1L, 8L, 3, "C01", "1", "short_text", BigDecimal.ONE, "");
+        stItem.setAnsweredText("Perform isolation first");
+        assertEquals(0, BigDecimal.ZERO.compareTo(deliveryService.calculateItemScore(stItem, st, List.of())));
+        assertNull(stItem.getIsCorrect());
+
+        Question au = new Question("Q9", "C01", "Record OCC radio protocol", "EMP1");
+        au.setQtype("audio_response");
+        AttemptItem auItem = new AttemptItem(1L, 9L, 4, "C01", "1", "audio_response", BigDecimal.ONE, "");
+        auItem.setAnsweredText("OCC emergency callout");
+        assertEquals(0, BigDecimal.ZERO.compareTo(deliveryService.calculateItemScore(auItem, au, List.of())));
+        assertNull(auItem.getIsCorrect());
     }
 }

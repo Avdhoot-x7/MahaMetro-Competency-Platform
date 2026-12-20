@@ -16,13 +16,18 @@ public class QuestionOption {
     private Long id;
     private Long questionId;
     private int ord;
+    @jakarta.persistence.Convert(converter = EncryptedTextConverter.class)
     private String textEn;
+    @jakarta.persistence.Convert(converter = EncryptedTextConverter.class)
     private String textMr = "";
     private boolean correct;
+    @jakarta.persistence.Convert(converter = EncryptedTextConverter.class)
     private String misconception = "";
     private Double weight;
     private Integer seqPosition;
+    @jakarta.persistence.Convert(converter = EncryptedTextConverter.class)
     private String matchEn = "";
+    @jakarta.persistence.Convert(converter = EncryptedTextConverter.class)
     private String matchMr = "";
 
     protected QuestionOption() {
@@ -58,11 +63,13 @@ public class QuestionOption {
     public void setId(Long id) { this.id = id; }
     public Long getQuestionId() { return questionId; }
     public int getOrd() { return ord; }
+    public void setOrd(int ord) { this.ord = ord; }
     public String getTextEn() { return textEn; }
     public void setTextEn(String textEn) { this.textEn = textEn; }
     public String getTextMr() { return textMr; }
     public void setTextMr(String textMr) { this.textMr = textMr; }
     public boolean isCorrect() { return correct; }
+    public void setCorrect(boolean correct) { this.correct = correct; }
     public String getMisconception() { return misconception; }
     public void setMisconception(String misconception) { this.misconception = misconception; }
     public Double getWeight() { return weight; }

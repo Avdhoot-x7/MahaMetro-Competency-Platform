@@ -82,8 +82,11 @@ public class CloudDatabaseConfig {
                         }
                     }
 
+                    String sslClause = isProd(env)
+                            ? "&sslMode=" + env.getProperty("DB_SSL_MODE", "REQUIRED")
+                            : "&allowPublicKeyRetrieval=true&useSSL=false";
                     jdbcUrl = "jdbc:mysql://" + host + ":" + port + "/" + path
-                            + "?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false";
+                            + "?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=UTC" + sslClause;
                     log.info("Detected Cloud MySQL connection string -> host: {}:{}, database: {}", host, port, path);
                 } catch (Exception e) {
                     log.warn("Could not parse URI from rawUrl, falling back to prefix prepend: {}", e.getMessage());
@@ -115,8 +118,11 @@ public class CloudDatabaseConfig {
                         **************************************************************************************************""");
             }
 
+            String sslClause = isProd(env)
+                    ? "&sslMode=" + env.getProperty("DB_SSL_MODE", "REQUIRED")
+                    : "&allowPublicKeyRetrieval=true&useSSL=false";
             jdbcUrl = "jdbc:mysql://" + host + ":" + port + "/" + db
-                    + "?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false";
+                    + "?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=UTC" + sslClause;
             log.info("Configured MySQL connection from component properties -> host: {}:{}, database: {}", host, port, db);
         }
 

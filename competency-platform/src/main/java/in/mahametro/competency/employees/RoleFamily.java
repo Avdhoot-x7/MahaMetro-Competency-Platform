@@ -14,6 +14,7 @@ public class RoleFamily {
     private String nameEn;
     private String nameMr = "";
     private String jobGroup = "NT";
+    private String status = "APPROVED";
 
     protected RoleFamily() {
     }
@@ -31,4 +32,7 @@ public class RoleFamily {
     public void setNameMr(String nameMr) { this.nameMr = nameMr; }
     public String getJobGroup() { return jobGroup; }
     public void setJobGroup(String jobGroup) { this.jobGroup = jobGroup; }
+    public String getStatus() { return status; }
+    /** Proposed project families (PCV, PSI, PTC) wait for Maha Metro approval. */
+    public boolean isProposed() { return "PROPOSED".equals(status); }
 }

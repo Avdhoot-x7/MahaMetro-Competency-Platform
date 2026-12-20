@@ -10,5 +10,11 @@ public interface CompetencyScoreRepository extends JpaRepository<CompetencyScore
 
     List<CompetencyScore> findByEmployeeId(Long employeeId);
 
+    List<CompetencyScore> findByEmployeeIdAndCompetencyCodeAndCycleOrderByIdAsc(Long employeeId, String competencyCode, String cycle);
+
+    List<CompetencyScore> findByModerationStatusOrderByRecordedAtDesc(String moderationStatus);
+
+    boolean existsByEmployeeIdAndModerationStatus(Long employeeId, String moderationStatus);
+
     void deleteByRecordedBy(String recordedBy);
 }

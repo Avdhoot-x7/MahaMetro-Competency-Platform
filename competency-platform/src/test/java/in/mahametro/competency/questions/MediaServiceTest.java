@@ -67,6 +67,26 @@ class MediaServiceTest {
     }
 
     @Test
+    void rejectsSvgAndSpoofedImagePayloads() {
+        Employee author = employees.save(new Employee("TEST-MED-EMP3", "Media Author 3"));
+        MockMultipartFile svgFile = new MockMultipartFile(
+                "file",
+                "xss.svg",
+                "image/svg+xml",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>".getBytes()
+        );
+        assertThrows(IllegalArgumentException.class, () -> mediaService.store(author, svgFile));
+
+        MockMultipartFile spoofedPng = new MockMultipartFile(
+                "file",
+                "fake.png",
+                "image/png",
+                "<html><script>alert(1)</script></html>".getBytes()
+        );
+        assertThrows(IllegalArgumentException.class, () -> mediaService.store(author, spoofedPng));
+    }
+
+    @Test
     void questionViewResolvesMediaUrls() {
         Question q1 = new Question("C01-Q1", "C01", "Check signal", "EMP1");
         q1.setMediaRef("42");

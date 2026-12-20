@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -110,10 +111,16 @@ public class PrescriptionService {
     public DevelopmentPlan generatePlan(Employee emp, String cycle) {
         Profile profile = profileService.build(emp);
 
-        // Supersede any existing proposed plans for the same cycle
+        // Supersede any existing proposed plans for the same cycle, preserving item progress by competency
+        Map<String, String> priorStatuses = new HashMap<>();
         List<DevelopmentPlan> oldPlans = planRepository.findByEmployeeIdAndCycleAndStatus(
                 emp.getId(), cycle, DevelopmentPlan.STATUS_PROPOSED);
         for (DevelopmentPlan old : oldPlans) {
+            for (DevelopmentPlanItem prev : itemRepository.findByPlanIdOrderByPriorityAscGapDescCompetencyCodeAsc(old.getId())) {
+                if (prev.getStatus() != null && !"open".equalsIgnoreCase(prev.getStatus())) {
+                    priorStatuses.putIfAbsent(prev.getCompetencyCode(), prev.getStatus());
+                }
+            }
             itemRepository.deleteByPlanId(old.getId());
             planRepository.delete(old);
         }
@@ -135,7 +142,7 @@ public class PrescriptionService {
             Intervention iv = pickIntervention(row, gtype);
             int priority = PRIORITY.getOrDefault(gtype, 5);
             int days = TARGET_DAYS.getOrDefault(gtype, 90);
-            LocalDateTime targetDate = "strength".equalsIgnoreCase(gtype) ? null : now.plusDays(days);
+            LocalDateTime targetDate = now.plusDays(days);
             Double scoreVal = row.getScore() != null ? row.getScore() : 0.0;
 
             DevelopmentPlanItem item = new DevelopmentPlanItem(
@@ -150,6 +157,10 @@ public class PrescriptionService {
                     iv != null ? iv.getId() : null,
                     targetDate
             );
+            String savedStatus = priorStatuses.get(row.getCode());
+            if (savedStatus != null) {
+                item.setStatus(savedStatus);
+            }
 
             if ("strength".equalsIgnoreCase(gtype)) {
                 strengthItems.add(item);

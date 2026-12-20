@@ -16,6 +16,7 @@ public class Media {
     public static final String KIND_IMAGE = "image";
     public static final String KIND_AUDIO = "audio";
     public static final String KIND_VIDEO = "video";
+    public static final String KIND_DOCUMENT = "document";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

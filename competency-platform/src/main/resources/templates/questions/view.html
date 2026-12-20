@@ -3,14 +3,87 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Question - Maha Metro Competency Assessment</title>
+  <title>Question details - Maha Metro Competency Assessment</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
+
 <main class="card wide">
-  <p><a th:href="@{/questions}">Back to the question bank</a></p>
-  <h1>Question</h1>
-  <div th:replace="~{questions/_card :: card(${v})}"></div>
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <a th:href="@{/questions}" class="btn btn-outline btn-sm">&larr; Back to Question Bank</a>
+      <span class="badge blue" th:text="${view.question.displayCode}">D07-03-4-0118</span>
+      <span class="badge" th:text="${view.question.lifecycleStage}">Active</span>
+      <span class="badge purple" th:if="${view.question.subCompetencyCode != null}"
+            th:text="${view.question.subCompetencyCode} + ' · DoD ' + ${view.question.dod}">D07.3 · DoD 4</span>
+      <a th:if="${view.question.topicNo != null and view.question.topicNo != ''}"
+         th:href="@{/questions/section/{sec}(sec=${view.question.topicNo})}" class="btn btn-outline btn-sm">Section List</a>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:if="${canEditQuestion}" th:href="@{/questions/{id}/edit(id=${view.question.id})}" class="btn btn-primary btn-sm">Edit Question</a>
+      <form th:if="${(view.question.status == 'DRAFT' or view.question.status == 'CHANGES_REQUESTED') and (navIsProgrammer or navIsCell or navIsSysAdmin)}"
+            th:action="@{/questions/{id}/submit(id=${view.question.id})}" method="post" style="margin:0;">
+        <button type="submit" class="btn btn-accent btn-sm">Send / Resubmit for Approval</button>
+      </form>
+      <form th:if="${view.question.status != 'RETIRED' and (navIsSme or navIsCell or navIsSysAdmin)}"
+            th:action="@{/questions/{id}/retire(id=${view.question.id})}" method="post" style="margin:0;">
+        <button type="submit" class="btn btn-danger btn-sm">Retire Question</button>
+      </form>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <div th:if="${view.question.reviewComment != null and view.question.reviewComment != ''}"
+       style="background:#fffbeb; border:1px solid #f59e0b; border-left:4px solid #d97706; border-radius:var(--radius-md); padding:12px 16px; margin-bottom:14px;">
+    <b style="color:#b45309;">SME Review Comment:</b>
+    <span th:text="${view.question.reviewComment}" style="color:#78350f;">Comment</span>
+  </div>
+
+  <div th:replace="~{questions/_card :: card(${view})}"></div>
+
+  <!-- Inline SME / Cell Decision Bar when SUBMITTED -->
+  <div th:if="${view.question.status == 'SUBMITTED' and (navIsSme or navIsCell or navIsSysAdmin)}"
+       style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:14px; margin:16px 0;">
+    <h3 style="margin:0 0 10px; font-size:15px;">SME Review Decision Controls</h3>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <form th:action="@{/questions/{id}/approve(id=${view.question.id})}" method="post" style="margin:0;">
+        <input type="hidden" name="returnTo" th:value="'/questions/' + ${view.question.id}">
+        <input type="hidden" name="note" value="Approved via Question Inspect View">
+        <button type="submit" class="btn btn-primary btn-sm">Approve into Bank</button>
+      </form>
+      <form th:action="@{/questions/{id}/send-back(id=${view.question.id})}" method="post" style="display:flex; gap:6px; align-items:center; flex:1 1 280px; margin:0;">
+        <input type="text" name="comment" required placeholder="Write comment to send back to Programmer..." style="margin:0; flex:1;">
+        <button type="submit" class="btn btn-warning btn-sm">Send Back w/ Comment</button>
+      </form>
+      <form th:action="@{/questions/{id}/reject(id=${view.question.id})}" method="post" style="margin:0;"
+            data-confirm="Completely reject this question?">
+        <input type="hidden" name="returnTo" th:value="'/questions/' + ${view.question.id}">
+        <input type="hidden" name="note" value="Rejected via Question Inspect View">
+        <button type="submit" class="btn btn-danger btn-sm">Completely Reject</button>
+      </form>
+    </div>
+  </div>
+
+  <h2>History</h2>
+  <p th:if="${#lists.isEmpty(history)}">No history recorded yet.</p>
+  <div class="table-responsive" th:if="${!#lists.isEmpty(history)}">
+  <table>
+    <thead><tr><th>When</th><th>By</th><th>Change</th><th>Comment</th></tr></thead>
+    <tbody>
+      <tr th:each="h : ${history}">
+        <td th:text="${#temporals.format(h.at, 'yyyy-MM-dd HH:mm')}">2026-04-17</td>
+        <td th:text="${h.actor}">ADMIN</td>
+        <td th:text="${h.fromStatus.isEmpty() ? h.toStatus : h.fromStatus + ' -> ' + h.toStatus}">SUBMITTED -> APPROVED</td>
+        <td th:text="${h.note}">note</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

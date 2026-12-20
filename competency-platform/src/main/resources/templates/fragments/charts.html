@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Readiness split as one 100% bar, with a written legend (counts and %), so colour is never the only cue. -->
+<div th:fragment="statusBar(bar, title)" class="chart-card">
+  <div class="chart-title" th:text="${title}">Readiness</div>
+  <p th:if="${bar.empty}" class="chart-empty">No people to show yet.</p>
+  <th:block th:unless="${bar.empty}">
+    <div class="status-bar" role="img"
+         th:attr="aria-label=${title + ': ' + #strings.listJoin(bar.segments.![label + ' ' + count], ', ')}">
+      <span th:each="sg : ${bar.segments}" class="status-seg"
+            th:style="'flex:' + ${sg.count} + ' 1 0; background:' + ${sg.colour}"
+            th:title="${sg.label + ': ' + sg.count + ' (' + sg.pct + '%)'}"></span>
+    </div>
+    <div class="chart-legend">
+      <span th:each="sg : ${bar.segments}"><i th:style="'background:' + ${sg.colour}"></i><b th:text="${sg.label}">Red</b>
+        <span th:text="${sg.count + ' (' + sg.pct + '%)'}">3 (10%)</span></span>
+    </div>
+  </th:block>
+</div>
+
+<!-- Average score per month. Hover a dot for the month's numbers; the table below gives the same data. -->
+<div th:fragment="trend(chart, title)" class="chart-card wide">
+  <div class="chart-title" th:text="${title}">Average score by month</div>
+  <p th:if="${!chart.drawable}" class="chart-empty">
+    The trend line appears once there are results from two different months. Results are recorded every night.
+  </p>
+  <th:block th:if="${chart.drawable}">
+    <svg class="trend-svg" role="img" th:attr="viewBox=${'0 0 ' + chart.width + ' ' + chart.height},aria-label=${title}">
+      <g class="grid">
+        <th:block th:each="g : ${ {0, 25, 50, 75, 100} }">
+          <line th:attr="x1=${chart.left},x2=${chart.left + chart.plotWidth},y1=${chart.yFor(g)},y2=${chart.yFor(g)}"></line>
+          <text class="axis" th:attr="x=${chart.left - 6},y=${chart.yFor(g) + 4}" text-anchor="end" th:text="${g + '%'}">0%</text>
+        </th:block>
+      </g>
+      <polyline class="trend-line" th:attr="points=${chart.polyline}"></polyline>
+      <th:block th:each="p, st : ${chart.points}">
+        <text class="axis" th:attr="x=${p.x},y=${chart.top + chart.plotHeight + 22}" th:attrappend="text-anchor=${st.last and !st.first ? 'end' : (st.first and !st.last ? 'start' : 'middle')}" th:text="${p.label}">Jan 26</text>
+        <g th:if="${p.value != null}" class="trend-dot">
+          <circle class="hit" th:attr="cx=${p.x},cy=${p.y}" r="12">
+            <title th:text="${p.label + ': average ' + p.value + '% · ' + p.assessed + ' assessed · ' + p.green + ' Green, ' + p.amber + ' Amber, ' + p.red + ' Red'}">tip</title>
+          </circle>
+          <circle class="mark" th:attr="cx=${p.x},cy=${p.y}" r="4"></circle>
+          <text th:if="${st.last}" class="value-label" th:attr="x=${p.x - 6},y=${p.y - 10}" text-anchor="end" th:text="${p.value + '%'}">72%</text>
+        </g>
+      </th:block>
+    </svg>
+  </th:block>
+  <details th:if="${!chart.points.isEmpty()}" class="chart-table">
+    <summary>Show as table</summary>
+    <table>
+      <thead><tr><th>Month</th><th>Average score</th><th>Assessed</th><th>Green</th><th>Amber</th><th>Red</th></tr></thead>
+      <tbody>
+      <tr th:each="p : ${chart.points}">
+        <td th:text="${p.label}">Jan</td>
+        <td th:text="${p.value != null ? p.value + '%' : '-'}">-</td>
+        <td th:text="${p.assessed}">0</td><td th:text="${p.green}">0</td><td th:text="${p.amber}">0</td><td th:text="${p.red}">0</td>
+      </tr>
+      </tbody>
+    </table>
+  </details>
+</div>
+
+<!-- Most common competency gaps, longest bar first. -->
+<div th:fragment="gapBars(bars, title)" class="chart-card">
+  <div class="chart-title" th:text="${title}">Most common gaps</div>
+  <p th:if="${bars.isEmpty()}" class="chart-empty">No gaps recorded yet.</p>
+  <div th:each="b : ${bars}" class="hbar-row" th:title="${b.label + ': ' + b.value + ' people'}">
+    <div class="hbar-label"><b th:text="${b.label}">Competency</b><small th:text="${b.detail}">C01</small></div>
+    <div class="hbar-track"><span class="hbar-fill" th:style="'width:' + ${b.widthPct} + '%'"></span></div>
+    <div class="hbar-value" th:text="${b.value}">3</div>
+  </div>
+</div>
+
+<!-- One readiness bar per group (department, role family ...). -->
+<div th:fragment="breakdown(rows, title)" class="chart-card">
+  <div class="chart-title" th:text="${title}">By department</div>
+  <p th:if="${rows.isEmpty()}" class="chart-empty">Nothing to compare yet.</p>
+  <div th:each="r : ${rows}" class="hbar-row">
+    <div class="hbar-label"><b th:text="${r.label}">Dept</b>
+      <small th:text="${r.assessed + ' of ' + r.total + ' assessed' + (r.avgIndex != null ? ' · avg ' + r.avgIndex + '%' : '')}">x</small></div>
+    <div class="status-bar small" th:if="${!r.bar.empty}">
+      <span th:each="sg : ${r.bar.segments}" class="status-seg"
+            th:style="'flex:' + ${sg.count} + ' 1 0; background:' + ${sg.colour}"
+            th:title="${sg.label + ': ' + sg.count + ' (' + sg.pct + '%)'}"></span>
+    </div>
+    <div class="hbar-value" th:text="${r.total}">10</div>
+  </div>
+  <div class="chart-legend" th:if="${!rows.isEmpty()}">
+    <span><i style="background:#dc3c3d"></i>Red</span><span><i style="background:#fbb315"></i>Amber</span>
+    <span><i style="background:#0aac23"></i>Green</span><span><i style="background:#b8bfc7"></i>Not assessed</span>
+  </div>
+</div>
+
+<!-- Plain-language summary. -->
+<div th:fragment="highlights(lines)" class="chart-card highlights">
+  <div class="chart-title">In plain words</div>
+  <ul><li th:each="l : ${lines}" th:text="${l}">Line</li></ul>
+</div>
+
+</body>
+</html>

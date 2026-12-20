@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="_csrf" th:if="${_csrf}" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:if="${_csrf}" th:content="${_csrf.headerName}">
+  <title th:text="${isCellStudio ? 'Cell Question Studio (BYOK + Weakness Loop) - Maha Metro' : 'AI BYOK Question Studio - Maha Metro'}">AI Question Studio</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar(${activeTab})}"></header>
+
+<main class="card wide">
+  <!-- Header Banner -->
+  <div class="workspace-banner sme" style="margin-bottom:14px;">
+    <div>
+      <span class="workspace-role-chip"
+            th:text="${isCellStudio ? 'Assessment Cell Direct Generation Studio' : 'Programmer AI BYOK &amp; Weakness Remediation Studio'}">Studio</span>
+      <h1 style="margin:4px 0 2px; font-size:21px;"
+          th:text="${isCellStudio ? 'Assessment Cell · High-Rigor Question Generation Studio' : 'AI BYOK Bilingual Question Synthesis Studio'}">Studio</h1>
+      <p style="margin:0; font-size:13px; color:var(--text-muted);">
+        Configure Claude / Gemini / OpenAI / OpenRouter / Groq / Offline Engine, upload SOP files, simulate real-world incidents, apply Employee Weakness Loop, preview &amp; refine samples, and stage Drafts into Sections.
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:if="${!isCellStudio}" th:href="@{/questions/workspace}" class="btn btn-outline btn-sm">Section Board</a>
+      <a th:if="${selectedSection != null}" th:href="@{/questions/section/{sec}(sec=${selectedSection})}" class="btn btn-primary btn-sm">Open Section List (200 Rows)</a>
+      <a th:href="@{/questions/upload}" class="btn btn-outline btn-sm">Excel Bulk Import</a>
+      <form th:if="${myLock != null and !isCellStudio}" th:action="@{/questions/workspace/release}" method="post" style="margin:0;">
+        <input type="hidden" name="sectionKey" th:value="${myLock.sectionKey}">
+        <input type="hidden" name="returnTo" value="/questions/workspace">
+        <button type="submit" class="btn btn-warning btn-sm">Leave Section (<span th:text="${myLock.sectionKey}">sec</span>)</button>
+      </form>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" style="background:#ecfdf5; border:1px solid #16a34a; color:#166534; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${successMsg}"></div>
+  <div th:if="${errorMsg}" style="background:#fef2f2; border:1px solid #dc2626; color:#991b1b; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${errorMsg}"></div>
+
+  <!-- Top Grid: BYOK Key Vault + SOP Resource Library + Candidate IDP Study Materials -->
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:16px; margin-bottom:18px;">
+    <!-- 1. BYOK API Key Vault -->
+    <section style="border:1px solid var(--border); border-radius:var(--radius-md); padding:15px; background:#f8fafc;">
+      <h2 style="margin:0 0 6px; font-size:16px;">1. Bring-Your-Own-Key (BYOK) Provider Vault</h2>
+      <p style="margin:0 0 10px; font-size:12.5px; color:var(--text-muted);">
+        API keys are AES-256-GCM encrypted in the database. Select a provider first, enter your key, test connectivity, or save it for instant reuse.
+      </p>
+
+      <form th:action="@{/questions/api-keys/save}" method="post" style="display:flex; flex-direction:column; gap:8px;">
+        <input type="hidden" name="returnTo" th:value="${studioPath}">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label style="margin-top:0; font-size:12px;">AI Provider</label>
+            <select id="vaultProvider" name="provider" style="margin:0;">
+              <option th:each="p : ${providers}" th:value="${p.id}" th:text="${p.displayName}"
+                      th:selected="${p.id == selectedProvider}"
+                      th:attr="data-model=${p.defaultModel},data-endpoint=${p.defaultEndpoint},data-reqkey=${p.requiresKey}">Provider</option>
+            </select>
+          </div>
+          <div>
+            <label style="margin-top:0; font-size:12px;">Model ID</label>
+            <input type="text" id="vaultModel" name="modelName" placeholder="e.g. claude-sonnet-4-20250514" style="margin:0;">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:8px;">
+          <div>
+            <label style="margin-top:0; font-size:12px;">API Key (Encrypted at Rest)</label>
+            <input type="password" id="vaultApiKey" name="apiKey" autocomplete="off" placeholder="sk-... / AIza... (leave blank to keep saved)" style="margin:0;">
+          </div>
+          <div>
+            <label style="margin-top:0; font-size:12px;">Endpoint URL (Optional / Custom)</label>
+            <input type="text" id="vaultEndpoint" name="apiEndpoint" placeholder="Default provider URL" style="margin:0;">
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:4px;">
+          <label th:if="${isCellOrAdmin}" style="display:flex; align-items:center; gap:6px; margin:0; font-size:12px;">
+            <input type="checkbox" name="scope" value="shared" style="width:auto;" checked="checked">
+            Share saved key across Assessment Cell &amp; Programmers
+          </label>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" data-test-key="vault">Test Key Live</button>
+            <button type="submit" class="btn btn-primary btn-sm">Save Encrypted Key</button>
+          </div>
+        </div>
+        <div id="vaultTestResult" style="font-size:12.5px; display:none; padding:6px 10px; border-radius:6px;"></div>
+      </form>
+
+      <!-- Saved Keys Summary -->
+      <div th:if="${!effectiveKeyMap.isEmpty()}" style="margin-top:10px; border-top:1px solid var(--border); padding-top:8px;">
+        <div style="font-size:12px; font-weight:700; margin-bottom:4px;">Configured Active Engines:</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <div th:each="entry : ${effectiveKeyMap}" style="display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--border); padding:4px 8px; border-radius:6px; font-size:12px;">
+            <b th:text="${entry.key}">claude</b>
+            <span style="color:var(--text-muted);" th:text="${entry.value.modelName}">model</span>
+            <span class="badge green" th:if="${entry.value.keyHint != ''}" th:text="${entry.value.keyHint}">hint</span>
+            <span class="badge" th:if="${entry.value.ownerEmpId == 'SHARED_CELL'}">SHARED</span>
+            <form th:if="${entry.value.ownerEmpId != 'SHARED_CELL' or isCellOrAdmin}" th:action="@{/questions/api-keys/delete}" method="post" style="margin:0; display:inline;">
+              <input type="hidden" name="provider" th:value="${entry.key}">
+              <input type="hidden" name="scope" th:value="${entry.value.ownerEmpId == 'SHARED_CELL' ? 'shared' : 'personal'}">
+              <input type="hidden" name="returnTo" th:value="${studioPath}">
+              <button type="submit" style="border:none; background:none; color:#dc2626; cursor:pointer; font-weight:700;" title="Remove Key">&times;</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SOP Resource Library + Direct 1-Click AI Generation -->
+    <section id="resource-panel" style="border:1px solid var(--border); border-radius:var(--radius-md); padding:15px; background:#f8fafc;">
+      <h2 style="margin:0 0 6px; font-size:16px;">2. SOP Resource Upload &amp; 1-Click Generation</h2>
+      <p style="margin:0 0 10px; font-size:12.5px; color:var(--text-muted);">
+        Upload PDF, DOCX, XLSX, CSV, TXT manuals or paste technical SOP rules. Generate drafts directly in 1 click or customize below.
+      </p>
+
+      <form th:action="@{/questions/resources/upload}" method="post" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:8px;">
+        <input type="hidden" name="returnTo" th:value="${studioPath}">
+        <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:8px;">
+          <input type="text" name="title" placeholder="Resource Title (e.g. ATP SPAD SOP)" style="margin:0;">
+          <select name="sectionKey" style="margin:0;">
+            <option th:each="sec : ${selectableSections}" th:value="${sec.key}" th:text="${sec.titleEn}" th:selected="${sec.key == selectedSection}">Section</option>
+          </select>
+          <select name="competencyCode" style="margin:0;">
+            <option th:each="c : ${competencies}" th:value="${c.code}" th:text="${c.code + ' - ' + c.nameEn}" th:selected="${c.code == selectedCompetency}">Comp</option>
+          </select>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <input type="file" name="file" accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.md" style="margin:0; background:#fff;">
+          <input type="text" name="department" th:value="${selectedDepartment}" placeholder="Department (e.g. Operations)" style="margin:0;">
+        </div>
+        <textarea name="pastedText" rows="2" placeholder="Or paste SOP / circular technical text directly here..." style="margin:0;"></textarea>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="submit" name="quickAction" value="save_only" class="btn btn-outline btn-sm">Upload to Resource Library</button>
+          <button type="submit" name="quickAction" value="generate" class="btn btn-accent btn-sm">Upload &amp; 1-Click Generate 5 Drafts &rarr;</button>
+        </div>
+      </form>
+
+      <div th:if="${!#lists.isEmpty(resources)}" style="margin-top:10px; max-height:145px; overflow-y:auto; border-top:1px solid var(--border); padding-top:8px;">
+        <div th:each="r : ${resources}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-bottom:1px dashed var(--border); font-size:12.5px;">
+          <div>
+            <span class="badge blue" th:text="${r.fileType}">PDF</span>
+            <b th:text="${r.title}">SOP Title</b>
+            <span style="color:var(--text-muted);" th:text="'(' + ${r.sectionKey} + ' · ' + ${r.charCount} + ' ch)'">info</span>
+          </div>
+          <div style="display:flex; gap:5px; white-space:nowrap;">
+            <button type="button" class="btn btn-outline btn-sm"
+                    data-select-resource="true"
+                    th:attr="data-rid=${r.id},data-sec=${r.sectionKey},data-comp=${r.competencyCode}">Select</button>
+            <form th:action="@{/questions/resources/{id}/quick-generate(id=${r.id})}" method="post" style="margin:0;">
+              <input type="hidden" name="returnTo" th:value="${studioPath}">
+              <button type="submit" class="btn btn-accent btn-sm">1-Click Gen</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Candidate IDP Study Materials, Books PDF & Course Links -->
+    <section id="idp-resource-panel" style="border:1.5px solid #cbd5e1; border-radius:var(--radius-md); padding:15px; background:#f8fafc;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div>
+          <h2 style="margin:0 0 4px; font-size:16px;">3. IDP Study Materials &amp; Books</h2>
+          <p style="margin:0; font-size:12.5px; color:var(--text-muted);">
+            Add text guides, course links, book/SOP titles, or PDF/media files shown on failed/active candidate IDPs.
+          </p>
+        </div>
+        <a th:href="@{${idpResourcesPath}}" class="btn btn-outline btn-sm"
+           th:text="'Manage All (' + ${idpResources != null ? #lists.size(idpResources) : 0} + ')'">Manage All</a>
+      </div>
+
+      <form th:action="@{${idpResourcesPath}}" method="post" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:8px;">
+        <input type="hidden" name="returnTo" th:value="${studioPath}">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <select name="competencyCode" style="margin:0;">
+            <option value="ALL">All Competencies (General)</option>
+            <option th:each="c : ${competencies}" th:value="${c.code}"
+                    th:text="${c.code + ' - ' + c.nameEn}"
+                    th:selected="${c.code == selectedCompetency}">Comp</option>
+          </select>
+          <input type="text" name="title" required placeholder="Resource Title (e.g. Fire &amp; Rescue Book)" style="margin:0;">
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <input type="text" name="courseUrl" placeholder="Course / Practice Link (https:// or /...)" style="margin:0;">
+          <input type="text" name="bookRef" placeholder="Book / SOP Manual Reference" style="margin:0;">
+        </div>
+        <textarea name="guidanceText" rows="2" placeholder="Study guidance text / notes for employees..." style="margin:0;"></textarea>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="file" name="file" accept=".pdf,image/*,audio/*,video/*" style="margin:0; flex:1 1 180px; background:#fff;">
+          <button type="submit" class="btn btn-primary btn-sm">Add to Candidate IDP</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- 3. Adaptive Weakness Loop Strip -->
+  <section style="border:1px solid #f59e0b; background:#fffbeb; border-radius:var(--radius-md); padding:12px 15px; margin-bottom:18px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div>
+        <strong style="color:#92400e;">Closed-Loop Employee Weakness Telemetry (<span th:text="${#lists.size(weaknessPatterns)}">0</span> Active Pattern(s) for Selection)</strong>
+        <div style="font-size:12.5px; color:#78350f;">Wrong-answer patterns &amp; recurring option traps are automatically fed into every generated prompt below when enabled.</div>
+      </div>
+      <a th:href="@{${isCellStudio ? '/cell/questions/weaknesses' : '/questions/weaknesses'}}" class="btn btn-outline btn-sm">Inspect Full Telemetry &rarr;</a>
+    </div>
+    <div th:if="${!#lists.isEmpty(weaknessPatterns)}" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+      <div th:each="w, wi : ${weaknessPatterns}" th:if="${wi.index < 3}"
+           style="background:#fff; border:1px solid #fcd34d; border-radius:6px; padding:6px 10px; font-size:12px; flex:1 1 250px;">
+        <span class="badge red" th:text="${w.errorRatePct} + '% Error'">35%</span>
+        <b th:text="${w.department + ' · ' + w.competencyCode}">Ops C01</b>
+        <div style="color:#78350f; margin-top:2px;" th:text="${#strings.abbreviate(w.promptDirective, 120)}">Directive</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Unified Generation Form + Step 1 Mandatory Preview & Refine + Step 2 Batch Drafts -->
+  <form id="studioGenForm" th:action="@{/questions/studio/generate}" method="post"
+        th:attr="data-url-test-key=@{/questions/api-keys/test},data-url-preview-studio=@{/questions/studio/preview}"
+        style="border:1px solid var(--border); border-radius:var(--radius-md); padding:18px; background:#fff;">
+    <input type="hidden" name="returnTo" th:value="${studioPath}">
+    <input type="hidden" id="previewApprovedInput" name="previewApproved" value="false">
+
+    <h2 style="margin:0 0 12px; font-size:17px;">3. Configure Difficulty, Scenario Simulator &amp; Bilingual Synthesis</h2>
+
+    <!-- AI Provider Row -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; background:#f8fafc; padding:12px; border-radius:var(--radius-md); border:1px solid var(--border); margin-bottom:12px;">
+      <div>
+        <label style="margin-top:0;">LLM Provider Engine</label>
+        <select id="genProvider" name="provider">
+          <option th:each="p : ${providers}" th:value="${p.id}"
+                  th:text="${p.displayName + (effectiveKeyMap.containsKey(p.id) ? ' [Key Saved]' : '')}"
+                  th:selected="${p.id == selectedProvider}"
+                  th:attr="data-model=${p.defaultModel},data-endpoint=${p.defaultEndpoint},data-saved=${effectiveKeyMap.containsKey(p.id)},data-savedmodel=${effectiveKeyMap.containsKey(p.id) ? effectiveKeyMap.get(p.id).modelName : ''}">Provider</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Model Name Override</label>
+        <input type="text" id="genModel" name="modelName" placeholder="Uses default or saved model">
+      </div>
+      <div>
+        <label style="margin-top:0;">Inline BYOK Key (if not saved above)</label>
+        <div style="display:flex; gap:6px;">
+          <input type="password" id="genApiKey" name="apiKey" autocomplete="off" placeholder="Optional override key" style="margin:0;">
+          <button type="button" class="btn btn-outline btn-sm" data-test-key="gen" style="white-space:nowrap;">Check</button>
+        </div>
+        <div id="genTestResult" style="font-size:11.5px; margin-top:4px;"></div>
+      </div>
+      <div>
+        <label style="margin-top:0;">Custom Endpoint URL (Optional)</label>
+        <input type="text" id="genEndpoint" name="customEndpoint" placeholder="Default provider URL">
+      </div>
+    </div>
+
+    <!-- Section / Department / Competency / Resource -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:10px;">
+      <div>
+        <label style="margin-top:0;">Target Section <small th:if="${!isCellStudio}">(Peer-Locked Hidden)</small></label>
+        <select id="genSection" name="sectionKey">
+          <option th:each="sec : ${selectableSections}" th:value="${sec.key}" th:text="${sec.titleEn}" th:selected="${sec.key == selectedSection}">Section</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Target Department</label>
+        <select id="genDepartment" name="department">
+          <option th:each="d : ${departments}" th:value="${d}" th:text="${d}" th:selected="${d == selectedDepartment}">Operations</option>
+          <option value="Operations" th:if="${#lists.isEmpty(departments)}">Operations</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Competency Code</label>
+        <select id="genCompetency" name="competencyCode">
+          <option th:each="c : ${competencies}" th:value="${c.code}" th:text="${c.code + ' - ' + c.nameEn}" th:selected="${c.code == selectedCompetency}">Comp</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Attached Resource Context</label>
+        <select id="genResource" name="resourceId">
+          <option value="">None (Use pasted notes + Metro SOP)</option>
+          <option th:each="r : ${resources}" th:value="${r.id}"
+                  th:text="${r.title + ' (' + r.fileType + ')'}"
+                  th:selected="${selectedResourceId != null and selectedResourceId == r.id}">Resource</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- SRS 7.1: unit of coverage. Choosing a sub-competency uses its competency, max DoD, reference documents
+         and misconception library, and tags every draft with it. -->
+    <div style="margin-bottom:10px;">
+      <label style="margin-top:0;">Sub-competency (unit of coverage, optional)</label>
+      <select name="subCompetencyCode">
+        <option value="">None: use the competency above</option>
+        <optgroup th:each="entry : ${subCompetenciesByCompetency}" th:label="${entry.key}">
+          <option th:each="sc : ${entry.value}" th:value="${sc.code}"
+                  th:text="${sc.code} + ' ' + ${sc.nameEn} + ' (max DoD ' + ${sc.maxDod} + ', ' + ${sc.misconceptionCount} + ' misconceptions)'">D07.3</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <!-- Rigor: DoD, Time-Based Complexity, Confusion, Question Type, Count -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:10px;">
+      <div>
+        <label style="margin-top:0;">Depth of Difficulty (DoD)</label>
+        <select id="genDod" name="targetLevel">
+          <option value="1">DoD 1 - Basic Recall</option>
+          <option value="2">DoD 2 - Comprehension</option>
+          <option value="3">DoD 3 - Standard Application</option>
+          <option value="4" selected="selected">DoD 4 - High-Rigor Fault Analysis</option>
+          <option value="5">DoD 5 - Critical Multi-Constraint</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Time Hardness (Sec)</label>
+        <input type="number" id="genTime" name="timeSeconds" min="20" max="600" value="110">
+      </div>
+      <div>
+        <label style="margin-top:0;">Option Confusion Level</label>
+        <select id="genConfusion" name="confusionLevel">
+          <option value="STANDARD">STANDARD</option>
+          <option value="HIGH" selected="selected">HIGH (Near-Miss Traps)</option>
+          <option value="EXTREME">EXTREME (Dual-Rule Boundary)</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Question Format</label>
+        <select id="genQtype" name="qtype">
+          <option value="single">Single Choice Scenario MCQ</option>
+          <option value="multi">Multi-Select Procedural</option>
+          <option value="truefalse">True / False (SOP Verification)</option>
+          <option value="sjt">Situational Judgment (SJT)</option>
+          <option value="sequence">Sequence Ordering</option>
+          <option value="match">Match Pairs</option>
+          <option value="numeric">Calculated Numeric</option>
+          <option value="fill_blank">Fill in the Blank</option>
+          <option value="passage">Passage / Caselet Linked Set</option>
+          <option value="mixed" selected="selected">Mixed High-Rigor Suite</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Role Families</label>
+        <input type="text" name="roleFamilies" value="ALL" placeholder="ALL or SC,TO,TRD">
+      </div>
+      <div>
+        <label style="margin-top:0;">Marks / Partial Credit</label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="number" step="0.5" min="0.5" max="10" name="marks" value="1.0" style="max-width:80px; margin:0;">
+          <label style="display:flex; align-items:center; gap:4px; margin:0; font-size:12px;">
+            <input type="checkbox" name="partialCredit" value="true" style="width:auto;"> Partial
+          </label>
+        </div>
+      </div>
+      <div>
+        <label style="margin-top:0;">Batch Count (1-25)</label>
+        <input type="number" id="genCount" name="nItems" min="1" max="25" value="5">
+      </div>
+      <div>
+        <label style="margin-top:0;">Save Destination Status</label>
+        <select name="saveAsDraft">
+          <option value="true" selected="selected">Draft (Not Sent for Approval)</option>
+          <option value="false">Submit Directly to SME Queue</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px; margin-bottom:10px;">
+      <div>
+        <label style="margin-top:0;">SOP / Manual Clause Reference</label>
+        <input type="text" id="genSourceRef" name="sourceRef" placeholder="e.g. O&M Manual Sec 4.8 / CBTC SOP-12">
+      </div>
+      <div>
+        <label style="margin-top:0;">Inline SOP / Technical Facts Excerpt (Optional)</label>
+        <textarea id="genRefText" name="referenceText" rows="2" placeholder="Paste additional SOP limits, voltages, thresholds, or rule clauses here..."></textarea>
+      </div>
+    </div>
+
+    <!-- Special Scenario Simulator & Extra Prompts -->
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+      <div>
+        <label style="margin-top:0; color:#b45309;">Special Scenario Simulator Prompt (Real-World Incident)</label>
+        <textarea id="genScenario" name="scenarioPrompt" rows="3" th:text="${scenarioPrompt}"
+                  placeholder="Describe an exact field scenario to simulate (e.g., '25kV catenary sag during monsoon + red signal bobbing + passenger alarm in tunnel between Sitabuldi and Jhansi Rani')..."></textarea>
+      </div>
+      <div>
+        <label style="margin-top:0;">Additional Custom Prompt / Type Directives</label>
+        <textarea id="genExtra" name="extraPrompt" rows="3" th:text="${extraPrompt}"
+                  placeholder="Specify distractor style, Marathi vocabulary constraints, numeric units, or specific safety interlocks to test..."></textarea>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 0;">
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <label style="display:flex; align-items:center; gap:8px; margin:0; font-size:13.5px; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="genWeakness" name="includeWeaknessLoop" value="true" checked="checked" style="width:auto;">
+          Activate Employee Wrong-Answer Weakness Feedback Loop for this batch
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; margin:0; font-size:12.5px; color:var(--text-muted); cursor:pointer;">
+          <input type="checkbox" id="bypassPreviewBox" name="bypassPreview" value="true" style="width:auto;">
+          Bypass Step 1 Preview Gate (Direct Batch Generation)
+        </label>
+        <div id="previewGateHint" style="font-size:12px; font-weight:600; color:#b45309;">
+          Preview Required: run Step 1 Preview first (or check Bypass Preview).
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" id="btnPreview" class="btn btn-primary">Step 1: Preview 2 Sample Questions First</button>
+        <button type="submit" id="btnGenerate" class="btn btn-accent">Step 2: Approve &amp; Generate Batch in Bank &rarr;</button>
+      </div>
+    </div>
+
+    <!-- Interactive Preview & Type/Quality Refinement Panel -->
+    <div id="previewPanel" style="display:none; margin-top:16px; border:2px solid #0284c7; border-radius:var(--radius-md); padding:16px; background:#f0f9ff;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0; font-size:16px; color:#0369a1;">Live Question Preview (Not Yet Saved to Bank)</h3>
+          <div id="previewMeta" style="font-size:12.5px; color:var(--text-muted);"></div>
+        </div>
+        <span class="badge blue">Mandatory Quality Review Step</span>
+      </div>
+
+      <div id="previewError" style="display:none; background:#fef2f2; border:1px solid #dc2626; color:#991b1b; padding:10px; border-radius:6px; margin-bottom:10px;"></div>
+      <div id="previewCards" style="display:flex; flex-direction:column; gap:12px;"></div>
+
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid #bae6fd;">
+        <label style="margin-top:0; font-weight:700; color:#0369a1;">Suggest Changes / Refine Type, Options, or Marathi Before Full Generation:</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start;">
+          <textarea id="genRefinement" name="refinementFeedback" rows="2" style="flex:1 1 360px; margin:0;"
+                    placeholder="e.g., 'Switch to SJT ranking, add specific RMF 15 km/h vs 25 km/h trap in Option B, and keep Marathi technical clauses shorter.'"></textarea>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <button type="button" id="btnRegenPreview" class="btn btn-primary btn-sm">Regenerate Preview w/ Changes</button>
+            <button type="submit" id="btnApprovePreviewGen" class="btn btn-accent btn-sm">Approve Preview &amp; Generate Full Batch &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/studio.js}" defer></script>
+</body>
+</html>

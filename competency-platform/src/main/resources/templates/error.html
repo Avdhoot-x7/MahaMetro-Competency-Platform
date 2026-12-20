@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Module Under Development - Maha Metro Competency Assessment Platform</title>
+  <title>Notice - Maha Metro Competency Assessment Platform</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .error-card {
@@ -16,7 +16,8 @@
       overflow: hidden;
     }
     .error-hero {
-      background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 55%, #ea580c 130%);
+      background: #0f2c59;
+      border-bottom: 3.5px solid var(--accent);
       color: #ffffff;
       padding: 36px 32px;
       display: flex;
@@ -106,33 +107,20 @@
 </head>
 <body>
 
-<!-- Global Top Navigation Header -->
-<header class="top-nav">
-  <a th:href="@{/}" class="top-nav-brand">
+<!-- Role-Scoped Top Navigation Header -->
+<th:block th:if="${navUser != null}">
+  <header th:replace="~{fragments/navbar :: navbar('')}"></header>
+</th:block>
+<header th:if="${navUser == null}" class="top-nav">
+  <a th:href="@{/login}" class="top-nav-brand">
     <div class="brand-icon">M</div>
     <div>
       <div class="brand-title">MAHA METRO</div>
       <div class="brand-subtitle">Competency Assessment Platform</div>
     </div>
   </a>
-
-  <nav class="top-nav-links">
-    <a th:href="@{/}" class="top-nav-link">Home</a>
-    <a th:href="@{/profile}" class="top-nav-link">My Profile</a>
-    <a th:href="@{/delivery}" class="top-nav-link">Assessments</a>
-    <a th:href="@{/me}" class="top-nav-link">My Results</a>
-    <a th:href="@{/plans}" class="top-nav-link">IDPs</a>
-  </nav>
-
-  <div class="top-nav-user" th:if="${employee != null}">
-    <a th:href="@{/profile}" class="user-pill" style="text-decoration:none; color:inherit; cursor:pointer;" title="View Profile">
-      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
-      <b th:text="${employee.nameEn}">User Name</b>
-      <span style="color:#64748b;" th:text="'(' + ${employee.empId} + ')'">ID</span>
-    </a>
-    <form th:action="@{/logout}" method="post" style="margin: 0;">
-      <button type="submit" class="btn btn-outline btn-sm">Sign out</button>
-    </form>
+  <div class="top-nav-user">
+    <a th:href="@{/login}" class="btn btn-primary btn-sm">Sign In</a>
   </div>
 </header>
 
@@ -141,20 +129,22 @@
 
     <!-- Hero Header -->
     <div class="error-hero">
-      <div class="error-hero-icon">
-        <span th:if="${status == 403}">🛡️</span>
-        <span th:if="${status == 404}">🚧</span>
-        <span th:if="${status != 403 and status != 404}">⚙️</span>
+      <div class="error-hero-icon" style="font-size:22px; font-weight:800;">
+        <span th:if="${status == 403}">403</span>
+        <span th:if="${status == 404}">404</span>
+        <span th:if="${status == 400 or status == 405}" th:text="${status}">400</span>
+        <span th:if="${status != 403 and status != 404 and status != 400 and status != 405}">!</span>
       </div>
       <div style="flex:1;">
         <div style="font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #fde047; margin-bottom: 4px;">
           Maharashtra Metro Rail Corporation Limited
         </div>
-        <h1 style="margin: 0 0 6px; font-size: 26px; color:#ffffff;" th:if="${status == 403}">Module Under Role Governance</h1>
-        <h1 style="margin: 0 0 6px; font-size: 26px; color:#ffffff;" th:if="${status == 404}">Feature Under Active Development</h1>
-        <h1 style="margin: 0 0 6px; font-size: 26px; color:#ffffff;" th:if="${status != 403 and status != 404}">Platform Module In Progress</h1>
-        <p style="margin: 0; font-size: 15px; opacity: 0.95;">
-          सदर विभाग सक्रिय विकासाधीन असून पुढील टप्प्यात उपलब्ध केला जाईल.
+        <h1 style="margin: 0 0 6px; font-size: 26px; color:#ffffff;" th:if="${status == 403}">Access Denied &middot; Role-Scoped Clearance</h1>
+        <h1 style="margin: 0 0 6px; font-size: 26px; color:#ffffff;" th:if="${status == 404}">Page or Resource Not Found</h1>
+        <h1 style="margin: 0 0 6px; font-size: 26px; color:#ffffff;" th:if="${status == 400 or status == 405}">Invalid Request</h1>
+        <h1 style="margin: 0 0 6px; font-size: 26px; color:#ffffff;" th:if="${status != 403 and status != 404 and status != 400 and status != 405}">Unexpected System Error</h1>
+        <p style="margin: 0; font-size: 14.5px; opacity: 0.95;" th:text="${message != null and !message.isBlank() ? message : 'विनंती पूर्ण करताना त्रुटी आली किंवा या पृष्ठासाठी आपल्या खात्यास परवानगी नाही.'}">
+          Request status notice.
         </p>
       </div>
     </div>
@@ -165,33 +155,30 @@
       <!-- Status indicator -->
       <div>
         <span th:if="${status == 403}" class="status-badge role-scoped">
-          <span>🔒</span> Role-Scoped Clearance &middot; Status 403
+          Role-Scoped Access &middot; HTTP 403
         </span>
         <span th:if="${status == 404}" class="status-badge under-dev">
-          <span>🛠️</span> Engineering In Progress &middot; Status 404
+          Not Found &middot; HTTP 404
         </span>
-        <span th:if="${status != 403 and status != 404}" class="status-badge maintenance">
-          <span>⚡</span> Active System Refinement &middot; Status <span th:text="${status != null ? status : 500}">500</span>
+        <span th:if="${status == 400 or status == 405}" class="status-badge under-dev">
+          Request Error &middot; HTTP <span th:text="${status}">400</span>
+        </span>
+        <span th:if="${status != 403 and status != 404 and status != 400 and status != 405}" class="status-badge maintenance">
+          Server Error &middot; HTTP <span th:text="${status != null ? status : 500}">500</span>
         </span>
       </div>
 
       <h2 style="font-size: 18px; color: var(--text-main); margin: 0 0 10px;">
         <span th:if="${status == 403}">Access Scoped to Designated Roles</span>
-        <span th:if="${status == 404}">This Feature is Under Active Engineering</span>
-        <span th:if="${status != 403 and status != 404}">Feature Temporarily Being Updated</span>
+        <span th:if="${status == 404}">Requested Route Was Not Found</span>
+        <span th:if="${status == 400 or status == 405}">The Request Could Not Be Processed</span>
+        <span th:if="${status != 403 and status != 404 and status != 400 and status != 405}">Unable to Complete Request</span>
       </h2>
 
       <p style="color: var(--text-muted); font-size: 14.5px; line-height: 1.6; margin: 0 0 16px;">
-        <span th:if="${status == 403}">
-          This administrative module is designated for specific operational roles (e.g. Assessment Cell, Question Reviewers, or Senior Proctors).
-          Your current account is authenticated, but this specific administrative screen is restricted under framework access rules.
-        </span>
-        <span th:if="${status == 404}">
-          The requested page route (<code style="background:#f1f5f9; padding:2px 6px; border-radius:4px; font-weight:600;" th:text="${path != null ? path : '/'}">/path</code>)
-          is currently undergoing active development as part of the continuous rollout of the Maha Metro Competency Assessment Platform.
-        </span>
-        <span th:if="${status != 403 and status != 404}">
-          This section is currently undergoing real-time tuning and synchronization. All active assessment, profile, and scorecard workflows remain operational.
+        <span th:text="${message != null and !message.isBlank() ? message : 'Please return to your workspace or contact Assessment Cell if you need assistance.'}">Details</span>
+        <span th:if="${path != null}" style="display:block; margin-top:6px;">
+          Route: <code style="background:#f1f5f9; padding:2px 6px; border-radius:4px; font-weight:600;" th:text="${path}">/path</code>
         </span>
       </p>
 
@@ -206,56 +193,50 @@
         <span class="badge green">Session Active</span>
       </div>
 
-      <!-- Quick Nav Hub -->
+      <!-- Quick Nav Hub (Role-Aware) -->
       <h3 style="font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin: 0 0 12px;">
-        Active Operational Workflows:
+        Available Navigation:
       </h3>
 
       <div class="quick-nav-grid">
         <a th:href="@{/}" class="quick-nav-item">
-          <div class="quick-nav-icon">🏠</div>
           <div>
-            <div>Main Dashboard</div>
-            <div style="font-size:12px; font-weight:normal; color:var(--text-muted);">Overview &amp; Launchpad</div>
+            <div>Return to Workspace</div>
+            <div style="font-size:12px; font-weight:normal; color:var(--text-muted);">Role Home &amp; Launchpad</div>
           </div>
         </a>
 
-        <a th:href="@{/profile}" class="quick-nav-item">
-          <div class="quick-nav-icon">👤</div>
+        <a th:if="${navUser != null}" th:href="@{/profile}" class="quick-nav-item">
           <div>
             <div>My Profile</div>
             <div style="font-size:12px; font-weight:normal; color:var(--text-muted);">Personnel Master &amp; Info</div>
           </div>
         </a>
 
-        <a th:href="@{/delivery}" class="quick-nav-item">
-          <div class="quick-nav-icon">📝</div>
+        <a th:if="${navIsAssessee}" th:href="@{/delivery}" class="quick-nav-item">
           <div>
             <div>My Assessments</div>
             <div style="font-size:12px; font-weight:normal; color:var(--text-muted);">Active Tests &amp; Timer</div>
           </div>
         </a>
 
-        <a th:href="@{/me}" class="quick-nav-item">
-          <div class="quick-nav-icon">📊</div>
+        <a th:if="${navIsAssessee}" th:href="@{/me}" class="quick-nav-item">
           <div>
-            <div>Competency Results</div>
+            <div>Your Result</div>
             <div style="font-size:12px; font-weight:normal; color:var(--text-muted);">Readiness &amp; Scores</div>
           </div>
         </a>
 
-        <a th:href="@{/plans}" class="quick-nav-item">
-          <div class="quick-nav-icon">🎯</div>
+        <a th:if="${navIsAssessee}" th:href="@{/plans}" class="quick-nav-item">
           <div>
-            <div>Individual Plans</div>
-            <div style="font-size:12px; font-weight:normal; color:var(--text-muted);">Training &amp; Growth</div>
+            <div>Individual Plans (IDP)</div>
+            <div style="font-size:12px; font-weight:normal; color:var(--text-muted);">Training &amp; Study Materials</div>
           </div>
         </a>
 
-        <a href="javascript:history.back()" class="quick-nav-item">
-          <div class="quick-nav-icon">🔙</div>
+        <a href="#" data-history-back="true" class="quick-nav-item">
           <div>
-            <div>Go Back</div>
+            <div>&larr; Go Back</div>
             <div style="font-size:12px; font-weight:normal; color:var(--text-muted);">Return to previous page</div>
           </div>
         </a>
@@ -266,5 +247,7 @@
   </div>
 </main>
 
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/common.js}" defer></script>
 </body>
 </html>

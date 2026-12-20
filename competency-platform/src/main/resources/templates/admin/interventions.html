@@ -7,12 +7,14 @@
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('tests')}"></header>
 <main class="card wide">
   <p><a th:href="@{/}">Home</a> &middot; <a th:href="@{/admin/tests}">Tests &amp; Scheduling</a></p>
   <h1>Training Catalogue (Interventions)</h1>
   <p>Standard training courses, simulator sessions, lab practicals and e-learning modules used by the automated IDP prescription engine.</p>
 
   <p th:if="${msg != null}" class="msg" th:text="${msg}"></p>
+  <div th:if="${errorMsg != null}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
 
   <h2>Add New Intervention</h2>
   <form th:action="@{/admin/interventions}" method="post" style="margin-bottom: 24px; padding: 16px; background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px;">
@@ -92,6 +94,7 @@
   </form>
 
   <h2>Current Catalogue (<span th:text="${#lists.size(interventions)}">0</span>)</h2>
+  <div class="table-responsive">
   <table>
     <thead>
       <tr>
@@ -119,20 +122,23 @@
         <td>
           <b th:text="${iv.titleEn}">Course Title</b>
           <div th:if="${iv.link != null and !iv.link.isEmpty()}">
-            <a th:href="${iv.link}" target="_blank" style="font-size:12px;">Link</a>
+            <a th:href="${iv.link}" target="_blank" rel="noopener noreferrer" style="font-size:12px;">Link</a>
           </div>
         </td>
         <td th:text="${iv.provider}">CoE</td>
         <td th:text="${iv.mode}">Classroom</td>
         <td th:text="${iv.durationHours}">4.0</td>
         <td>
-          <form th:action="@{/admin/interventions/{id}/delete(id=${iv.id})}" method="post" onsubmit="return confirm('Remove this intervention from catalogue?');">
+          <form th:action="@{/admin/interventions/{id}/delete(id=${iv.id})}" method="post" data-confirm="Remove this intervention from catalogue?">
             <button type="submit" class="small danger">Delete</button>
           </form>
         </td>
       </tr>
     </tbody>
   </table>
+  </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

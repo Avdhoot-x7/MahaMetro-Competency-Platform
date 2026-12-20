@@ -78,11 +78,13 @@ class PaperAssemblyTest {
         // Check topic uniqueness per competency
         Set<String> seenCompTopic = new HashSet<>();
         for (AttemptItem item : items) {
+            assertNotNull(item.getShuffledOptionIds());
+            assertTrue(item.getShuffledOptionIds().contains(","));
+            // Items without a topic number are stand-alone questions, not variations of a topic.
+            if (item.getTopicNo() == null || item.getTopicNo().isBlank()) continue;
             String key = item.getCompetencyCode() + ":" + item.getTopicNo();
             assertFalse(seenCompTopic.contains(key), "Topic variation repeated: " + key);
             seenCompTopic.add(key);
-            assertNotNull(item.getShuffledOptionIds());
-            assertTrue(item.getShuffledOptionIds().contains(","));
         }
     }
 
@@ -99,5 +101,41 @@ class PaperAssemblyTest {
             assertEquals(items1.get(i).getQuestionId(), items2.get(i).getQuestionId());
             assertEquals(items1.get(i).getShuffledOptionIds(), items2.get(i).getShuffledOptionIds());
         }
+    }
+
+    @Test
+    void officialPapersAlwaysShuffleEvenIfTheTestSaysNot() {
+        AssessmentTest test = new AssessmentTest("TEST-OFF", "Official Test", AssessmentTest.KIND_T1, 60);
+        test.setItemsPerCompetency(10);
+        test.setMaxItems(50);
+        test.setShuffleQuestions(false);
+        test.setShuffleOptions(false);
+
+        // Over many seeds an official paper must not always come out in the same order or wording.
+        Set<String> distinctPapers = new HashSet<>();
+        for (long seed = 1; seed <= 12; seed++) {
+            List<AttemptItem> items = paperAssemblyService.assemble(test, candidate, 1L, seed);
+            StringBuilder sig = new StringBuilder();
+            for (AttemptItem item : items) sig.append(item.getQuestionId()).append('/').append(item.getShuffledOptionIds()).append(';');
+            distinctPapers.add(sig.toString());
+        }
+        assertTrue(distinctPapers.size() > 1, "Official papers came out identical for every seed");
+    }
+
+    @Test
+    void differentSeedsDrawDifferentVariantsOfATopic() {
+        AssessmentTest test = new AssessmentTest("TEST-VAR", "Variant Test", AssessmentTest.KIND_T1, 60);
+        test.setItemsPerCompetency(10);
+        test.setMaxItems(50);
+
+        Set<Long> drawnForTopic101 = new HashSet<>();
+        for (long seed = 1; seed <= 20; seed++) {
+            for (AttemptItem item : paperAssemblyService.assemble(test, candidate, 1L, seed)) {
+                if ("C01".equals(item.getCompetencyCode()) && "101".equals(item.getTopicNo())) {
+                    drawnForTopic101.add(item.getQuestionId());
+                }
+            }
+        }
+        assertTrue(drawnForTopic101.size() >= 2, "Only one wording of topic 101 was ever drawn");
     }
 }

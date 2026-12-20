@@ -3,46 +3,101 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Test Details - Maha Metro Competency Assessment</title>
+  <title>Assessment Inspection &amp; Overrides - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('tests')}"></header>
+
 <main class="card wide">
-  <p><a th:href="@{/admin/tests}">Back to assessment tests</a></p>
-  <h1 th:text="${test.titleEn}">Test Title</h1>
-  <p class="meta" th:if="${!#strings.isEmpty(test.titleMr)}" th:text="${test.titleMr}"></p>
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+      <p style="margin:0;"><a th:href="@{/admin/tests}">&larr; All Assessments</a></p>
+      <h1 style="margin:6px 0 4px;">
+        <span th:text="${test.code}">CODE</span>: <span th:text="${test.titleEn}">Title</span>
+      </h1>
+      <div>
+        <span class="badge" th:classappend="${test.status == 'PUBLISHED' ? 'green' : (test.status == 'DRAFT' ? 'amber' : '')}" th:text="${test.status}">STATUS</span>
+        <span class="badge blue" th:text="${test.kind}">T0</span>
+        <span style="font-size:13px; color:var(--text-muted); margin-left:6px;"
+              th:text="'Duration ' + ${test.durationMinutes} + 'm · Max Tabs ' + ${test.maxTabSwitches} + (${test.requireFullscreen} ? ' · Fullscreen' : '') + (${test.requireCamera} ? ' · Camera' : '')">Rules</span>
+      </div>
+    </div>
 
-  <p class="msg" th:if="${message != null}" th:text="${message}"></p>
-
-  <div style="background:#f9f9f9; padding:16px; border-radius:4px; margin:16px 0;">
-    <p><b>Code:</b> <span th:text="${test.code}"></span> &middot;
-       <b>Kind:</b> <span th:text="${test.kind}"></span> &middot;
-       <b>Status:</b> <span th:text="${test.status}" style="font-weight:bold;"></span></p>
-    <p><b>Duration:</b> <span th:text="${test.durationMinutes}"></span> minutes &middot;
-       <b>Max Attempts:</b> <span th:text="${test.maxAttempts == 0 ? 'Unlimited' : test.maxAttempts}"></span> &middot;
-       <b>Items per Competency:</b> <span th:text="${test.itemsPerCompetency}"></span></p>
-    <p><b>Target:</b> <span th:text="${test.targetType}"></span> <span th:if="${!#strings.isEmpty(test.targetValue)}" th:text="'(' + ${test.targetValue} + ')'"></span></p>
-    <p><b>Schedule Window:</b>
-      <span th:if="${test.startAt != null || test.endAt != null}">
-        From <span th:text="${#temporals.format(test.startAt, 'dd-MM-yyyy HH:mm')}"></span> to <span th:text="${#temporals.format(test.endAt, 'dd-MM-yyyy HH:mm')}"></span>
-      </span>
-      <span th:if="${test.startAt == null && test.endAt == null}">Always available</span>
-    </p>
-    <p><b>Settings:</b>
-       Shuffle Questions: <b th:text="${test.shuffleQuestions}"></b> &middot;
-       Shuffle Options: <b th:text="${test.shuffleOptions}"></b> &middot;
-       Allow Back: <b th:text="${test.allowBack}"></b>
-    </p>
+    <!-- Lifecycle Action Strip -->
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/admin/tests/{id}/edit(id=${test.id})}" class="btn btn-outline btn-sm">Edit Settings</a>
+      <form th:action="@{/admin/tests/{id}/clone(id=${test.id})}" method="post" style="margin:0;">
+        <button type="submit" class="btn btn-outline btn-sm">Clone Test</button>
+      </form>
+      <form th:if="${test.status != 'PUBLISHED'}" th:action="@{/admin/tests/{id}/publish(id=${test.id})}" method="post" style="margin:0;">
+        <button type="submit" class="btn btn-primary btn-sm">Publish Test</button>
+      </form>
+      <form th:if="${test.status == 'PUBLISHED'}" th:action="@{/admin/tests/{id}/close(id=${test.id})}" method="post" style="margin:0;">
+        <button type="submit" class="btn btn-danger btn-sm">Close Test</button>
+      </form>
+      <form th:if="${#lists.isEmpty(attempts)}" th:action="@{/admin/tests/{id}/delete(id=${test.id})}" method="post" style="margin:0;">
+        <button type="submit" class="btn btn-danger btn-sm">Delete Unused</button>
+      </form>
+    </div>
   </div>
 
-  <div class="actions" style="margin-top:20px; display:flex; gap:12px;">
-    <form th:if="${test.status == 'DRAFT'}" th:action="@{/admin/tests/{id}/publish(id=${test.id})}" method="post">
-      <button type="submit" style="background:#2e7d32; color:#fff; padding:10px 20px; font-weight:bold; cursor:pointer;">Publish Test</button>
-    </form>
-    <form th:if="${test.status == 'PUBLISHED'}" th:action="@{/admin/tests/{id}/close(id=${test.id})}" method="post">
-      <button type="submit" style="background:#c62828; color:#fff; padding:10px 20px; font-weight:bold; cursor:pointer;">Close Test</button>
-    </form>
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <h2>Candidate Attempts &amp; Session Overrides (<span th:text="${attempts.size()}">0</span>)</h2>
+  <div th:if="${#lists.isEmpty(attempts)}" style="padding:20px; background:#f8fafc; border-radius:var(--radius-md); border:1px solid var(--border); color:var(--text-muted);">
+    No candidates have attempted this assessment yet.
+  </div>
+
+  <div class="table-responsive" th:if="${!#lists.isEmpty(attempts)}">
+    <table>
+      <thead>
+        <tr>
+          <th>Attempt</th>
+          <th>Candidate</th>
+          <th>Started / Submitted</th>
+          <th>Score</th>
+          <th>Tabs</th>
+          <th>Status</th>
+          <th>Admin / Proctor Overrides</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="a : ${attempts}" th:with="emp=${attemptEmployees[a.employeeId]}">
+          <td>#<b th:text="${a.id}">1</b></td>
+          <td>
+            <b th:text="${emp != null ? emp.nameEn : 'ID ' + a.employeeId}">Name</b>
+            <div style="font-size:12px; color:var(--text-muted);" th:if="${emp != null}" th:text="${emp.empId + ' · ' + emp.department}">ID</div>
+          </td>
+          <td style="font-size:12.5px;">
+            Start: <span th:text="${a.startedAt != null ? #temporals.format(a.startedAt, 'yyyy-MM-dd HH:mm') : ''}">-</span><br>
+            End: <span th:text="${a.submittedAt != null ? #temporals.format(a.submittedAt, 'yyyy-MM-dd HH:mm') : 'Live'}">-</span>
+          </td>
+          <td th:text="${a.percent != null ? a.percent + '%' : '-'}">-</td>
+          <td th:text="${a.tabSwitches}">0</td>
+          <td>
+            <span class="badge" th:classappend="${a.status == 'SCORED' ? 'green' : (a.status == 'FLAGGED' ? 'red' : (a.status == 'IN_PROGRESS' ? 'amber' : ''))}"
+                  th:text="${a.status}">STATUS</span>
+          </td>
+          <td style="display:flex; gap:6px; flex-wrap:wrap;">
+            <a th:if="${a.status != 'IN_PROGRESS'}" th:href="@{/delivery/attempts/{id}/summary(id=${a.id})}" class="btn btn-outline btn-sm">Summary</a>
+            <form th:if="${a.status == 'IN_PROGRESS'}" th:action="@{/admin/tests/{id}/attempts/{aid}/extend(id=${test.id},aid=${a.id})}" method="post" style="margin:0;">
+              <button type="submit" class="btn btn-outline btn-sm">+15m</button>
+            </form>
+            <form th:if="${a.status == 'IN_PROGRESS'}" th:action="@{/admin/tests/{id}/attempts/{aid}/force-submit(id=${test.id},aid=${a.id})}" method="post" style="margin:0;">
+              <button type="submit" class="btn btn-primary btn-sm">Force Submit</button>
+            </form>
+            <form th:if="${a.status != 'VOID'}" th:action="@{/admin/tests/{id}/attempts/{aid}/void(id=${test.id},aid=${a.id})}" method="post" style="margin:0;">
+              <button type="submit" class="btn btn-danger btn-sm">Void / Retake</button>
+            </form>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

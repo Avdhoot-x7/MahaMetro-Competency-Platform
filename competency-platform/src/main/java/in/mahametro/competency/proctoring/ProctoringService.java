@@ -10,6 +10,7 @@ import in.mahametro.competency.employees.Employee;
 import in.mahametro.competency.employees.EmployeeRepository;
 import in.mahametro.competency.questions.Media;
 import in.mahametro.competency.questions.MediaService;
+import in.mahametro.competency.reporting.ReportingService;
 import in.mahametro.competency.scoring.CompetencyScoreRepository;
 import in.mahametro.competency.tests.AssessmentTest;
 import in.mahametro.competency.tests.AssessmentTestRepository;
@@ -38,6 +39,7 @@ public class ProctoringService {
     private final TimingAnalysisService timingService;
     private final MediaService mediaService;
     private final DeliveryService deliveryService;
+    private final ReportingService reportingService;
     private final AuditService audit;
 
     public ProctoringService(ProctorEventRepository eventRepository,
@@ -49,6 +51,7 @@ public class ProctoringService {
                              TimingAnalysisService timingService,
                              MediaService mediaService,
                              DeliveryService deliveryService,
+                             ReportingService reportingService,
                              AuditService audit) {
         this.eventRepository = eventRepository;
         this.attemptRepository = attemptRepository;
@@ -59,7 +62,83 @@ public class ProctoringService {
         this.timingService = timingService;
         this.mediaService = mediaService;
         this.deliveryService = deliveryService;
+        this.reportingService = reportingService;
         this.audit = audit;
+    }
+
+    public record ProctorEventOutcome(int tabSwitches, int maxAllowed, String action, String message, String redirectUrl) {}
+
+    /**
+     * Records a client-side proctoring event and evaluates whether the candidate
+     * receives an in-page warning or must be auto-submitted for exceeding violation rules.
+     */
+    @Transactional
+    public ProctorEventOutcome recordEventAndEvaluate(Long attemptId, Employee candidate, String kind, String detail) {
+        Attempt attempt = attemptRepository.findById(attemptId)
+                .orElseThrow(() -> new IllegalArgumentException("Attempt not found: " + attemptId));
+
+        if (!attempt.getEmployeeId().equals(candidate.getId())) {
+            throw new IllegalStateException("Unauthorized attempt access.");
+        }
+
+        AssessmentTest test = testRepository.findById(attempt.getTestId()).orElse(null);
+        int maxAllowed = (test != null && test.isPractice()) ? 999
+                : (test != null && test.getMaxTabSwitches() > 0 ? test.getMaxTabSwitches() : DEFAULT_MAX_TAB_SWITCHES);
+
+        if (!attempt.isInProgress()) {
+            return new ProctorEventOutcome(
+                    attempt.getTabSwitches(),
+                    maxAllowed,
+                    "AUTO_SUBMITTED",
+                    "This assessment session has already concluded.",
+                    "/delivery/attempts/" + attemptId + "/summary"
+            );
+        }
+
+        String safeKind = kind == null ? "" : kind.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!ProctoringPolicy.CLIENT_EVENT_KINDS.contains(safeKind)) {
+            // Unknown event names are ignored so a tampered page cannot fill the log with junk.
+            return new ProctorEventOutcome(attempt.getTabSwitches(), maxAllowed, "OK", "", "");
+        }
+        String safeDetail = detail == null ? "" : (detail.length() > 400 ? detail.substring(0, 400) : detail);
+        int switches = recordEvent(attemptId, candidate, safeKind, safeDetail, null);
+
+        boolean isViolationEvent = ProctoringPolicy.VIOLATION_KINDS.contains(safeKind);
+
+        if (test != null && !test.isPractice() && switches > maxAllowed) {
+            deliveryService.submitAttempt(attemptId, candidate);
+            audit.record(candidate.getEmpId(), "attempt_proctor_auto_submit", "attempt",
+                    attemptId.toString(), "switches=" + switches + "/" + maxAllowed + " trigger=" + kind);
+            return new ProctorEventOutcome(
+                    switches,
+                    maxAllowed,
+                    "AUTO_SUBMITTED",
+                    "Permitted focus/tab departures (" + maxAllowed + ") exceeded. Exam has been auto-submitted for Proctor review.",
+                    "/delivery/attempts/" + attemptId + "/summary?locked=true"
+            );
+        }
+
+        if (isViolationEvent && (test == null || !test.isPractice())) {
+            if (switches == maxAllowed) {
+                // Second step of warn -> pause -> submit: the paper is locked for a minute, enforced by the server.
+                LocalDateTime until = LocalDateTime.now().plusSeconds(ProctoringPolicy.PAUSE_SECONDS);
+                attempt = attemptRepository.findById(attemptId).orElse(attempt);
+                attempt.setPausedUntil(until);
+                attemptRepository.save(attempt);
+                eventRepository.save(new ProctorEvent(attemptId, ProctorEvent.KIND_PAUSED,
+                        "Paper locked for " + ProctoringPolicy.PAUSE_SECONDS + " seconds after alert " + switches + " of " + maxAllowed, null));
+                audit.record(candidate.getEmpId(), "attempt_proctor_paused", "attempt", attemptId.toString(),
+                        "alerts=" + switches + "/" + maxAllowed);
+                return new ProctorEventOutcome(switches, maxAllowed, "PAUSE",
+                        "Alert " + switches + " of " + maxAllowed + ". Your paper is locked for " + ProctoringPolicy.PAUSE_SECONDS
+                                + " seconds. The clock keeps running. One more alert will submit your paper automatically.", "");
+            }
+            String msg = "Warning (" + switches + " of " + maxAllowed + "): stay on the exam screen. "
+                    + "At " + maxAllowed + " alerts your paper is locked for a minute, and after that it is submitted automatically.";
+            return new ProctorEventOutcome(switches, maxAllowed, "WARN", msg, "");
+        }
+
+        return new ProctorEventOutcome(switches, maxAllowed, "OK", "", "");
     }
 
     /**
@@ -81,7 +160,7 @@ public class ProctoringService {
         ProctorEvent event = new ProctorEvent(attemptId, kind, detail, mediaId);
         eventRepository.save(event);
 
-        if (ProctorEvent.KIND_TAB_HIDDEN.equalsIgnoreCase(kind) || ProctorEvent.KIND_BLUR.equalsIgnoreCase(kind)) {
+        if (kind != null && ProctoringPolicy.VIOLATION_KINDS.contains(kind.toLowerCase(java.util.Locale.ROOT))) {
             attempt.setTabSwitches(attempt.getTabSwitches() + 1);
             attemptRepository.save(attempt);
         }
@@ -89,20 +168,52 @@ public class ProctoringService {
         return attempt.getTabSwitches();
     }
 
+    /** Largest webcam photo accepted (photos are taken at 320x240, so this is generous). */
+    public static final long MAX_SNAPSHOT_BYTES = 2L * 1024 * 1024;
+
     /**
-     * Saves a webcam snapshot captured during proctoring.
+     * Saves a webcam photo taken during the test. The first photo becomes the opening photo that
+     * unlocks the paper on tests that need a camera. Photos closer than 3 seconds apart are dropped.
      */
     @Transactional
     public Long saveSnapshot(Long attemptId, Employee candidate, MultipartFile file) throws IOException {
+        return saveSnapshot(attemptId, candidate, file, "periodic");
+    }
+
+    @Transactional
+    public Long saveSnapshot(Long attemptId, Employee candidate, MultipartFile file, String purpose) throws IOException {
         Attempt attempt = attemptRepository.findById(attemptId)
                 .orElseThrow(() -> new IllegalArgumentException("Attempt not found: " + attemptId));
 
         if (!attempt.getEmployeeId().equals(candidate.getId())) {
             throw new IllegalStateException("Unauthorized attempt access.");
         }
+        if (!attempt.isInProgress()) {
+            return null;
+        }
+        String mime = file.getContentType() == null ? "" : file.getContentType().toLowerCase(java.util.Locale.ROOT);
+        if (file.isEmpty() || file.getSize() > MAX_SNAPSHOT_BYTES || !(mime.startsWith("image/jpeg") || mime.startsWith("image/png"))) {
+            throw new IllegalArgumentException("Camera photo must be a JPEG or PNG under 2 MB.");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (attempt.getLastSnapshotAt() != null && attempt.getLastSnapshotAt().plusSeconds(3).isAfter(now)
+                && attempt.getStartPhotoMediaId() != null) {
+            return null;
+        }
 
         Media media = mediaService.store(candidate, file);
-        recordEvent(attemptId, candidate, ProctorEvent.KIND_SNAPSHOT, "Webcam periodic snapshot", media.getId());
+        String why = switch (purpose == null ? "" : purpose) {
+            case "start" -> "Opening photo before the first question";
+            case "violation" -> "Photo taken at an alert";
+            default -> "Webcam periodic snapshot";
+        };
+        recordEvent(attemptId, candidate, ProctorEvent.KIND_SNAPSHOT, why, media.getId());
+        attempt = attemptRepository.findById(attemptId).orElse(attempt);
+        attempt.setLastSnapshotAt(now);
+        if (attempt.getStartPhotoMediaId() == null) {
+            attempt.setStartPhotoMediaId(media.getId());
+        }
+        attemptRepository.save(attempt);
         return media.getId();
     }
 
@@ -114,7 +225,8 @@ public class ProctoringService {
         List<String> violations = new ArrayList<>();
 
         // 1. Tab switches check
-        int maxTabs = DEFAULT_MAX_TAB_SWITCHES;
+        // Use the limit configured on the test (the same one the candidate was warned about during the exam).
+        int maxTabs = (test != null && test.getMaxTabSwitches() > 0) ? test.getMaxTabSwitches() : DEFAULT_MAX_TAB_SWITCHES;
         if (test != null && test.isPractice()) {
             maxTabs = 999; // relaxed for practice
         }
@@ -158,16 +270,23 @@ public class ProctoringService {
         Attempt attempt = attemptRepository.findById(attemptId)
                 .orElseThrow(() -> new IllegalArgumentException("Attempt not found: " + attemptId));
 
+        if (Attempt.STATUS_IN_PROGRESS.equalsIgnoreCase(attempt.getStatus())
+                || Attempt.STATUS_SCORED.equalsIgnoreCase(attempt.getStatus())
+                || Attempt.STATUS_VOID.equalsIgnoreCase(attempt.getStatus())) {
+            throw new IllegalStateException("Only submitted/flagged attempts may be accepted (current status: " + attempt.getStatus() + ").");
+        }
+
         attempt.setStatus(Attempt.STATUS_SCORED);
         attempt.setReviewedBy(proctor.getEmpId());
         attempt.setReviewedAt(LocalDateTime.now());
         String reason = attempt.getFlagReason() == null ? "" : attempt.getFlagReason();
-        attempt.setFlagReason((reason + " [ACCEPTED by " + proctor.getEmpId() + ": " + (note == null ? "" : note) + "]").trim());
+        String combined = (reason + " [ACCEPTED by " + proctor.getEmpId() + ": " + (note == null ? "" : note.trim()) + "]").trim();
+        attempt.setFlagReason(combined.length() > 1000 ? combined.substring(0, 1000) : combined);
         attemptRepository.save(attempt);
 
         AssessmentTest test = testRepository.findById(attempt.getTestId()).orElse(null);
         Employee candidate = employeeRepository.findById(attempt.getEmployeeId()).orElse(null);
-        if (test != null && candidate != null) {
+        if (test != null && candidate != null && !test.isPractice()) {
             deliveryService.publishAttemptScores(attempt, test, candidate);
         }
 
@@ -186,11 +305,15 @@ public class ProctoringService {
         attempt.setReviewedBy(proctor.getEmpId());
         attempt.setReviewedAt(LocalDateTime.now());
         String reason = attempt.getFlagReason() == null ? "" : attempt.getFlagReason();
-        attempt.setFlagReason((reason + " [VOIDED by " + proctor.getEmpId() + ": " + (note == null ? "" : note) + "]").trim());
+        String combined = (reason + " [VOIDED by " + proctor.getEmpId() + ": " + (note == null ? "" : note.trim()) + "]").trim();
+        attempt.setFlagReason(combined.length() > 1000 ? combined.substring(0, 1000) : combined);
         attemptRepository.save(attempt);
 
         // Delete any scores attributed to this attempt
         scoreRepository.deleteByRecordedBy("auto_test_" + attempt.getId());
+        if (attempt.getEmployeeId() != null) {
+            reportingService.refreshSummary(attempt.getEmployeeId());
+        }
 
         audit.record(proctor.getEmpId(), "attempt_voided", "attempt", attempt.getId().toString(), note);
     }

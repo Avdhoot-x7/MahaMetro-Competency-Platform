@@ -3,54 +3,188 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Employee - Maha Metro Competency Assessment</title>
+  <title>Manage Staff Member - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('employees')}"></header>
+
 <main class="card wide">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-    <p style="margin:0;"><a th:href="@{/admin/employees}">&larr; Back to staff directory</a></p>
-    <a th:href="@{/profile/{id}(id=${employee.id})}" class="btn btn-primary btn-sm">👤 View Full Personnel Profile &amp; Metadata &rarr;</a>
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div>
+      <p style="margin:0;"><a th:href="@{/admin/employees}">&larr; Back to Staff Master</a></p>
+      <h1 style="margin:6px 0 4px;">
+        <span th:text="${employee.nameEn}">Name</span> (<span th:text="${employee.empId}">EMP</span>)
+      </h1>
+      <div>
+        <span th:if="${employee.systemAdmin}" class="badge red">SYSTEM ADMIN</span>
+        <span th:if="${!employee.systemAdmin and !employee.assessee}" class="badge amber">GOVERNANCE STAFF</span>
+        <span th:if="${!employee.systemAdmin and employee.assessee}" class="badge blue">OPERATIONAL ASSESSEE</span>
+        <span th:if="${employee.locked}" class="badge red">LOCKED</span>
+        <span th:if="${!employee.active}" class="badge red">INACTIVE</span>
+      </div>
+    </div>
+
+    <!-- Account Security Action Controls -->
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <form th:action="@{/admin/employees/{id}/unlock(id=${employee.id})}" method="post" style="margin:0;">
+        <button type="submit" class="btn btn-outline btn-sm">Unlock Account</button>
+      </form>
+      <form th:action="@{/admin/employees/{id}/toggle-active(id=${employee.id})}" method="post" style="margin:0;">
+        <button type="submit" class="btn btn-outline btn-sm"
+                th:text="${employee.active ? 'Deactivate Account' : 'Activate Account'}">Toggle</button>
+      </form>
+      <a th:if="${employee.assessee}" th:href="@{/results/{id}(id=${employee.id})}" class="btn btn-primary btn-sm">Competency Profile</a>
+    </div>
   </div>
-  <h1><span th:text="${employee.nameEn}">Name</span> (<span th:text="${employee.empId}">ID</span>)</h1>
-  <p>
-    <span th:text="${employee.designation}"></span> &middot; <span th:text="${employee.department}"></span> &middot;
-    Role family <b th:text="${employee.roleFamilyCode}"></b> &middot; Grade <b th:text="${employee.gradeCode}"></b>
-  </p>
-  <h2>Roles</h2>
-  <table>
-    <thead><tr><th>Role</th><th>Scope</th><th>Value</th><th>Given by</th><th></th></tr></thead>
-    <tbody>
-    <tr th:each="g : ${grants}">
-      <td th:text="${g.roleCode}"></td>
-      <td th:text="${g.scopeType}"></td>
-      <td th:text="${g.scopeValue}"></td>
-      <td th:text="${g.grantedBy}"></td>
-      <td>
-        <form th:action="@{/admin/employees/{id}/roles/{gid}/delete(id=${employee.id},gid=${g.id})}" method="post">
-          <button type="submit" class="small">Remove</button>
-        </form>
-      </td>
-    </tr>
-    <tr th:if="${#lists.isEmpty(grants)}"><td colspan="5">No extra roles. Every employee can take tests.</td></tr>
-    </tbody>
-  </table>
-  <h2>Give a role</h2>
-  <form th:action="@{/admin/employees/{id}/roles(id=${employee.id})}" method="post" class="row">
-    <select name="roleCode">
-      <option th:each="r : ${roles}" th:value="${r.code}" th:text="${r.nameEn}">Role</option>
-    </select>
-    <select name="scopeType">
-      <option value="ALL">Everywhere</option>
-      <option value="DEPARTMENT">One department</option>
-      <option value="ROLE_FAMILY">One role family</option>
-      <option value="COMPETENCY">One competency</option>
-      <option value="LOCATION">One location</option>
-      <option value="TEST">One test</option>
-    </select>
-    <input name="scopeValue" type="text" placeholder="Code or name (leave empty for Everywhere)">
-    <button type="submit">Give role</button>
-  </form>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <!-- Full Personnel Database Edit Form -->
+  <div style="background:#ffffff; border:1px solid var(--border); border-radius:var(--radius-md); padding:20px; margin-bottom:20px;">
+    <h2 style="margin-top:0;">Edit Personnel Record &amp; Classification</h2>
+    <form th:action="@{/admin/employees/{id}/update(id=${employee.id})}" method="post">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+        <div>
+          <label style="margin-top:0;">Full Name (English)</label>
+          <input type="text" name="nameEn" th:value="${employee.nameEn}" required>
+        </div>
+        <div>
+          <label style="margin-top:0;">Name (Marathi)</label>
+          <input type="text" name="nameMr" th:value="${employee.nameMr}">
+        </div>
+        <div>
+          <label style="margin-top:0;">Department</label>
+          <input type="text" name="department" th:value="${employee.department}">
+        </div>
+        <div>
+          <label style="margin-top:0;">Designation</label>
+          <input type="text" name="designation" th:value="${employee.designation}">
+        </div>
+        <div>
+          <label style="margin-top:0;">Role Family</label>
+          <select name="roleFamilyCode">
+            <option value="">-- None (Governance / Admin) --</option>
+            <option th:each="rf : ${families}" th:value="${rf.code}"
+                    th:selected="${rf.code == employee.roleFamilyCode}"
+                    th:text="${rf.code + ' - ' + rf.nameEn}">RF</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Grade Band</label>
+          <select name="gradeCode">
+            <option value="">-- None --</option>
+            <option th:each="g : ${grades}" th:value="${g.code}"
+                    th:selected="${g.code == employee.gradeCode}"
+                    th:text="${g.code + ' (' + g.bandEn + ')'}">G1</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Reporting Officer ID</label>
+          <input type="text" name="reportingOfficer" th:value="${employee.reportingOfficer}">
+        </div>
+        <div>
+          <label style="margin-top:0;">Account Category</label>
+          <select name="accountCategory">
+            <option value="OPERATIONAL_STAFF" th:selected="${employee.accountCategory == 'OPERATIONAL_STAFF'}">Operational Staff (Assessee)</option>
+            <option value="GOVERNANCE_STAFF" th:selected="${employee.accountCategory == 'GOVERNANCE_STAFF'}">Governance Staff (Non-Assessee)</option>
+            <option th:if="${navIsSysAdmin}" value="SYSTEM_ADMIN" th:selected="${employee.accountCategory == 'SYSTEM_ADMIN'}">System Administrator</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Email</label>
+          <input type="email" name="email" th:value="${employee.email}">
+        </div>
+        <div>
+          <label style="margin-top:0;">Mobile</label>
+          <input type="text" name="mobile" th:value="${employee.mobile}">
+        </div>
+        <div>
+          <label for="empLocation" style="margin-top:0;">Location</label>
+          <input id="empLocation" type="text" name="location" th:value="${employee.location}">
+        </div>
+        <div>
+          <label for="empSector" style="margin-top:0;">Operational Sector / Corridor</label>
+          <input id="empSector" type="text" name="sector" th:value="${employee.sector}" placeholder="e.g. Orange Line, Aqua Line, Depot">
+        </div>
+        <div>
+          <label for="empExtraTime" style="margin-top:0;">Extra Exam Time (%)</label>
+          <input id="empExtraTime" type="number" min="0" max="100" name="extraTimePct" th:value="${employee.extraTimePct}">
+        </div>
+      </div>
+
+      <div style="margin-top:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+        <label style="display:flex; align-items:center; gap:8px; margin:0;">
+          <input type="checkbox" name="assessee" value="true" th:checked="${employee.assessee}" style="width:auto;">
+          Include in Operational Competency Assessments &amp; Org Analytics
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm">Save Personnel Record</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Password Reset Card -->
+  <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:var(--radius-md); padding:16px 20px; margin-bottom:20px;">
+    <h3 style="margin-top:0;">Administrative Password Reset</h3>
+    <form th:action="@{/admin/employees/{id}/reset-password(id=${employee.id})}" method="post" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0;">
+      <input type="text" name="newPassword" value="" autocomplete="off" placeholder="Leave blank to generate one" style="max-width:240px;">
+      <button type="submit" class="btn btn-accent btn-sm">Issue Temporary Password</button>
+    </form>
+  </div>
+
+  <!-- RBAC Role Grants (System Admin only; read-only summary for Cell) -->
+  <div style="background:#ffffff; border:1px solid var(--border); border-radius:var(--radius-md); padding:20px;">
+    <h2 style="margin-top:0;">Assigned Portal Roles &amp; Scopes</h2>
+    <div class="table-responsive" style="margin-bottom:16px;">
+      <table>
+        <thead><tr><th>Role</th><th>Scope Type</th><th>Scope Value</th><th>Granted By</th><th th:if="${navIsSysAdmin}">Remove</th></tr></thead>
+        <tbody>
+          <tr th:each="g : ${grants}">
+            <td><b th:text="${g.roleCode}">role</b></td>
+            <td th:text="${g.scopeType}">ALL</td>
+            <td th:text="${g.scopeValue}"></td>
+            <td th:text="${g.grantedBy}">ADMIN</td>
+            <td th:if="${navIsSysAdmin}">
+              <form th:action="@{/admin/employees/{id}/roles/{gid}/delete(id=${employee.id},gid=${g.id})}" method="post" style="margin:0;">
+                <button type="submit" class="btn btn-danger btn-sm">Revoke</button>
+              </form>
+            </td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(grants)}">
+            <td th:colspan="${navIsSysAdmin ? 5 : 4}" style="text-align:center; color:var(--text-muted);">No elevated roles assigned (standard personnel access).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div th:if="${navIsSysAdmin}">
+      <h3>Grant Additional Role</h3>
+      <form th:action="@{/admin/employees/{id}/roles(id=${employee.id})}" method="post" style="display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:10px; align-items:end;">
+        <div>
+          <label style="margin-top:0;">Role</label>
+          <select name="roleCode" required>
+            <option th:each="r : ${roles}" th:value="${r.code}" th:text="${r.code + ' - ' + r.nameEn}">Role</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Scope Type</label>
+          <select name="scopeType">
+            <option value="ALL">ALL (Enterprise-Wide)</option>
+            <option value="DEPARTMENT">DEPARTMENT</option>
+            <option value="COMPETENCY">COMPETENCY</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Scope Value</label>
+          <input type="text" name="scopeValue" placeholder="Blank for ALL, e.g. Operations">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Grant Role</button>
+      </form>
+    </div>
+  </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

@@ -38,3 +38,6 @@ ehthumbs.db
 Claude outputs/
 scratch/*.tmp
 scratch_docs/
+
+# Runtime uploads (question media) - not source
+competency-platform/data/

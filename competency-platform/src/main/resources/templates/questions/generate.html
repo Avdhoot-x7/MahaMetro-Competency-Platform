@@ -17,26 +17,7 @@
 </head>
 <body>
 
-<header class="top-nav">
-  <a th:href="@{/}" class="top-nav-brand">
-    <div class="brand-icon">M</div>
-    <div>
-      <div class="brand-title">MAHA METRO</div>
-      <div class="brand-subtitle">AI Question Studio &middot; Spec v1.3</div>
-    </div>
-  </a>
-
-  <nav class="top-nav-links">
-    <a th:href="@{/}" class="top-nav-link">Home</a>
-    <a th:href="@{/questions}" class="top-nav-link">Question Bank</a>
-    <a th:href="@{/questions/generate}" class="top-nav-link active">AI Studio</a>
-    <a th:href="@{/questions/analysis}" class="top-nav-link">Item Analysis</a>
-  </nav>
-
-  <div class="top-nav-user">
-    <a th:href="@{/questions}" class="btn btn-outline btn-sm">&larr; Back to Question Bank</a>
-  </div>
-</header>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
 
 <main class="card wide">
   <div style="margin-bottom:20px;">
@@ -65,7 +46,7 @@
       <div class="form-group">
         <label for="competencyCode">Target Competency *</label>
         <select id="competencyCode" name="competencyCode" required>
-          <option th:each="c : ${competencies}" th:value="${c.code}" th:text="${c.code + ' - ' + c.nameEn + (c.safetyCritical ? ' ⚑ (Safety-Critical)' : '')}"></option>
+          <option th:each="c : ${competencies}" th:value="${c.code}" th:text="${c.code + ' - ' + c.nameEn + (c.safetyCritical ? ' (Safety-Critical)' : '')}"></option>
         </select>
       </div>
 
@@ -75,7 +56,7 @@
           <option value="1">1 - Aware / जाणीव (Remember)</option>
           <option value="2">2 - Basic / प्राथमिक (Understand)</option>
           <option value="3" selected>3 - Competent / सक्षम (Apply)</option>
-          <option value="4">4 - Advanced / प्रगत (Analyse) ⚑</option>
+          <option value="4">4 - Advanced / प्रगत (Analyse)</option>
           <option value="5">5 - Expert / तज्ज्ञ (Analyse)</option>
         </select>
       </div>
@@ -129,5 +110,7 @@
     </div>
   </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

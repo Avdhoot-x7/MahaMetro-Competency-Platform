@@ -62,7 +62,8 @@ class DeliveryServiceTest {
         assessmentTest = new AssessmentTest("TEST-DEL-" + System.nanoTime(), "Delivery Test", AssessmentTest.KIND_T0, 60);
         assessmentTest.setStatus(AssessmentTest.STATUS_PUBLISHED);
         assessmentTest.setTargetType(AssessmentTest.TARGET_ALL);
-        assessmentTest.setItemsPerCompetency(5);
+        assessmentTest.setItemsPerCompetency(20);
+        assessmentTest.setMaxItems(200);
         assessmentTest = testRepository.save(assessmentTest);
 
         q1 = new Question("Q-DEL-" + System.nanoTime(), "C01", "What is the speed limit?", "AUTHOR");
@@ -86,24 +87,72 @@ class DeliveryServiceTest {
         Attempt resumed = deliveryService.startOrResumeAttempt(assessmentTest.getId(), candidate);
         assertEquals(attempt.getId(), resumed.getId());
 
-        // 3. Record answer (autosave)
+        // 3. Record answer (autosave) across assembled items including q1
         List<AttemptItem> items = deliveryService.getItems(attempt.getId());
         assertFalse(items.isEmpty());
-        AttemptItem firstItem = items.get(0);
+        AttemptItem q1Item = items.stream()
+                .filter(it -> it.getQuestionId().equals(q1.getId()))
+                .findFirst()
+                .orElseThrow();
 
-        deliveryService.recordAnswer(attempt.getId(), candidate, firstItem.getPosition(),
+        deliveryService.recordAnswer(attempt.getId(), candidate, q1Item.getPosition(),
                 String.valueOf(q1Correct.getId()), "", 15);
 
+        for (AttemptItem it : items) {
+            if (it.getQuestionId().equals(q1.getId())) {
+                continue;
+            }
+            Question q = questionRepository.findById(it.getQuestionId()).orElseThrow();
+            List<QuestionOption> opts = optionRepository.findByQuestionIdOrderByOrdAsc(q.getId());
+            String selectedIds = "";
+            String textAns = "";
+            if (!opts.isEmpty()) {
+                if ("sjt".equalsIgnoreCase(q.getQtype())) {
+                    QuestionOption best = opts.stream()
+                            .max(java.util.Comparator.comparingDouble(o -> o.getWeight() != null ? o.getWeight() : (o.isCorrect() ? 1.0 : 0.0)))
+                            .orElse(opts.get(0));
+                    selectedIds = String.valueOf(best.getId());
+                } else {
+                    selectedIds = opts.stream()
+                            .filter(QuestionOption::isCorrect)
+                            .map(o -> String.valueOf(o.getId()))
+                            .collect(java.util.stream.Collectors.joining(","));
+                }
+            } else if ("numeric".equalsIgnoreCase(q.getQtype()) && q.getAnswerNumeric() != null) {
+                textAns = String.valueOf(q.getAnswerNumeric());
+            } else if (q.getAcceptedAnswers() != null && !q.getAcceptedAnswers().isBlank()) {
+                textAns = q.getAcceptedAnswers().split("[,;]")[0].trim();
+            }
+            deliveryService.recordAnswer(attempt.getId(), candidate, it.getPosition(), selectedIds, textAns, 10);
+        }
+
         List<AttemptItem> updatedItems = deliveryService.getItems(attempt.getId());
-        assertEquals(String.valueOf(q1Correct.getId()), updatedItems.get(0).getSelectedOptions());
-        assertEquals(15, updatedItems.get(0).getTimeSpentSeconds());
+        AttemptItem savedQ1 = updatedItems.stream()
+                .filter(it -> it.getQuestionId().equals(q1.getId()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(String.valueOf(q1Correct.getId()), savedQ1.getSelectedOptions());
+        assertEquals(15, savedQ1.getTimeSpentSeconds());
+
+        long manualOnlyItems = items.stream().filter(it -> {
+            Question q = questionRepository.findById(it.getQuestionId()).orElse(null);
+            if (q == null) return false;
+            boolean hasOpts = !optionRepository.findByQuestionIdOrderByOrdAsc(q.getId()).isEmpty();
+            boolean hasAutoNum = "numeric".equalsIgnoreCase(q.getQtype()) && q.getAnswerNumeric() != null;
+            boolean hasAutoTxt = q.getAcceptedAnswers() != null && !q.getAcceptedAnswers().isBlank();
+            return !hasOpts && !hasAutoNum && !hasAutoTxt;
+        }).count();
 
         // 4. Submit attempt and auto-mark
         Attempt submitted = deliveryService.submitAttempt(attempt.getId(), candidate);
         assertEquals(Attempt.STATUS_SCORED, submitted.getStatus());
         assertNotNull(submitted.getSubmittedAt());
         assertTrue(submitted.getScore().compareTo(BigDecimal.ZERO) > 0);
-        assertEquals(new BigDecimal("100.00"), submitted.getPercent());
+        BigDecimal expectedScore = BigDecimal.valueOf(items.size() - manualOnlyItems);
+        assertEquals(0, expectedScore.compareTo(submitted.getScore()));
+        if (manualOnlyItems == 0) {
+            assertEquals(new BigDecimal("100.00"), submitted.getPercent());
+        }
 
         // 5. Verify measured competency score was generated (Goal 5)
         List<CompetencyScore> scores = scoreRepository.findByEmployeeId(candidate.getId());

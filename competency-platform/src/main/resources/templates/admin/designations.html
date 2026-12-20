@@ -7,6 +7,7 @@
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('employees')}"></header>
 <main class="card wide">
   <p><a th:href="@{/}">Home</a> &gt; <a th:href="@{/admin/employees}">Staff</a> &gt; <span>Designation Mappings</span></p>
 
@@ -25,7 +26,7 @@
   <div style="background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px; padding: 18px; margin-bottom: 24px;">
     <h2>Add or Update Designation Mapping</h2>
     <form th:action="@{/admin/designations}" method="post">
-      <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin-bottom: 12px;">
         <div>
           <label for="desig">Designation Title (from SAP HR):</label>
           <input id="desig" name="designation" type="text" placeholder="e.g. Station Controller" required>
@@ -57,6 +58,7 @@
   </div>
 
   <h2>Existing Mappings (<span th:text="${mappings.size()}">0</span>)</h2>
+  <div class="table-responsive">
   <table>
     <thead>
       <tr>
@@ -82,13 +84,16 @@
         </td>
         <td>
           <form th:action="@{/admin/designations/{id}/delete(id=${m.id})}" method="post" style="display:inline;"
-                onsubmit="return confirm('Remove this designation mapping?');">
+                data-confirm="Remove this designation mapping?">
             <button type="submit" class="small danger">Delete</button>
           </form>
         </td>
       </tr>
     </tbody>
   </table>
+  </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

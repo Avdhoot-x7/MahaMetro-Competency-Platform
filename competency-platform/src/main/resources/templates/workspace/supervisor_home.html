@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supervisor Team Workspace - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('home')}"></header>
+
+<main class="card wide">
+  <div class="workspace-banner sup">
+    <div>
+      <span class="workspace-role-chip" style="background:#fffbeb; color:#b45309;">Level 2 · Supervisory Operations</span>
+      <h1 style="margin:0 0 4px; font-size:21px;">Welcome, <span th:text="${employee.nameEn}">Sunil Deshmukh</span></h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        <span th:text="${employee.designation}">Station Manager</span> &middot; <span th:text="${employee.department}">Operations</span> &middot; ID: <span th:text="${employee.empId}">DEMO-SUP</span>
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/team(sort='score_desc')}" class="btn btn-primary btn-sm">Team Roster (Score High &rarr; Low)</a>
+      <a th:href="@{/team(sort='score_asc')}" class="btn btn-outline btn-sm">Sort Low &rarr; High</a>
+      <a th:href="@{/plans}" class="btn btn-outline btn-sm">Confirm Team IDPs</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="stat-card">
+      <div class="stat-label">Direct Reports</div>
+      <div class="stat-value" th:text="${supervisorSummary.headcount}">0</div>
+      <div class="stat-desc"><span th:text="${supervisorSummary.coveragePct}">0</span>% assessed</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Team Competency Index</div>
+      <div class="stat-value" th:text="${supervisorSummary.indexPct != null ? supervisorSummary.indexPct + '%' : '-'}">-</div>
+      <div class="stat-desc"><span th:text="${supervisorSummary.readyCount}">0</span> Ready &middot; <span th:text="${supervisorSummary.actionRequiredCount}">0</span> Need Support</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">Team Safety Gates</div>
+      <div class="stat-value" style="color:var(--danger);" th:text="${supervisorSummary.safetyGates}">0</div>
+      <div class="stat-desc">Immediate operational gate gaps</div>
+    </div>
+  </div>
+
+
+  <!-- Phase 6: charts and plain-language summary -->
+  <div class="chart-grid">
+    <div th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
+    <div th:replace="~{fragments/charts :: statusBar(${chartStatus}, 'Readiness today')}"></div>
+    <div th:replace="~{fragments/charts :: trend(${chartTrend}, 'Team average score by month')}"></div>
+    <div th:replace="~{fragments/charts :: gapBars(${chartGaps}, 'Most common competency gaps')}"></div>
+    <th:block th:if="${!chartBreakdown.isEmpty()}"><div th:replace="~{fragments/charts :: breakdown(${chartBreakdown}, 'Readiness by group')}"></div></th:block>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <h2 style="margin:0;">Direct Reports — Priority Score Watch (Low &rarr; High)</h2>
+    <a th:href="@{/team}" class="btn btn-outline btn-sm">Full Sortable Roster &amp; Filter &rarr;</a>
+  </div>
+
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr><th>Emp ID</th><th>Name &amp; Designation</th><th>Location / Station</th><th>Score %</th><th>Gaps</th><th>Readiness</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <tr th:each="r : ${teamRows}">
+          <td><a th:href="@{/results/{id}(id=${r.id})}" th:text="${r.empId}" style="font-weight:700;">ID</a></td>
+          <td><b th:text="${r.nameEn}">Name</b><small style="display:block; color:var(--text-muted);" th:text="${r.designation}"></small></td>
+          <td th:text="${r.location}" style="font-size:13px;">Station</td>
+          <td><b th:text="${r.indexPct != null ? r.indexPct + '%' : '-'}">-</b></td>
+          <td th:text="${r.gapsCount}">0</td>
+          <td><span class="badge" th:classappend="${r.readiness == 'Green' ? 'green' : (r.readiness == 'Amber' ? 'amber' : 'red')}" th:text="${r.readiness}">Red</span></td>
+          <td style="white-space:nowrap;">
+            <a th:href="@{/results/{id}(id=${r.id})}" class="btn btn-outline btn-sm">Results</a>
+            <a th:href="@{/team/rate/{id}(id=${r.id})}" class="btn btn-primary btn-sm">Rate Practical</a>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(teamRows)}"><td colspan="7" style="text-align:center; color:var(--text-muted);">No direct reports assigned.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Optional Collapsed Self-Assessment Drawer -->
+  <details class="collapsible-drawer" th:if="${isAssessee}">
+    <summary>
+      <span>My Personal Assessments, Practice &amp; Heat Map</span>
+      <span style="font-size:12.5px; color:var(--text-muted);"
+            th:text="${pendingOfficialCount != null and pendingOfficialCount > 0 ? pendingOfficialCount + ' pending test(s)' : 'Click to expand'}">Expand</span>
+    </summary>
+    <div class="collapsible-body">
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a th:href="@{/delivery}" class="btn btn-primary btn-sm">My Assessments (<span th:text="${pendingOfficialCount ?: 0}">0</span> pending)</a>
+        <a th:href="@{/practice}" class="btn btn-outline btn-sm">Practice Tests</a>
+        <a th:href="@{/me}" class="btn btn-outline btn-sm">My Results</a>
+        <a th:href="@{/plans}" class="btn btn-outline btn-sm">My IDP</a>
+      </div>
+    </div>
+  </details>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

@@ -14,6 +14,10 @@ import java.time.LocalDateTime;
 @Table(name = "employee")
 public class Employee {
 
+    public static final String CAT_OPERATIONAL_STAFF = "OPERATIONAL_STAFF";
+    public static final String CAT_GOVERNANCE_STAFF = "GOVERNANCE_STAFF";
+    public static final String CAT_SYSTEM_ADMIN = "SYSTEM_ADMIN";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -34,11 +38,16 @@ public class Employee {
     private int extraTimePct;
     private String passwordHash;
     private boolean active = true;
+    private String accountCategory = CAT_OPERATIONAL_STAFF;
+    @jakarta.persistence.Column(name = "is_assessee")
+    private boolean assessee = true;
     private LocalDateTime consentAt;
     private LocalDateTime lastLogin;
     private String source = "manual";
     private int failedLogins;
     private LocalDateTime lockedUntil;
+    @jakarta.persistence.Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = false;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -95,6 +104,11 @@ public class Employee {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public String getAccountCategory() { return accountCategory; }
+    public void setAccountCategory(String accountCategory) { this.accountCategory = accountCategory != null ? accountCategory : CAT_OPERATIONAL_STAFF; }
+    public boolean isAssessee() { return assessee; }
+    public void setAssessee(boolean assessee) { this.assessee = assessee; }
+    public boolean isSystemAdmin() { return CAT_SYSTEM_ADMIN.equalsIgnoreCase(accountCategory) || "ADMIN".equalsIgnoreCase(empId); }
     public LocalDateTime getConsentAt() { return consentAt; }
     public void setConsentAt(LocalDateTime consentAt) { this.consentAt = consentAt; }
     public LocalDateTime getLastLogin() { return lastLogin; }
@@ -112,4 +126,6 @@ public class Employee {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public boolean isMustChangePassword() { return mustChangePassword; }
+    public void setMustChangePassword(boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
 }

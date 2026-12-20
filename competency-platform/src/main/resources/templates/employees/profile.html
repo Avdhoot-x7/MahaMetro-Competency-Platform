@@ -3,402 +3,191 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="${employee.nameEn} + ' - Employee Profile | Maha Metro'">Employee Profile - Maha Metro</title>
+  <title>Personnel Profile - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
-  <style>
-    .profile-hero {
-      background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 60%, #ea580c 130%);
-      color: #fff;
-      border-radius: var(--radius-lg);
-      padding: 32px;
-      margin-bottom: 24px;
-      display: flex;
-      align-items: center;
-      gap: 24px;
-      box-shadow: var(--shadow-md);
-      flex-wrap: wrap;
-    }
-    .profile-avatar {
-      width: 76px;
-      height: 76px;
-      border-radius: 50%;
-      background: #ffffff;
-      color: var(--primary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 28px;
-      font-weight: 800;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-      border: 3px solid rgba(255,255,255,0.4);
-      flex-shrink: 0;
-    }
-    .profile-meta-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 20px;
-      margin-top: 20px;
-    }
-    .meta-card {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 24px;
-      box-shadow: var(--shadow-sm);
-    }
-    .meta-card-header {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding-bottom: 14px;
-      margin-bottom: 16px;
-      border-bottom: 2px solid #f1f5f9;
-    }
-    .meta-card-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 17px;
-    }
-    .meta-field {
-      margin-bottom: 14px;
-    }
-    .meta-label {
-      font-size: 11.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--text-muted);
-      margin-bottom: 3px;
-    }
-    .meta-value {
-      font-size: 14.5px;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-  </style>
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('profile')}"></header>
 
-<header class="top-nav">
-  <a th:href="@{/}" class="top-nav-brand">
-    <div class="brand-icon">M</div>
+<main class="card wide" style="max-width:980px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
     <div>
-      <div class="brand-title">MAHA METRO</div>
-      <div class="brand-subtitle">Personnel Master &middot; Profile</div>
-    </div>
-  </a>
-
-  <nav class="top-nav-links">
-    <a th:href="@{/}" class="top-nav-link">Home</a>
-    <a th:href="@{/profile}" class="top-nav-link active">My Profile</a>
-    <a th:href="@{/me}" class="top-nav-link">My Competencies</a>
-    <a th:href="@{/delivery}" class="top-nav-link">Assessments</a>
-    <a th:href="@{/results}" class="top-nav-link">Staff Directory</a>
-  </nav>
-
-  <div class="top-nav-user">
-    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Dashboard</a>
-  </div>
-</header>
-
-<main class="card wide">
-
-  <!-- Success Message -->
-  <div class="msg" th:if="${param.updated}" style="background:#ecfdf5; border-left-color:#059669; color:#065f46;">
-    ✓ Personal metadata updated successfully. Changes are now reflected across the platform.
-  </div>
-
-  <!-- Hero Profile Banner -->
-  <div class="profile-hero">
-    <div class="profile-avatar">
-      <span th:text="${#strings.substring(employee.nameEn, 0, 1)}">A</span>
-    </div>
-
-    <div style="flex:1;">
-      <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:#fde047; margin-bottom:4px;">
-        Maha Metro Personnel Record &middot; <span th:text="${employee.empId}">DEMO-EMP1</span>
-      </div>
-      <h1 style="color:#fff; margin:0 0 6px; font-size:24px;">
-        <span th:text="${employee.nameEn}">Employee Name</span>
-        <span th:if="${!#strings.isEmpty(employee.nameMr)}" style="font-size:18px; font-weight:500; opacity:0.9; margin-left:8px;" th:text="'(' + ${employee.nameMr} + ')'"></span>
+      <span class="badge blue" th:text="${employee.systemAdmin ? 'SYSTEM ADMINISTRATOR' : (!employee.assessee ? 'GOVERNANCE / NON-ASSESSEE' : 'OPERATIONAL PERSONNEL')}">CATEGORY</span>
+      <h1 style="margin:6px 0 4px;">
+        <span th:text="${employee.nameEn}">Name</span>
+        <span th:if="${employee.nameMr != null and !employee.nameMr.isEmpty()}" style="font-size:17px; color:var(--text-muted); font-weight:500;" th:text="'(' + ${employee.nameMr} + ')'"></span>
       </h1>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-        <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;" th:text="${employee.designation}">Designation</span>
-        <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;" th:text="${employee.department}">Department</span>
-        <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;" th:text="'Grade: ' + ${employee.gradeCode}">Grade</span>
-        <span th:if="${employee.age != null}" class="badge" style="background:rgba(255,255,255,0.2); color:#fff;" th:text="'Age: ' + ${employee.age} + ' yrs'">Age</span>
-        <span th:if="${!#strings.isEmpty(employee.sector)}" class="badge" style="background:#fde047; color:#1e3a8a; font-weight:700;" th:text="${employee.sector}">Sector</span>
-        <span th:if="${summary != null}" class="badge"
-              th:classappend="${summary.readiness == 'Green' ? 'green' : (summary.readiness == 'Amber' ? 'amber' : 'red')}"
-              th:text="'Readiness: ' + ${summary.readiness}">Readiness</span>
-      </div>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        Staff ID: <b th:text="${employee.empId}">EMP</b> &middot;
+        <span th:text="${employee.designation}">Designation</span> &middot;
+        <span th:text="${employee.department}">Department</span>
+      </p>
     </div>
-
-    <div style="display:flex; gap:10px;">
-      <a th:href="@{/me}" class="btn btn-outline" style="background:rgba(255,255,255,0.15); color:#fff; border-color:rgba(255,255,255,0.3);">
-        📊 View Competencies
-      </a>
-      <a th:href="@{/plans}" class="btn btn-accent">
-        🎯 Active IDP
-      </a>
-    </div>
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
   </div>
 
-  <div class="profile-meta-grid">
+  <div th:if="${own and forcePasswordChange == true}"
+       class="flash-msg"
+       style="background:#fef2f2; color:#991b1b; border-color:#fecaca; border-left:5px solid #dc2626;">
+    <b>Mandatory Password Change Required:</b> You are signed in with a temporary or reset password. Update your password below (minimum 10 characters with uppercase, lowercase, digit, and special symbol) before accessing other portal modules.
+  </div>
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">
+    Updated.
+  </div>
+  <div th:if="${param.updated != null and successMsg == null}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;">
+    Personal contact and language preferences updated cleanly.
+  </div>
+  <div th:if="${reqSubmittedMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${reqSubmittedMsg}">
+    Request queued.
+  </div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">
+    Error.
+  </div>
 
-    <!-- Card 1: Personal & Contact Metadata -->
-    <div class="meta-card">
-      <div class="meta-card-header">
-        <div class="meta-card-icon" style="background:#eff6ff; color:#1e40af;">👤</div>
-        <div>
-          <h3 style="margin:0; font-size:16px;">Personal &amp; Contact Metadata</h3>
-          <span style="font-size:12px; color:var(--text-muted);">Personal identity, language, and communication records</span>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap:20px; margin-top:16px;">
+    <!-- Official HR Summary Card (Read-Only for User) -->
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:18px;">
+      <h2 style="margin-top:0;">Official HR &amp; Access Profile</h2>
+      <p><b>Role Family:</b> <span th:text="${roleFamily != null ? roleFamily.code + ' - ' + roleFamily.nameEn : (employee.roleFamilyCode ?: 'Governance / N/A')}">RF</span></p>
+      <p><b>Grade Band:</b> <span th:text="${employee.gradeCode ?: 'N/A'}">G1</span></p>
+      <p><b>Reporting Officer:</b> <span th:text="${supervisor != null ? supervisor.nameEn + ' (' + supervisor.empId + ')' : (employee.reportingOfficer ?: 'Not assigned')}">Supervisor</span></p>
+      <p><b>Extra Time Accommodation:</b> <span th:text="${employee.extraTimePct} + '%'">0%</span></p>
+      <p th:if="${summary != null and employee.assessee}"><b>Readiness Status:</b> <span class="badge" th:classappend="${summary.readiness == 'Green' ? 'green' : (summary.readiness == 'Amber' ? 'amber' : (summary.readiness == 'Red' ? 'red' : ''))}" th:text="${summary.readiness + (summary.indexPct != null ? ' (' + summary.indexPct + '%)' : '')}">Green</span></p>
+
+      <div style="margin-top:12px;">
+        <b>Assigned Portal Roles:</b>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
+          <span th:each="g : ${grants}" class="badge blue"
+                th:text="${g.roleCode + (g.scopeType != 'ALL' ? ' [' + g.scopeType + ':' + g.scopeValue + ']' : '')}">role</span>
+          <span th:if="${#lists.isEmpty(grants)}" class="badge">employee (standard)</span>
         </div>
       </div>
+    </div>
 
+    <!-- Self-Service Preferences Form (Safe fields only) -->
+    <div style="background:#ffffff; border:1px solid var(--border); border-radius:var(--radius-md); padding:18px;">
+      <h2 style="margin-top:0;">Contact &amp; Language Settings</h2>
       <form th:if="${own}" th:action="@{/profile/update}" method="post">
-        <div class="meta-field">
-          <div class="meta-label">SAP Personnel Number / Login ID</div>
-          <input type="text" th:value="${employee.empId}" disabled style="background:#f1f5f9; cursor:not-allowed; font-weight:bold;">
-        </div>
+        <label for="nameEnRO" style="margin-top:4px;">Full Name (HR Controlled)</label>
+        <input id="nameEnRO" type="text" th:value="${employee.nameEn}" disabled>
 
-        <div class="row" style="gap:12px;">
-          <div class="meta-field" style="flex:1;">
-            <label for="nameEn" class="meta-label" style="margin:0 0 4px;">Full Name (English) *</label>
-            <input id="nameEn" name="nameEn" type="text" th:value="${employee.nameEn}" placeholder="e.g. Rohan Patil" required>
-          </div>
-          <div class="meta-field" style="flex:1;">
-            <label for="nameMr" class="meta-label" style="margin:0 0 4px;">Full Name in Marathi (मराठीत संपूर्ण नाव)</label>
-            <input id="nameMr" name="nameMr" type="text" th:value="${employee.nameMr}" placeholder="उदा. रोहन पाटील">
-          </div>
-        </div>
+        <label for="deptRO">Department (HR Controlled)</label>
+        <input id="deptRO" type="text" th:value="${employee.department}" disabled>
 
-        <div class="row" style="gap:12px;">
-          <div class="meta-field" style="flex:1;">
-            <label for="age" class="meta-label" style="margin:0 0 4px;">Age (वर्षे / वय) *</label>
-            <input id="age" name="age" type="number" min="18" max="70" th:value="${employee.age}" placeholder="उदा. 31" required>
+        <label for="nameMr">Name in Marathi (देवनागरी नाव)</label>
+        <input id="nameMr" name="nameMr" type="text" th:value="${employee.nameMr}" placeholder="मराठी नाव">
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div>
+            <label for="mobile">Mobile Number</label>
+            <input id="mobile" name="mobile" type="text" th:value="${employee.mobile}">
           </div>
-          <div class="meta-field" style="flex:2;">
-            <label for="sector" class="meta-label" style="margin:0 0 4px;">Operational Sector / Metro Line / Zone *</label>
-            <input id="sector" name="sector" list="sector-list" type="text" th:value="${employee.sector}" placeholder="उदा. Pune Metro - Line 1 (Purple Line)" required>
-            <datalist id="sector-list">
-              <option value="Pune Metro - Line 1 (Purple Line)">
-              <option value="Pune Metro - Line 2 (Aqua Line)">
-              <option value="Pune Metro - Line 1 &amp; Line 2 Interchange">
-              <option value="Nagpur Metro - Reach 1 (Orange Line)">
-              <option value="Nagpur Metro - Reach 2 (Aqua Line)">
-              <option value="Nagpur Metro - Central Interchange (Reach 1 &amp; 2)">
-              <option value="Pune &amp; Nagpur Network Operations">
-              <option value="Corporate HQ &amp; Executive Board">
-            </datalist>
+          <div>
+            <label for="preferredLang">Exam Language</label>
+            <select id="preferredLang" name="preferredLang">
+              <option value="en" th:selected="${employee.preferredLang == 'en'}">English + Marathi</option>
+              <option value="mr" th:selected="${employee.preferredLang == 'mr'}">Marathi Priority</option>
+            </select>
           </div>
         </div>
 
-        <div class="row" style="gap:12px;">
-          <div class="meta-field" style="flex:1;">
-            <label for="department" class="meta-label" style="margin:0 0 4px;">Department / Branch</label>
-            <input id="department" name="department" type="text" th:value="${employee.department}" placeholder="Operations / Rolling Stock">
+        <label for="email">Official Email</label>
+        <input id="email" name="email" type="email" th:value="${employee.email}">
+
+        <div class="form-grid-3">
+          <div>
+            <label for="sector">Sector / Line</label>
+            <input id="sector" name="sector" type="text" th:value="${employee.sector}">
           </div>
-          <div class="meta-field" style="flex:1;">
-            <label for="location" class="meta-label" style="margin:0 0 4px;">Base Station / Depot Location</label>
-            <input id="location" name="location" type="text" th:value="${employee.location}" placeholder="उदा. Pune Metro - Range Hill Depot">
+          <div>
+            <label for="location">Location</label>
+            <input id="location" name="location" type="text" th:value="${employee.location}">
+          </div>
+          <div>
+            <label for="age">Age</label>
+            <input id="age" name="age" type="number" min="18" max="70" th:value="${employee.age}">
           </div>
         </div>
 
-        <div class="row" style="gap:12px;">
-          <div class="meta-field" style="flex:1;">
-            <label for="email" class="meta-label" style="margin:0 0 4px;">Official Email</label>
-            <input id="email" name="email" type="email" th:value="${employee.email}" placeholder="username@mahametro.org" required>
-          </div>
-          <div class="meta-field" style="flex:1;">
-            <label for="mobile" class="meta-label" style="margin:0 0 4px;">Mobile Contact</label>
-            <input id="mobile" name="mobile" type="tel" th:value="${employee.mobile}" placeholder="+91 98220 XXXXX">
-          </div>
-        </div>
-
-        <div class="meta-field">
-          <label for="preferredLang" class="meta-label" style="margin:0 0 4px;">Preferred Assessment &amp; Portal Language</label>
-          <select id="preferredLang" name="preferredLang">
-            <option value="en" th:selected="${employee.preferredLang == 'en'}">English (EN)</option>
-            <option value="mr" th:selected="${employee.preferredLang == 'mr'}">मराठी / Marathi (MR)</option>
-          </select>
-        </div>
-
-        <button type="submit" class="btn btn-primary" style="margin-top:10px; width:100%; font-size:15px; padding:12px;">
-          💾 Save &amp; Update Personal Information
-        </button>
+        <button type="submit" class="btn btn-primary btn-sm" style="margin-top:14px;">Save My Preferences</button>
       </form>
-
-      <!-- Read-only view when viewing someone else's profile -->
-      <div th:if="${!own}">
-        <div class="meta-field">
-          <div class="meta-label">Employee ID</div>
-          <div class="meta-value" th:text="${employee.empId}">ID</div>
-        </div>
-        <div class="meta-field">
-          <div class="meta-label">Full Name</div>
-          <div class="meta-value" th:text="${employee.nameEn} + (${!#strings.isEmpty(employee.nameMr)} ? ' (' + ${employee.nameMr} + ')' : '')">Name</div>
-        </div>
-        <div class="row" style="gap:12px;">
-          <div class="meta-field" style="flex:1;">
-            <div class="meta-label">Age</div>
-            <div class="meta-value" th:text="${employee.age != null ? employee.age + ' years' : 'Not recorded'}">Age</div>
-          </div>
-          <div class="meta-field" style="flex:2;">
-            <div class="meta-label">Sector / Line</div>
-            <div class="meta-value" th:text="${!#strings.isEmpty(employee.sector) ? employee.sector : 'General'}">Sector</div>
-          </div>
-        </div>
-        <div class="meta-field">
-          <div class="meta-label">Official Email</div>
-          <div class="meta-value" th:text="${employee.email}">email</div>
-        </div>
-        <div class="meta-field">
-          <div class="meta-label">Mobile Contact</div>
-          <div class="meta-value" th:text="${!#strings.isEmpty(employee.mobile) ? employee.mobile : 'Not registered'}">mobile</div>
-        </div>
-        <div class="meta-field">
-          <div class="meta-label">Work Location</div>
-          <div class="meta-value" th:text="${!#strings.isEmpty(employee.location) ? employee.location : 'Corporate HQ'}">location</div>
-        </div>
-      </div>
+      <p th:if="${!own}" style="color:var(--text-muted); font-size:13.5px;">Viewing personnel record in read-only audit mode.</p>
     </div>
-
-    <!-- Card 2: Organizational Hierarchy & Governance -->
-    <div class="meta-card">
-      <div class="meta-card-header">
-        <div class="meta-card-icon" style="background:#f0fdf4; color:#16a34a;">🏢</div>
-        <div>
-          <h3 style="margin:0; font-size:16px;">Organizational Hierarchy</h3>
-          <span style="font-size:12px; color:var(--text-muted);">Posting, designation, role family, and reporting line</span>
-        </div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">Department / Branch</div>
-        <div class="meta-value" th:text="${employee.department}">Operations</div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">Designation / Official Post</div>
-        <div class="meta-value" th:text="${employee.designation}">Station Controller</div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">Role Family Architecture</div>
-        <div class="meta-value">
-          <span class="badge blue" th:text="${employee.roleFamilyCode}">SC</span>
-          <span style="margin-left:6px; color:#475569;" th:if="${roleFamily != null}" th:text="${roleFamily.nameEn}">Station Control</span>
-        </div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">Pay Grade</div>
-        <div class="meta-value">
-          <span class="badge" th:text="${employee.gradeCode}">G1</span>
-          <span style="font-size:13px; color:var(--text-muted); margin-left:6px;">
-            <span th:if="${employee.gradeCode == 'G1'}">(Operative)</span>
-            <span th:if="${employee.gradeCode == 'G2'}">(Supervisory / Technical)</span>
-            <span th:if="${employee.gradeCode == 'G3'}">(Middle Management)</span>
-            <span th:if="${employee.gradeCode == 'G4'}">(Senior Management)</span>
-            <span th:if="${employee.gradeCode == 'G5'}">(Executive / Leadership)</span>
-          </span>
-        </div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">Immediate Reporting Officer (Supervisor)</div>
-        <div class="meta-value">
-          <span th:if="${supervisor != null}">
-            <b th:text="${supervisor.nameEn}">Sunil Deshmukh</b>
-            <span style="color:var(--text-muted);" th:text="'(' + ${supervisor.empId} + ' - ' + ${supervisor.designation} + ')'"></span>
-          </span>
-          <span th:if="${supervisor == null and !#strings.isEmpty(employee.reportingOfficer)}" th:text="${employee.reportingOfficer}"></span>
-          <span th:if="${supervisor == null and #strings.isEmpty(employee.reportingOfficer)}" style="color:var(--text-muted);">None assigned</span>
-        </div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">Record Ingestion Source</div>
-        <div class="meta-value">
-          <span class="badge" style="background:#f1f5f9; text-transform:uppercase;" th:text="${employee.source}">SAP HRMS</span>
-        </div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">System Enrollment Date</div>
-        <div class="meta-value" style="font-size:13px; color:var(--text-muted);" th:text="${#temporals.format(employee.createdAt, 'dd MMMM yyyy, HH:mm')}">Date</div>
-      </div>
-    </div>
-
-    <!-- Card 3: Assessment, Competency & Security Governance -->
-    <div class="meta-card">
-      <div class="meta-card-header">
-        <div class="meta-card-icon" style="background:#fdf2f8; color:#db2777;">🛡️</div>
-        <div>
-          <h3 style="margin:0; font-size:16px;">Assessment Readiness &amp; Roles</h3>
-          <span style="font-size:12px; color:var(--text-muted);">Competency readiness, accommodation, and system access</span>
-        </div>
-      </div>
-
-      <div th:if="${summary != null}" style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:16px; margin-bottom:16px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <div class="meta-label" style="margin:0;">Competency Index</div>
-          <span class="badge" th:classappend="${summary.readiness == 'Green' ? 'green' : (summary.readiness == 'Amber' ? 'amber' : 'red')}" th:text="${summary.readiness}">Green</span>
-        </div>
-        <div style="font-size:24px; font-weight:800; color:var(--primary); margin-bottom:8px;">
-          <span th:text="${summary.indexPct != null ? summary.indexPct + '%' : '0%'}">85%</span>
-        </div>
-        <div style="display:flex; gap:16px; font-size:13px; color:#475569;">
-          <div>Gaps: <b th:text="${summary.gapsCount}">0</b></div>
-          <div>Safety Gates: <b th:text="${summary.safetyGates}" style="color:var(--danger);">0</b></div>
-        </div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">Assessment Extra Time Allowance (Divyangjan)</div>
-        <div class="meta-value" th:text="${employee.extraTimePct} + '% extra duration'">0% extra duration</div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">Framework Declaration &amp; Consent</div>
-        <div class="meta-value">
-          <span th:if="${employee.consentAt != null}" class="badge green">Consented</span>
-          <span th:if="${employee.consentAt != null}" style="font-size:12.5px; color:var(--text-muted); margin-left:6px;" th:text="${#temporals.format(employee.consentAt, 'yyyy-MM-dd')}"></span>
-          <span th:if="${employee.consentAt == null}" class="badge amber">Pending Consent</span>
-        </div>
-      </div>
-
-      <div class="meta-field">
-        <div class="meta-label">Account Security Status</div>
-        <div class="meta-value">
-          <span th:if="${employee.active}" class="badge green">Active</span>
-          <span th:if="${!employee.active}" class="badge red">Inactive</span>
-          <span style="font-size:12.5px; color:var(--text-muted); margin-left:6px;">Lockout count: <b th:text="${employee.failedLogins}">0</b> / 5</span>
-        </div>
-      </div>
-
-      <div class="meta-field" style="margin-top:16px;">
-        <div class="meta-label">Assigned Platform Roles &amp; Scopes</div>
-        <div th:if="${#lists.isEmpty(grants)}" style="font-size:13px; color:var(--text-muted); font-style:italic; margin-top:4px;">
-          Standard Employee (Test taker &amp; IDP participant)
-        </div>
-        <div th:if="${!#lists.isEmpty(grants)}" style="margin-top:6px;">
-          <div th:each="g : ${grants}" style="display:flex; justify-content:space-between; align-items:center; background:#f1f5f9; padding:6px 10px; border-radius:4px; margin-bottom:4px; font-size:12.5px;">
-            <b style="color:var(--primary);" th:text="${g.roleCode}">ROLE</b>
-            <span style="color:var(--text-muted);" th:text="${g.scopeType} + (${!#strings.isEmpty(g.scopeValue)} ? ': ' + ${g.scopeValue} : '')">ALL</span>
-          </div>
-        </div>
-      </div>
-
-    </div>
-
   </div>
 
+  <!-- Collapsible HR / Role Change Request Drawer (No hierarchy escalation!) -->
+  <details th:if="${own}" class="collapsible-drawer">
+    <summary>
+      <span>Request HR Metadata Correction or Role Access Change</span>
+      <span style="font-size:12px; color:var(--text-muted);">&darr; Open Request Form</span>
+    </summary>
+    <div class="collapsible-body">
+      <form th:action="@{/requests/submit}" method="post">
+        <div class="form-grid-3">
+          <div>
+            <label for="rtSel" style="margin-top:0;">Request Type</label>
+            <select id="rtSel" name="requestType">
+              <option value="PROFILE_CHANGE">HR Department / Designation Update</option>
+              <option value="ROLE_REQUEST">Request Additional Portal Role</option>
+            </select>
+          </div>
+          <div>
+            <label for="reqDeptInput" style="margin-top:0;">Corrected Department</label>
+            <input id="reqDeptInput" name="department" type="text" th:value="${employee.department}">
+          </div>
+          <div>
+            <label for="reqRoleInput" style="margin-top:0;">Requested Role (if role request)</label>
+            <select id="reqRoleInput" name="requestedRole">
+              <option value="">-- Optional --</option>
+              <option value="supervisor">supervisor (Level 2)</option>
+              <option value="hod">hod (Level 3)</option>
+              <option value="subject_expert">subject_expert (SME)</option>
+              <option value="programmer">programmer (Author)</option>
+              <option value="proctor">proctor</option>
+            </select>
+          </div>
+        </div>
+        <label for="reqDesigInput">Corrected Designation (optional)</label>
+        <input id="reqDesigInput" name="designation" type="text" th:value="${employee.designation}">
+
+        <label for="reqJustification">Reason / Transfer Order Reference</label>
+        <textarea id="reqJustification" name="reason" rows="2" required placeholder="Provide HR order reference or operational justification..."></textarea>
+
+        <button type="submit" class="btn btn-accent btn-sm" style="margin-top:12px;">Submit Request for Admin Review</button>
+      </form>
+    </div>
+  </details>
+
+  <!-- Self-Service Password Change Drawer -->
+  <details th:if="${own}" class="collapsible-drawer" style="margin-top:14px;"
+           th:open="${own and forcePasswordChange == true}">
+    <summary>
+      <span>Change Account Password</span>
+      <span style="font-size:12px; color:var(--text-muted);">&darr; Update Password</span>
+    </summary>
+    <div class="collapsible-body">
+      <form th:action="@{/profile/change-password}" method="post">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+          <div>
+            <label for="curPwd" style="margin-top:0;">Current Password</label>
+            <input id="curPwd" name="currentPassword" type="password" required autocomplete="current-password">
+          </div>
+          <div>
+            <label for="newPwd" style="margin-top:0;">New Password (min 10 chars, Aa1!)</label>
+            <input id="newPwd" name="newPassword" type="password" required minlength="10" autocomplete="new-password">
+          </div>
+          <div>
+            <label for="confPwd" style="margin-top:0;">Confirm New Password</label>
+            <input id="confPwd" name="confirmPassword" type="password" required minlength="10" autocomplete="new-password">
+          </div>
+        </div>
+        <p style="font-size:12px; color:var(--text-muted); margin:6px 0 0;">Password must be at least 10 characters long and contain uppercase, lowercase, numeric, and special characters.</p>
+        <button type="submit" class="btn btn-primary btn-sm" style="margin-top:12px;">Update Password</button>
+      </form>
+    </div>
+  </details>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

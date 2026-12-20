@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audit Trail Check - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('audit')}"></header>
+
+<main class="card wide">
+  <h1 style="margin:0 0 4px;">Audit trail check</h1>
+  <p style="margin:0 0 16px; color:var(--text-muted); font-size:14px;">
+    Every audit line carries a fingerprint of itself and of the line before it.
+    This check recomputes all of them. If anyone edits, deletes or inserts a line directly in the database, the check fails and names the line.
+  </p>
+
+  <div th:if="${result.intact()}" class="alert success" style="padding:14px 16px; border-radius:8px; background:#e8f7eb; border:1px solid #0aac23;">
+    <b>&#10003; Intact.</b> <span th:text="${result.message()}">message</span>
+  </div>
+  <div th:unless="${result.intact()}" class="alert error" style="padding:14px 16px; border-radius:8px; background:#fdecec; border:1px solid #dc3c3d;">
+    <b>&#9888; Tampering detected.</b> <span th:text="${result.message()}">message</span>
+    <div style="margin-top:8px;" th:if="${result.brokenAtId() != null}">
+      <a th:href="@{/admin/audit(q=${result.brokenAtId()})}">Look at the log near line <span th:text="${result.brokenAtId()}">1</span></a>
+    </div>
+  </div>
+
+  <table style="margin-top:16px; max-width:520px;">
+    <tr><th>Lines checked</th><td th:text="${result.checked()}">0</td></tr>
+    <tr><th>Older lines written before fingerprints were switched on</th><td th:text="${result.unchainedOlderLines()}">0</td></tr>
+  </table>
+
+  <p style="margin-top:16px;"><a th:href="@{/admin/audit}" class="btn btn-outline btn-sm">&larr; Back to audit log</a></p>
+</main>
+</body>
+</html>

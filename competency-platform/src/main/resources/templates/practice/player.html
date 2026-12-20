@@ -3,187 +3,182 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Practice Drill Player - Maha Metro</title>
+  <title>Practice Drill - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .practice-bar {
       position: sticky;
-      top: 0;
-      z-index: 100;
+      top: 64px;
+      z-index: 90;
       background: #ffffff;
-      border-bottom: 2px solid #e2e8f0;
-      padding: 12px 20px;
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      margin-bottom: 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
+      box-shadow: var(--shadow-sm);
     }
-    .question-card {
+    .p-q-card {
       background: #ffffff;
       border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 24px;
-      margin-bottom: 24px;
+      border-radius: var(--radius-md);
+      padding: 20px 22px;
+      margin-bottom: 18px;
       box-shadow: var(--shadow-sm);
-      transition: border-color 0.15s ease;
     }
-    .question-card.answered {
-      border-left: 4px solid #10b981;
-    }
-    .option-item {
+    .opt-card {
       display: flex;
       align-items: flex-start;
+      justify-content: flex-start;
       gap: 12px;
-      padding: 12px 16px;
-      margin-bottom: 10px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
+      padding: 11px 14px;
+      margin: 8px 0;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      background: #ffffff;
       cursor: pointer;
-      transition: all 0.12s ease;
+      text-align: left;
     }
-    .option-item:hover {
-      background: #f0fdf4;
-      border-color: #86efac;
-    }
-    .option-item input[type="radio"] {
-      margin-top: 3px;
-      width: 18px;
-      height: 18px;
-      cursor: pointer;
-    }
+    .opt-card:hover { background: var(--primary-light); border-color: #94a3b8; }
+    .opt-card:has(input:checked) { background: var(--primary-light); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .opt-card input { width: 18px; height: 18px; margin: 3px 0 0 0; flex-shrink: 0; accent-color: var(--primary); }
+    .opt-card-text { flex: 1 1 auto; font-size: 14.5px; line-height: 1.5; word-break: break-word; }
   </style>
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('practice')}"></header>
 
-<!-- Global Top Navigation Header -->
-<header class="top-nav">
-  <a th:href="@{/}" class="top-nav-brand">
-    <div class="brand-icon">M</div>
+<main class="card wide" style="max-width:980px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
     <div>
-      <div class="brand-title">MAHA METRO</div>
-      <div class="brand-subtitle">Competency Assessment Platform</div>
+      <span class="badge blue" th:text="${section.titleEn}">Section</span>
+      <h1 style="margin:6px 0 2px;">Practice Test</h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);" th:if="${section.titleMr != null and !section.titleMr.isEmpty()}" th:text="${section.titleMr}">Marathi</p>
     </div>
-  </a>
-
-  <nav class="top-nav-links">
-    <a th:href="@{/}" class="top-nav-link">Home</a>
-    <a th:href="@{/practice}" class="top-nav-link active">Practice Drills</a>
-    <a th:href="@{/delivery}" class="top-nav-link">Assessments</a>
-    <a th:href="@{/me}" class="top-nav-link">My Heat Map</a>
-    <a th:href="@{/plans}" class="top-nav-link">My IDP</a>
-    <a th:href="@{/profile}" class="top-nav-link">My Profile</a>
-  </nav>
-
-  <div class="top-nav-user" th:if="${employee != null}">
-    <a th:href="@{/practice}" class="btn btn-outline btn-sm" style="text-decoration:none; margin-right:8px;">&larr; Practice Hub</a>
-    <a th:href="@{/profile}" class="user-pill" style="text-decoration:none; color:inherit; cursor:pointer;" title="Click to view &amp; edit profile">
-      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
-      <b th:text="${employee.nameEn}">User Name</b>
-      <span style="color:#64748b;" th:text="'(' + ${employee.empId} + ')'">ID</span>
-    </a>
-  </div>
-</header>
-
-<!-- Sticky Progress & Submit Action Bar -->
-<div class="practice-bar">
-  <div style="display:flex; align-items:center; gap:12px;">
-    <span style="font-size:24px;" th:text="${section.icon}">🚆</span>
-    <div>
-      <b style="font-size:16px; color:#065f46;" th:text="${section.titleEn}">Train Operations Practice</b>
-      <div style="font-size:12px; color:var(--text-muted);">
-        Self-Paced Formative Drill &middot; <span id="answered-counter">0</span> of <span th:text="${totalCount}">20</span> Answered
-      </div>
-    </div>
+    <a th:href="@{/practice}" class="btn btn-outline btn-sm">&larr; Choose Different Section</a>
   </div>
 
-  <div style="display:flex; align-items:center; gap:12px;">
-    <button type="button" onclick="document.getElementById('practice-form').submit();" class="btn btn-success" style="padding:10px 22px; font-weight:700; font-size:14.5px; box-shadow:0 3px 10px rgba(16,185,129,0.3);">
-      🏁 Submit Practice Drill Now
-    </button>
-  </div>
-</div>
-
-<main class="card wide" style="margin-top:20px;">
-  <!-- Informational Notice -->
-  <div style="padding:14px 18px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:var(--radius-md); margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-    <div>
-      <b style="color:#166534;">💡 Formative Practice Environment</b>
-      <div style="font-size:12.5px; color:#15803d;">
-        Answer in any sequence. You can submit at any time, even with partial answers, to view instant pedagogical solutions and explanations.
-      </div>
-    </div>
-    <a th:if="${!#strings.isEmpty(section.coeResourceUrl)}" th:href="${section.coeResourceUrl}" target="_blank" class="btn btn-outline btn-sm">
-      📖 View CoE Reference SOP
-    </a>
-  </div>
-
-  <form id="practice-form" th:action="@{/practice/submit}" method="post">
+  <form id="practiceForm" th:action="@{/practice/submit}" method="post">
     <input type="hidden" name="topicNo" th:value="${section.key}">
 
-    <div th:each="qv, qStat : ${questions}" class="question-card" th:id="'qcard-' + ${qv.question.id}">
-      <input type="hidden" name="questionIds" th:value="${qv.question.id}">
-
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span class="badge green" th:text="'Question ' + ${qStat.count} + ' of ' + ${totalCount}">Question 1 of 12</span>
-          <span class="badge" style="background:#f1f5f9; color:#475569;" th:text="${qv.question.code}">CODE</span>
-          <span class="badge" style="background:#e0f2fe; color:#0369a1;" th:text="'Bloom: ' + ${qv.question.bloom}">Bloom: Apply</span>
-        </div>
-        <span class="badge" style="background:#fef3c7; color:#92400e;" th:text="${qv.question.difficulty}">medium</span>
+    <!-- Sticky Control Ribbon -->
+    <div class="practice-bar">
+      <div style="font-size:13.5px;">
+        Untimed Self-Paced Mode &middot;
+        Answered: <b id="answeredCounter">0</b> / <b th:text="${totalCount}">0</b>
       </div>
-
-      <!-- Question Stem (English & Marathi) -->
-      <div style="font-size:16px; font-weight:700; color:var(--text-main); margin-bottom:8px; line-height:1.45;">
-        <span th:text="${qv.question.stemEn}">Question stem in English</span>
-      </div>
-      <div th:if="${!#strings.isEmpty(qv.question.stemMr)}" style="font-size:14.5px; color:#334155; margin-bottom:16px; line-height:1.45; font-weight:500;">
-        <span th:text="${qv.question.stemMr}">मराठी प्रश्न विधाने</span>
-      </div>
-
-      <!-- Options -->
-      <div style="margin-top:14px;">
-        <label th:each="opt : ${qv.options}" class="option-item">
-          <input type="radio"
-                 th:name="'answer_' + ${qv.question.id}"
-                 th:value="${opt.id}"
-                 th:onchange="'markAnswered(' + ${qv.question.id} + ');'">
-          <div style="flex:1;">
-            <div style="font-size:14px; color:var(--text-main); font-weight:600;" th:text="${opt.textEn}">Option English</div>
-            <div th:if="${!#strings.isEmpty(opt.textMr)}" style="font-size:13px; color:#475569; margin-top:2px;" th:text="${opt.textMr}">पर्याय मराठी</div>
-          </div>
-        </label>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a th:href="@{/}" class="btn btn-outline btn-sm">Home</a>
+        <button type="submit" class="btn btn-primary btn-sm">Submit &amp; View Solutions &rarr;</button>
       </div>
     </div>
 
-    <!-- Bottom Submit Button -->
-    <div style="text-align:center; padding:24px 0 36px;">
-      <button type="submit" class="btn btn-success btn-lg" style="padding:14px 36px; font-size:16px; font-weight:700;">
-        🏁 Submit Practice Drill &amp; Review Detailed Solutions &rarr;
-      </button>
-      <div style="font-size:12.5px; color:var(--text-muted); margin-top:8px;">
-        You can submit at any time &middot; Unanswered questions will be recorded for comprehensive review
+    <div th:if="${#lists.isEmpty(questions)}" style="padding:28px; text-align:center; background:#f8fafc; border-radius:var(--radius-md); border:1px solid var(--border);">
+      <p style="color:var(--text-muted); margin:0 0 12px;">No approved practice questions found under this topic yet.</p>
+      <a th:href="@{/practice}" class="btn btn-primary btn-sm">Browse Other Topics</a>
+    </div>
+
+    <!-- Questions List -->
+    <div th:each="qv, iter : ${questions}" class="p-q-card question">
+      <input type="hidden" name="questionIds" th:value="${qv.question.id}">
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+        <div>
+          <span class="badge blue" th:text="'Q' + ${iter.count} + ' / ' + ${totalCount}">Q1</span>
+          <span class="badge" th:text="${qv.question.competencyCode}">COMP</span>
+          <span style="font-size:12px; color:var(--text-muted); margin-left:4px;" th:text="${qv.renderMode == 'MULTI' ? '[Select all that apply]' : ''}"></span>
+        </div>
+        <span style="font-size:12px; color:var(--text-muted);" th:text="${qv.question.code}">CODE</span>
       </div>
+
+      <div class="stem" th:utext="${qv.stemHtml}">Question Stem English</div>
+      <div class="stem-mr" th:if="${qv.question.stemMr != null and !qv.question.stemMr.isEmpty()}" th:text="${qv.question.stemMr}">Marathi Stem</div>
+
+      <div class="question-media-container" th:if="${qv.mediaUrl != null and !qv.mediaUrl.isEmpty()}">
+        <img th:if="${qv.mediaKind == 'image'}" th:src="@{${qv.mediaUrl}}" alt="Question Visual" style="max-height:320px;" data-hide-on-error="true"/>
+        <audio th:if="${qv.mediaKind == 'audio'}" controls style="width:100%; max-width:460px;"><source th:src="@{${qv.mediaUrl}}"></audio>
+        <video th:if="${qv.mediaKind == 'video'}" controls style="width:100%; max-width:520px;"><source th:src="@{${qv.mediaUrl}}"></video>
+      </div>
+
+      <!-- RADIO -->
+      <div th:if="${qv.renderMode == 'RADIO'}">
+        <label th:each="opt : ${qv.options}" class="opt-card">
+          <input type="radio" th:name="'answer_' + ${qv.question.id}" th:value="${opt.id}">
+          <span class="opt-card-text">
+            <span th:text="${opt.textEn}">Option EN</span>
+            <span th:if="${opt.textMr != null and !opt.textMr.isEmpty()}" style="display:block; color:var(--text-muted); font-size:13px;" th:text="${opt.textMr}">Option MR</span>
+          </span>
+        </label>
+      </div>
+
+      <!-- MULTI -->
+      <div th:if="${qv.renderMode == 'MULTI'}">
+        <label th:each="opt : ${qv.options}" class="opt-card">
+          <input type="checkbox" th:name="'answer_' + ${qv.question.id}" th:value="${opt.id}">
+          <span class="opt-card-text">
+            <span th:text="${opt.textEn}">Option EN</span>
+            <span th:if="${opt.textMr != null and !opt.textMr.isEmpty()}" style="display:block; color:var(--text-muted); font-size:13px;" th:text="${opt.textMr}">Option MR</span>
+          </span>
+        </label>
+      </div>
+
+      <!-- SEQUENCE -->
+      <div th:if="${qv.renderMode == 'SEQUENCE'}" class="practice-seq-wrap" th:data-qid="${qv.question.id}">
+        <p style="font-size:13px; color:var(--text-muted); margin-top:4px;">Arrange these steps in the correct operational order:</p>
+        <input type="hidden" th:name="'seq_answer_' + ${qv.question.id}" class="seq-hidden-input" value="">
+        <div th:each="opt, idx : ${qv.options}" class="seq-row" th:data-opt-id="${opt.id}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; border:1px solid var(--border); border-radius:6px; margin-bottom:6px; background:#fff;">
+          <div style="flex:1;">
+            <span class="badge blue seq-num" th:text="${idx.count}">1</span>
+            <span th:text="${opt.textEn}" style="margin-left:6px;">Step</span>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="btn btn-outline btn-sm" data-practice-seq-dir="-1">&uarr;</button>
+            <button type="button" class="btn btn-outline btn-sm" data-practice-seq-dir="1">&darr;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MATCH -->
+      <div th:if="${qv.renderMode == 'MATCH'}" class="practice-match-wrap" th:data-qid="${qv.question.id}">
+        <p style="font-size:13px; color:var(--text-muted); margin-top:4px;">Match each item with its correct target:</p>
+        <input type="hidden" th:name="'text_answer_' + ${qv.question.id}" class="match-hidden-input" value="">
+        <div th:each="opt : ${qv.options}" class="match-row" th:data-opt-id="${opt.id}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 12px; border:1px solid var(--border); border-radius:6px; margin-bottom:6px;">
+          <b th:text="${opt.textEn}" style="flex:1; font-size:13.5px;">Premise</b>
+          <select class="match-select" style="flex:1;">
+            <option value="">-- Select Matching Action --</option>
+            <option th:each="tgt : ${qv.matchTargets}" th:value="${tgt}" th:text="${tgt}">Target</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- NUMERIC -->
+      <div th:if="${qv.renderMode == 'NUMERIC'}">
+        <label th:for="'txt_' + ${qv.question.id}">Numeric Answer:</label>
+        <input type="number" step="any" inputmode="decimal" th:id="'txt_' + ${qv.question.id}"
+               th:name="'text_answer_' + ${qv.question.id}" placeholder="Enter numeric answer...">
+      </div>
+
+      <!-- TEXT -->
+      <div th:if="${qv.renderMode == 'TEXT'}">
+        <label th:for="'txt_' + ${qv.question.id}">Written Response:</label>
+        <input type="text" maxlength="2000" th:id="'txt_' + ${qv.question.id}"
+               th:name="'text_answer_' + ${qv.question.id}" placeholder="Type concise response...">
+      </div>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(questions)}" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:20px;">
+      <a th:href="@{/}" class="btn btn-outline">&larr; Back to Home</a>
+      <button type="submit" class="btn btn-primary">Submit Practice &amp; Reveal Solutions &rarr;</button>
     </div>
   </form>
 </main>
 
-<script>
-  const answeredSet = new Set();
-  function markAnswered(qId) {
-    answeredSet.add(qId);
-    const card = document.getElementById('qcard-' + qId);
-    if (card) {
-      card.classList.add('answered');
-    }
-    const counter = document.getElementById('answered-counter');
-    if (counter) {
-      counter.innerText = answeredSet.size;
-    }
-  }
-</script>
-
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/practice.js}" defer></script>
 </body>
 </html>

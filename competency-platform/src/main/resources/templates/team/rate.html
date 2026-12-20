@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supervisor Practical &amp; Behavioural Rating - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('team')}"></header>
+
+<main class="card wide" style="max-width:960px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+      <span class="badge blue">Supervisor Field Evaluation</span>
+      <h1 style="margin:6px 0 4px;">Practical &amp; Observational Rating: <span th:text="${target.nameEn}">Staff</span></h1>
+      <p style="margin:0; color:var(--text-muted); font-size:13.5px;">
+        ID: <b th:text="${target.empId}">ID</b> &middot; <span th:text="${target.designation}">Desig</span> &middot;
+        <span th:text="${target.department}">Dept</span> &middot; Role: <b th:text="${target.roleFamilyCode}">SC</b>
+      </p>
+    </div>
+    <a th:href="@{${backUrl != null ? backUrl : '/team'}}" class="btn btn-outline btn-sm">&larr; Back</a>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:20px; margin-bottom:22px;">
+    <h2 style="margin-top:0;">Record Field Observation / Practical Assessment</h2>
+    <form th:action="@{/team/rate/{id}(id=${target.id})}" method="post">
+      <div style="display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:12px;">
+        <div>
+          <label for="compSel">Competency</label>
+          <select id="compSel" name="competencyCode" required>
+            <option th:each="c : ${competencies}" th:if="${c.code != null and !c.code.isBlank()}" th:value="${c.code}" th:text="${c.code + ' - ' + c.nameEn}">C01</option>
+          </select>
+        </div>
+        <div>
+          <label for="methodSel">Evaluation Method</label>
+          <select id="methodSel" name="method">
+            <option value="practical">Practical / Simulator Check</option>
+            <option value="rating">Supervisor Shift Rating</option>
+          </select>
+        </div>
+        <div>
+          <label for="cycleSel">Cycle</label>
+          <select id="cycleSel" name="cycle">
+            <option value="T0">T0 (Baseline)</option>
+            <option value="T1">T1</option>
+            <option value="T2">T2</option>
+            <option value="T3">T3</option>
+            <option value="EVENT">Event / Refresher</option>
+          </select>
+        </div>
+        <div id="practicalScoreWrap">
+          <label for="scoreInput">Practical Score (0 - 100%)</label>
+          <input id="scoreInput" type="number" step="0.5" min="0" max="100" name="score" required placeholder="e.g. 82">
+        </div>
+        <div id="ratingLevelWrap" style="display:none;">
+          <label for="ratingLevelSel">Supervisor Shift Rating (1–5 Level)</label>
+          <select id="ratingLevelSel" name="ratingLevel">
+            <option value="">-- Select Level (Capped at 40% Total Weight) --</option>
+            <option value="1">1 - Aware (Midpoint 25%)</option>
+            <option value="2">2 - Basic (Midpoint 47%)</option>
+            <option value="3">3 - Competent (Midpoint 62%)</option>
+            <option value="4">4 - Advanced (Midpoint 77%)</option>
+            <option value="5">5 - Expert (Midpoint 92%)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <button type="submit" class="btn btn-primary btn-sm">Save Score &amp; Refresh Candidate IDP</button>
+      </div>
+    </form>
+  </div>
+
+  <h2>Previously Recorded Practical &amp; Supervisor Ratings</h2>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Competency</th><th>Method</th><th>Cycle</th><th>Level / Score (%)</th><th>Moderation</th><th>Recorded By</th></tr></thead>
+      <tbody>
+        <tr th:each="entry : ${existingLatest.values()}">
+          <td><b th:text="${entry.competencyCode}">C01</b></td>
+          <td><span class="badge blue" th:text="${entry.method}">practical</span></td>
+          <td th:text="${entry.cycle}">T0</td>
+          <td>
+            <span th:if="${entry.ratingLevel != null}" class="badge" th:text="'L' + ${entry.ratingLevel}">L3</span>
+            <b th:text="${entry.score} + '%'">80%</b>
+          </td>
+          <td>
+            <span class="badge" th:classappend="${entry.moderationStatus == 'RELEASED' ? 'green' : 'amber'}" th:text="${entry.moderationStatus}">MOD_PENDING</span>
+          </td>
+          <td th:text="${entry.recordedBy}">SUP</td>
+        </tr>
+        <tr th:if="${#maps.isEmpty(existingLatest)}">
+          <td colspan="6" style="text-align:center; color:var(--text-muted); padding:18px;">No practical or supervisor ratings recorded for this employee yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/dashboards.js}" defer></script>
+</body>
+</html>

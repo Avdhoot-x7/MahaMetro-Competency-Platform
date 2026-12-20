@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- "New test released" alerts with a live countdown. -->
+<th:block th:fragment="newTests(cards)" th:with="fresh=${cards.?[isNew]}"><div th:if="${!#lists.isEmpty(fresh)}" class="new-tests">
+  <div class="new-test" th:each="c : ${fresh}">
+    <span class="new-dot" aria-hidden="true"></span>
+    <div class="new-test-text">
+      <b>New test released:</b> <span th:text="${c.test.displayTitleEn}">Test</span>
+      <span class="muted" th:text="${'· ' + c.test.durationMinutes + ' min'}"> · 30 min</span>
+    </div>
+    <span class="countdown" th:attr="data-deadline=${c.deadlineMillis}">No closing date</span>
+    <a th:href="@{/delivery/tests/{id}/briefing(id=${c.test.id})}" class="btn btn-danger btn-sm">Take test</a>
+  </div>
+</div></th:block>
+
+<!-- The test list: name, time left (red, live), click a row for details, Take test. -->
+<div th:fragment="testList(cards)" class="test-list">
+  <th:block th:with="todo=${cards.?[todo]}, done=${cards.?[!todo]}">
+    <div class="test-row-head" th:if="${!#lists.isEmpty(todo)}">
+      <span>Test</span><span>Time left</span><span></span>
+    </div>
+    <details class="test-row" th:each="c : ${todo}">
+      <summary>
+        <span class="test-name">
+          <b th:text="${c.test.displayTitleEn}">Test name</b>
+          <span th:if="${c.isNew}" class="badge red">New</span>
+          <span th:if="${c.state == 'IN_PROGRESS'}" class="badge amber">In progress</span>
+        </span>
+        <span class="countdown" th:attr="data-deadline=${c.deadlineMillis}">No closing date</span>
+        <a th:if="${c.canStart()}" th:href="@{/delivery/tests/{id}/briefing(id=${c.test.id})}" class="btn btn-primary btn-sm"
+           th:text="${c.state == 'IN_PROGRESS' ? 'Resume' : 'Take test'}">Take test</a>
+        <span th:unless="${c.canStart()}" class="muted" style="font-size:12.5px;">No attempts left</span>
+      </summary>
+      <div class="test-detail">
+        <div><span>Questions</span><b th:text="${c.test.maxItems}">40</b></div>
+        <div><span>Time allowed</span><b th:text="${c.test.durationMinutes + ' min'}">30 min</b></div>
+        <div><span>Pass mark</span><b th:text="${c.test.passPercent + '%'}">60%</b></div>
+        <div><span>Attempts</span><b th:text="${c.attemptsUsed + ' of ' + (c.test.maxAttempts > 0 ? c.test.maxAttempts : 'unlimited')}">0 of 1</b></div>
+        <div><span>Opens</span><b th:text="${c.test.startAt != null ? #temporals.format(c.test.startAt, 'dd MMM yyyy, HH:mm') : 'Now'}">Now</b></div>
+        <div><span>Closes</span><b th:text="${c.test.endAt != null ? #temporals.format(c.test.endAt, 'dd MMM yyyy, HH:mm') : 'No closing date'}">-</b></div>
+        <p th:if="${!#strings.isEmpty(c.test.instructionsEn)}" class="muted test-instr" th:text="${c.test.instructionsEn}"></p>
+      </div>
+    </details>
+    <p th:if="${#lists.isEmpty(todo)}" class="empty-note">Nothing to take right now. You're up to date.</p>
+
+    <details class="done-list" th:if="${!#lists.isEmpty(done)}">
+      <summary th:text="${'Completed tests (' + #lists.size(done) + ')'}">Completed tests</summary>
+      <div class="done-row" th:each="c : ${done}">
+        <span th:text="${c.test.displayTitleEn}">Test</span>
+        <b th:text="${c.percent != null ? #numbers.formatDecimal(c.percent, 1, 1) + '%' : 'Submitted'}">72%</b>
+        <a th:if="${c.attemptId != null}" th:href="@{/delivery/attempts/{id}/summary(id=${c.attemptId})}">View</a>
+      </div>
+    </details>
+  </th:block>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Head of Department Console - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('home')}"></header>
+
+<main class="card wide">
+  <div class="workspace-banner hod">
+    <div>
+      <span class="workspace-role-chip" style="background:#e6f3f7; color:#0d5c75;">Level 3 · Department Workforce Command</span>
+      <h1 style="margin:0 0 4px; font-size:21px;">Welcome, <span th:text="${employee.nameEn}">Kavita Rao</span></h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        <span th:text="${employee.designation}">Head of Operations</span> &middot; Department: <b th:text="${employee.department}">Operations</b> &middot; ID: <span th:text="${employee.empId}">DEMO-HOD</span>
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/dashboards/department(sort='score_desc')}" class="btn btn-primary btn-sm">Full Dept Dashboard (High &rarr; Low)</a>
+      <a th:href="@{/dashboards/department(sort='score_asc')}" class="btn btn-outline btn-sm">Sort Low &rarr; High</a>
+      <a th:href="@{/results/export(department=${employee.department})}" class="btn btn-outline btn-sm">Export Excel</a>
+    </div>
+  </div>
+
+  <!-- Department KPIs -->
+  <div class="kpi-grid">
+    <div class="stat-card">
+      <div class="stat-label">Department Headcount</div>
+      <div class="stat-value" th:text="${departmentSummary.totalPeople}">0</div>
+      <div class="stat-desc"><span th:text="${departmentSummary.coveragePct}">0</span>% evaluated across role families</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Department Competency Index</div>
+      <div class="stat-value" th:text="${departmentSummary.averageIndexPct != null ? departmentSummary.averageIndexPct + '%' : '-'}">-</div>
+      <div class="stat-desc"><span th:text="${departmentSummary.greenCount}">0</span> Ready &middot; <span th:text="${departmentSummary.amberCount}">0</span> Action Req</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">Safety Gate Alerts</div>
+      <div class="stat-value" style="color:var(--danger);" th:text="${departmentSummary.safetyGates}">0</div>
+      <div class="stat-desc"><span th:text="${departmentSummary.redCount}">0</span> Critical readiness flags</div>
+    </div>
+  </div>
+
+  <!-- Phase 6: charts and plain-language summary -->
+  <div class="chart-grid">
+    <div th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
+    <div th:replace="~{fragments/charts :: statusBar(${chartStatus}, 'Readiness today')}"></div>
+    <div th:replace="~{fragments/charts :: trend(${chartTrend}, 'Department average score by month')}"></div>
+    <div th:replace="~{fragments/charts :: gapBars(${chartGaps}, 'Most common competency gaps')}"></div>
+    <th:block th:if="${!chartBreakdown.isEmpty()}"><div th:replace="~{fragments/charts :: breakdown(${chartBreakdown}, 'Readiness by role family')}"></div></th:block>
+  </div>
+
+  <!-- My team: the people who report to the HoD directly (normally the supervisors) -->
+  <div th:replace="~{fragments/myteam :: myteam(${myTeam}, 'My team', 'Their team')}"></div>
+  <p style="margin-top:8px;"><a th:href="@{/results-release}" class="btn btn-primary btn-sm">Publish results</a>
+     <a th:href="@{/dashboards/department(sort='score_asc')}" class="btn btn-outline btn-sm">Whole department list</a></p>
+
+  <!-- Optional Collapsed Self-Assessment Drawer (Never clutters top landing screen) -->
+  <details class="collapsible-drawer" th:if="${isAssessee}">
+    <summary>
+      <span>My Personal Assessments, Heat Map &amp; IDP</span>
+      <span style="font-size:12.5px; color:var(--text-muted);"
+            th:text="${pendingOfficialCount != null and pendingOfficialCount > 0 ? pendingOfficialCount + ' pending test(s)' : 'Click to expand'}">Expand</span>
+    </summary>
+    <div class="collapsible-body">
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a th:href="@{/delivery}" class="btn btn-primary btn-sm">My Scheduled Assessments (<span th:text="${pendingOfficialCount ?: 0}">0</span> pending)</a>
+        <a th:href="@{/practice}" class="btn btn-outline btn-sm">Practice Tests</a>
+        <a th:href="@{/me}" class="btn btn-outline btn-sm">My Results</a>
+        <a th:href="@{/plans}" class="btn btn-outline btn-sm">My Individual Development Plan</a>
+      </div>
+    </div>
+  </details>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

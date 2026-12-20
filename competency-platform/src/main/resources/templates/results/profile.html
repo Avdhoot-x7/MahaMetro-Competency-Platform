@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Competency Results &amp; Heat Map - Maha Metro</title>
+  <title>Your Result - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .heatmap-card:hover {
@@ -30,220 +30,204 @@
 </head>
 <body>
 
-<!-- Global Top Navigation Header -->
-<header class="top-nav">
-  <a th:href="@{/}" class="top-nav-brand">
-    <div class="brand-icon">M</div>
-    <div>
-      <div class="brand-title">MAHA METRO</div>
-      <div class="brand-subtitle">Competency Assessment Platform</div>
-    </div>
-  </a>
-
-  <nav class="top-nav-links">
-    <a th:href="@{/}" class="top-nav-link">Home</a>
-    <a th:href="@{/practice}" class="top-nav-link">Practice Drills</a>
-    <a th:href="@{/delivery}" class="top-nav-link">Assessments</a>
-    <a th:href="@{/me}" class="top-nav-link" th:classappend="${own ? 'active' : ''}">My Heat Map</a>
-    <a th:href="@{/plans}" class="top-nav-link">My IDP</a>
-    <a th:href="@{/profile}" class="top-nav-link">My Profile</a>
-    <a th:if="${!own}" th:href="@{/results}" class="top-nav-link active">Staff Results</a>
-  </nav>
-
-  <div class="top-nav-user" th:if="${employee != null}">
-    <a th:href="@{/}" class="btn btn-outline btn-sm" style="text-decoration:none; margin-right:8px;">&larr; Back to Candidate Hub</a>
-    <a th:href="@{/profile}" class="user-pill" style="text-decoration:none; color:inherit; cursor:pointer;" title="Click to view &amp; edit profile">
-      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
-      <b th:text="${employee.nameEn}">User Name</b>
-      <span style="color:#64748b;" th:text="'(' + ${employee.empId} + ')'">ID</span>
-    </a>
-    <form th:action="@{/logout}" method="post" style="margin: 0;">
-      <button type="submit" class="btn btn-outline btn-sm">Sign out</button>
-    </form>
-  </div>
-</header>
+<header th:replace="~{fragments/navbar :: navbar(${own} ? 'me' : 'results')}"></header>
 
 <main class="card wide">
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
     <p style="margin:0;">
-      <a th:href="@{/}">&larr; Home / Candidate Hub</a>
-      <span th:if="${!own}">&middot; <a th:href="@{/results}">Back to staff results</a></span>
+      <a th:href="@{/}" th:text="${navIsAssessee ? '← Back to Home' : '← Home'}">&larr; Back to Home</a>
+      <span th:if="${!own and (navIsSupervisor or navIsHod or navIsOrgExec or navIsCell or navIsSysAdmin)}">&middot; <a th:href="@{/results}">Back to staff results</a></span>
     </p>
-    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Candidate Hub</a>
   </div>
 
-  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+  <!-- Banner: Clean User Name & Role only on own candidate result; full metadata only for managers inspecting staff -->
+  <div class="dept-banner"
+       th:classappend="${#strings.containsIgnoreCase(employee.department, 'Operation') ? 'dept-operations' : (#strings.containsIgnoreCase(employee.department, 'Signal') or #strings.containsIgnoreCase(employee.department, 'Telecom') or #strings.containsIgnoreCase(employee.department, 'Eng') ? 'dept-engineering' : (#strings.containsIgnoreCase(employee.department, 'Station') ? 'dept-stations' : (#strings.containsIgnoreCase(employee.department, 'Traction') or #strings.containsIgnoreCase(employee.department, 'Civil') ? 'dept-traction' : 'dept-admin')))}">
     <div>
-      <h1 style="margin: 0;">Competency Results: <span th:text="${employee.nameEn}">Name</span> (<span th:text="${employee.empId}">ID</span>)</h1>
-      <p style="margin: 4px 0 0 0; color: #555;">
-        <span th:text="${employee.designation}"></span> &middot; <span th:text="${employee.department}"></span> &middot;
-        Role family <b th:text="${employee.roleFamilyCode}"></b> &middot; Grade <b th:text="${employee.gradeCode}"></b> &middot;
-        <span th:if="${employee.age != null}" th:text="'Age: ' + ${employee.age} + ' yrs &middot; '"></span>
-        <span th:if="${!#strings.isEmpty(employee.sector)}" th:text="'Sector: ' + ${employee.sector} + ' &middot; '"></span>
-        Location: <span th:text="${employee.location}">Nagpur</span>
+      <h1 style="margin: 0; font-size: 22px; color: #ffffff !important; font-weight: 700;">
+        <span th:text="${own ? 'Your Result: ' : 'Competency Results: '}">Your Result: </span>
+        <span th:text="${employee.nameEn}">Name</span>
+        <span th:if="${!own}" th:text="' (' + ${employee.empId} + ')'"></span>
+      </h1>
+      <p style="margin: 6px 0 0 0; color: rgba(255,255,255,0.92); font-size:14px;">
+        <span th:text="${employee.designation}">Role</span>
+        <span th:if="${!own}">
+          &middot; <span th:text="${employee.department}"></span> &middot;
+          Role <b th:text="${employee.roleFamilyCode != null ? (roleFamilyNames[employee.roleFamilyCode] ?: employee.roleFamilyCode) : '-'}"></b> &middot; Grade <b th:text="${employee.gradeCode}"></b>
+          <span th:if="${!#strings.isEmpty(employee.sector)}" th:text="' · Sector: ' + ${employee.sector}"></span>
+          &middot; Location: <span th:text="${employee.location}">Nagpur</span>
+        </span>
       </p>
     </div>
-    <div style="display: flex; gap: 8px;">
-      <a th:href="@{/results/export(q=${employee.empId})}" class="btn btn-outline btn-sm">
-        Export Excel Report (.xlsx)
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <a th:if="${!own and (navIsSupervisor or navIsHod or navIsOrgExec or navIsCell or navIsSysAdmin)}" th:href="@{/results/export(q=${employee.empId})}" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.15); color:#fff; border-color:rgba(255,255,255,0.35);">
+        Export Excel Report
       </a>
       <a th:href="@{/plans}" class="btn btn-accent btn-sm">
-        View Action IDP &rarr;
+        Open Learning Plan (IDP) &rarr;
       </a>
     </div>
   </div>
 
-  <!-- Headline Metric Ribbon -->
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0;">
-    <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #64748b;">Overall Readiness</div>
-      <div style="margin-top: 4px;">
-        <span class="badge" th:classappend="${#strings.toLowerCase(profile.readiness)}" th:text="${profile.readiness}" style="font-size: 16px; padding: 4px 12px;">Green</span>
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <!-- Bilingual Safety Refresher Notice (Calm, Clear English + Formal Marathi) -->
+  <div th:if="${safetyDutyBlocked == true}"
+       style="background:#fff7ed; border:1.5px solid #f59e0b; border-left:5px solid #ea580c; border-radius:var(--radius-md); padding:15px 18px; margin-top:16px;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+      <div>
+        <b style="color:#9a3412; font-size:15.5px;">Safety Refresher Training Required (सुरक्षा उजळणी प्रशिक्षण आवश्यक)</b>
+        <div style="font-size:13.5px; color:#7c2d12; margin-top:6px; line-height:1.5;">
+          One or more mandatory safety topics need refresher training and a follow-up check before you can handle independent safety duty. Please open your Learning Plan (IDP) to study the recommended guides and review your missed questions.
+        </div>
+        <div style="font-size:13.5px; color:#0f172a; font-weight:700; margin-top:6px; line-height:1.5;">
+          स्वतंत्र सुरक्षा कामापूर्वी संबंधित सुरक्षा विषयांचे उजळणी प्रशिक्षण आणि पुढील चाचणी पूर्ण करणे आवश्यक आहे. कृपया तुमचा विकास आराखडा (IDP) उघडून अभ्यास साहित्य आणि चुकलेल्या प्रश्नांची उत्तरे पहा.
+        </div>
       </div>
-    </div>
-    <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #64748b;">Competencies Met</div>
-      <div style="font-size: 24px; font-weight: 800; color: #059669;" th:text="${profile.index != null} ? ${profile.index} + '%' : '-'">0%</div>
-    </div>
-    <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #64748b;">Competency Gaps</div>
-      <div style="font-size: 24px; font-weight: 800; color: #ea580c;" th:text="${profile.gaps}">0</div>
-    </div>
-    <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #64748b;">Safety Gate Alerts</div>
-      <div style="font-size: 24px; font-weight: 800; color: #dc2626;" th:text="${profile.safetyGates}">0</div>
+      <form th:if="${canCloseSafetyGate == true}" th:action="@{/results/{id}/close-safety-gate(id=${employee.id})}" method="post"
+            style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0;"
+            data-confirm="Confirm lifting Safety Duty Block for this employee?">
+        <input type="text" name="closureNotes" placeholder="Closure verification note / Re-test ref" style="max-width:240px; margin:0; padding:6px 8px; background:#fff;">
+        <button type="submit" class="btn btn-danger btn-sm">Close Safety Gate</button>
+      </form>
     </div>
   </div>
 
-  <p th:if="${#lists.isEmpty(profile.rows)}">No role family is set for this person, so there is nothing to assess.</p>
+  <!-- Headline Metric Ribbon (Simple plain labels + bold black values) -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; margin: 20px 0;">
+    <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-md); padding: 14px; text-align: center;">
+      <div style="font-size: 13px; color: #475569; font-weight:600;">Overall Readiness</div>
+      <div style="font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 6px;"
+           th:text="${profile.readiness == 'Green' ? 'Ready' : (profile.readiness == 'Amber' ? 'In Progress' : (profile.readiness == 'Red' ? 'Needs Training' : 'Not Tested'))}">Ready</div>
+    </div>
+    <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-md); padding: 14px; text-align: center;">
+      <div style="font-size: 13px; color: #475569; font-weight:600;">Competency Score</div>
+      <div style="font-size: 24px; font-weight: 800; color: #0f172a; margin-top: 4px;" th:text="${profile.index != null} ? ${profile.index} + '%' : '-'">0%</div>
+    </div>
+    <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-md); padding: 14px; text-align: center;">
+      <div style="font-size: 13px; color: #475569; font-weight:600;">Topics to Improve</div>
+      <div style="font-size: 24px; font-weight: 800; color: #0f172a; margin-top: 4px;" th:text="${profile.gaps}">0</div>
+    </div>
+    <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-md); padding: 14px; text-align: center;">
+      <div style="font-size: 13px; color: #475569; font-weight:600;">Priority Safety Topics</div>
+      <div style="font-size: 24px; font-weight: 800; color: #0f172a; margin-top: 4px;" th:text="${profile.safetyGates}">0</div>
+    </div>
+  </div>
 
-  <!-- Interactive Visual Competency Result Heat Map Cards Section -->
-  <div th:if="${!#lists.isEmpty(profile.rows)}" class="heatmap-container" style="margin: 28px 0; background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow-sm);">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 14px;">
+  <p th:if="${#lists.isEmpty(profile.rows)}">No role topics are assigned for your account yet.</p>
+
+  <!-- Topic Score Heat Map Grid (No emojis) -->
+  <div th:if="${!#lists.isEmpty(profile.rows)}" class="heatmap-container" style="margin: 24px 0; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm);">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
       <div>
-        <h2 style="margin: 0; font-size: 19px; color: var(--primary); display: flex; align-items: center; gap: 8px;">
-          <span>🔥</span> Competency Result Heat Map &amp; Gap Matrix
+        <h2 style="margin: 0; font-size: 18px; color: var(--primary);">
+          Topic Score Overview
         </h2>
         <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--text-muted);">
-          Visual multidimensional matrix showing attained proficiency versus role required standards. Click any card or ledger row to inspect details.
+          Select any topic card to jump to its detailed score breakdown below.
         </p>
       </div>
 
       <!-- Category Filter Pills -->
       <div style="display: flex; gap: 6px; flex-wrap: wrap;" id="heatmap-filters">
-        <button type="button" class="btn btn-primary btn-sm" onclick="filterHeatmap('ALL', this)" style="border-radius: 20px;">All Competencies</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="filterHeatmap('SAFETY', this)" style="border-radius: 20px;">⚠️ Safety Gates (<span th:text="${profile.safetyGates}">0</span>)</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="filterHeatmap('GAPS', this)" style="border-radius: 20px;">⚡ Active Gaps (<span th:text="${profile.gaps}">0</span>)</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="filterHeatmap('MEETS', this)" style="border-radius: 20px;">✅ Meets Requirements</button>
+        <button type="button" class="btn btn-primary btn-sm" data-heatmap-filter="ALL" style="border-radius: 20px;">All Topics</button>
+        <button type="button" class="btn btn-outline btn-sm" data-heatmap-filter="SAFETY" style="border-radius: 20px;">Safety Topics (<span th:text="${profile.safetyGates}">0</span>)</button>
+        <button type="button" class="btn btn-outline btn-sm" data-heatmap-filter="GAPS" style="border-radius: 20px;">Needs Improvement (<span th:text="${profile.gaps}">0</span>)</button>
+        <button type="button" class="btn btn-outline btn-sm" data-heatmap-filter="MEETS" style="border-radius: 20px;">Met Standard</button>
       </div>
     </div>
 
-    <!-- Heat Map Grid Cards -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px;" id="heatmap-grid">
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px;" id="heatmap-grid">
       <div th:each="r, stat : ${profile.rows}"
            class="heatmap-card"
-           th:attr="data-category=${r.category}, data-safety=${r.safetyCritical}, data-gap=${r.gap}, data-status=${r.status}"
-           th:onclick="'toggleLedger(' + ${stat.index} + '); document.getElementById(''ledger-row-' + ${stat.index} + ''').scrollIntoView({behavior:''smooth'', block:''center''});'"
-           th:style="${r.safetyCritical && r.gap > 0 ? 'border: 2px solid #ef4444; background: linear-gradient(145deg, #fff5f5 0%, #fee2e2 100%); cursor:pointer;' : (r.gap >= 2 ? 'border: 2px solid #f97316; background: linear-gradient(145deg, #fffaf0 0%, #ffedd5 100%); cursor:pointer;' : (r.gap == 1 ? 'border: 1px solid #f59e0b; background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%); cursor:pointer;' : 'border: 1px solid #10b981; background: linear-gradient(145deg, #f0fdf4 0%, #dcfce7 100%); cursor:pointer;'))}"
-           style="border-radius: 10px; padding: 14px; position: relative; transition: all 0.2s ease-in-out; box-shadow: var(--shadow-sm);">
+           th:attr="data-category=${r.category}, data-safety=${r.safetyCritical}, data-gap=${r.gap}, data-status=${r.status}, data-ledger-idx=${stat.index}, data-scroll-row='ledger-row-' + ${stat.index}"
+           th:style="(${!r.assessed} ? 'border: 1.5px solid #cbd5e1; background: #f8fafc; cursor:pointer;' : (${r.safetyCritical && r.gap > 0} ? 'border: 2px solid #ef4444; background: #fff5f5; cursor:pointer;' : (${r.gap >= 2} ? 'border: 1.5px solid #f97316; background: #fffaf0; cursor:pointer;' : (${r.gap == 1} ? 'border: 1.5px solid #f59e0b; background: #fffbeb; cursor:pointer;' : 'border: 1.5px solid #10b981; background: #f0fdf4; cursor:pointer;')))) + ' border-radius: 10px; padding: 14px; transition: all 0.2s ease-in-out;'">
 
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
           <div>
-            <span style="font-weight: 800; font-size: 15px; color: #0f172a;" th:text="${r.code}">TO-01</span>
-            <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,0.06); color: #475569; margin-left: 4px;" th:text="${r.category}">Technical</span>
+            <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,0.06); color: #475569;" th:text="${r.category}">Core</span>
           </div>
-          <span class="badge" th:classappend="${#strings.replace(#strings.toLowerCase(r.status), ' ', '-')}" th:text="${r.status}" style="font-size: 11px;">Meets</span>
+          <span class="badge" th:classappend="${#strings.replace(#strings.toLowerCase(r.status), ' ', '-')}" th:text="${r.status == 'Safety gate' ? 'Safety Priority' : r.status}" style="font-size: 11px;">Meets</span>
         </div>
 
         <div style="font-weight: 600; font-size: 13.5px; color: #1e293b; margin-bottom: 8px; line-height: 1.35; min-height: 36px;">
-          <span th:text="${r.name}">Competency Name</span>
-          <span th:if="${r.safetyCritical}" style="color: #dc2626; font-size: 11px; display: block; font-weight: 700;">⚠️ Safety-Critical Gate</span>
+          <span th:text="${r.name}">Topic Name</span>
+          <span th:if="${r.safetyCritical}" style="color: #9a3412; font-size: 11.5px; display: block; font-weight: 700; margin-top:2px;">Safety Priority Topic</span>
         </div>
 
-        <!-- Heat Bar Level Visualizer -->
-        <div style="background: rgba(255,255,255,0.7); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.06); font-size: 12.5px;">
+        <div style="background: rgba(255,255,255,0.85); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.08); font-size: 12.5px;">
           <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
             <span>Required: <b th:text="'L' + ${r.required}">L3</b></span>
-            <span>Attained: <b th:text="${r.assessed ? 'L' + r.level : 'Not Assessed'}">L2</b></span>
+            <span>Current: <b th:text="${r.assessed ? 'L' + r.level : 'Not Tested'}">L2</b></span>
           </div>
-
-          <!-- Visual Dot Indicators for 5 Levels -->
           <div style="display: flex; gap: 4px; margin-top: 6px;">
             <div th:each="lvl : ${#numbers.sequence(1, 5)}"
-                 th:style="${lvl <= r.level ? (r.gap > 0 ? 'background:#ef4444;' : 'background:#10b981;') : (lvl <= r.required ? 'background:#cbd5e1; border: 1px dashed #94a3b8;' : 'background:#f1f5f9;')}"
-                 style="flex: 1; height: 8px; border-radius: 3px;"
-                 th:title="'Level ' + ${lvl}">
+                 th:style="'flex: 1; height: 8px; border-radius: 3px; ' + (${!r.assessed} ? (${lvl <= r.required} ? 'background:#cbd5e1; border: 1px dashed #94a3b8;' : 'background:#f1f5f9;') : (${lvl <= r.level} ? (${r.gap > 0} ? 'background:#ef4444;' : 'background:#10b981;') : (${lvl <= r.required} ? 'background:#cbd5e1; border: 1px dashed #94a3b8;' : 'background:#f1f5f9;')))">
             </div>
           </div>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: #475569;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12.5px; color: #334155;">
           <span>Score: <b th:text="${r.score != null ? r.score + '%' : '-'}">78%</b></span>
-          <span style="color:var(--primary); font-weight:600;">🔍 View Ledger &darr;</span>
+          <span style="color:var(--primary); font-weight:600;">View Details &darr;</span>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Interactive Competency Overview & Expandable Ledger Section -->
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:36px; margin-bottom:12px;">
+  <!-- Expandable Competency Details Section -->
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:30px; margin-bottom:12px;">
     <div>
-      <h2 style="margin:0; font-size:20px; color:var(--text-main);">
-        📊 Competency Scores &amp; Interactive Performance Ledger
+      <h2 style="margin:0; font-size:18px; color:var(--text-main);">
+        Topic-by-Topic Breakdown
       </h2>
       <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted);">
-        Click any competency row or button to expand the detailed evaluation breakdown below it.
+        Select any topic row or click Details to inspect required vs attained levels.
       </p>
     </div>
 
     <div style="display:flex; gap:8px;">
-      <button type="button" class="btn btn-outline btn-sm" onclick="expandAllLedgers(true);">
-        📂 Expand All
-      </button>
-      <button type="button" class="btn btn-outline btn-sm" onclick="expandAllLedgers(false);">
-        📁 Collapse All
-      </button>
+      <button type="button" class="btn btn-outline btn-sm" data-expand-ledgers="true">Expand All</button>
+      <button type="button" class="btn btn-outline btn-sm" data-expand-ledgers="false">Collapse All</button>
     </div>
   </div>
 
-  <!-- Expandable Ledger Table -->
+  <div class="table-responsive">
   <table th:if="${!#lists.isEmpty(profile.rows)}" style="width:100%; border-collapse:collapse;">
     <thead>
       <tr style="background:#f1f5f9;">
-        <th style="width:36px; text-align:center;"></th>
-        <th>Code</th>
-        <th>Competency Name</th>
+        <th style="width:32px; text-align:center;"></th>
+        <th>Topic Name</th>
         <th>Category</th>
         <th style="text-align:center;">Required</th>
-        <th style="text-align:center;">Attained</th>
+        <th style="text-align:center;">Current</th>
         <th style="text-align:center;">Score</th>
         <th style="text-align:center;">Gap</th>
         <th>Status</th>
-        <th style="text-align:right;">Ledger</th>
+        <th style="text-align:right;">Details</th>
       </tr>
     </thead>
     <tbody th:each="r, stat : ${profile.rows}">
-      <!-- Summary Row (Clickable) -->
       <tr th:id="'ledger-row-' + ${stat.index}"
           class="comp-overview-row"
-          th:onclick="'toggleLedger(' + ${stat.index} + ')'"
+          th:attr="data-ledger-idx=${stat.index}"
           style="border-bottom:1px solid #e2e8f0;">
-        <td style="text-align:center; font-size:14px; color:#64748b;" th:id="'toggle-icon-' + ${stat.index}">▶</td>
-        <td><b th:text="${r.code}">TO-01</b></td>
+        <td style="text-align:center; font-size:12px; color:#64748b;" th:id="'toggle-icon-' + ${stat.index}">&rsaquo;</td>
         <td>
-          <span th:text="${r.name}" style="font-weight:600; color:var(--text-main);">Competency Name</span>
-          <span th:if="${r.safetyCritical}" style="color: #dc2626; font-size: 11px; font-weight:700; margin-left:6px;">(Safety Gate)</span>
+          <span th:text="${r.name}" style="font-weight:600; color:var(--text-main);">Topic</span>
+          <span th:if="${r.safetyCritical}" style="color: #9a3412; font-size: 11px; font-weight:700; margin-left:6px;">(Safety)</span>
         </td>
-        <td th:text="${r.category}" style="font-size:13px; color:#475569;">Technical</td>
+        <td th:text="${r.category}" style="font-size:13px; color:#475569;">Core</td>
         <td style="text-align:center; font-weight:700;" th:text="'L' + ${r.required}">L3</td>
-        <td style="text-align:center; font-weight:700;" th:style="${r.gap > 0 ? 'color:#dc2626;' : 'color:#059669;'}" th:text="${r.assessed ? 'L' + r.level : '-'}">L2</td>
+        <td style="text-align:center; font-weight:700;" th:style="'text-align:center; font-weight:700; ' + (${!r.assessed} ? 'color:#64748b;' : (${r.gap > 0} ? 'color:#dc2626;' : 'color:#059669;'))" th:text="${r.assessed ? 'L' + r.level : '-'}">L2</td>
         <td style="text-align:center; font-weight:700;" th:text="${r.score != null} ? ${r.score} + '%' : '-'">78.5%</td>
         <td style="text-align:center;">
           <span th:if="${r.gap > 0}" class="badge red" th:text="'-' + ${r.gap}">-1</span>
           <span th:if="${r.gap == 0}" class="badge green">0</span>
         </td>
         <td>
-          <span class="badge" th:classappend="${#strings.replace(#strings.toLowerCase(r.status), ' ', '-')}" th:text="${r.status}">Meets</span>
+          <span class="badge" th:classappend="${#strings.replace(#strings.toLowerCase(r.status), ' ', '-')}" th:text="${r.status == 'Safety gate' ? 'Safety Priority' : r.status}">Meets</span>
         </td>
         <td style="text-align:right;">
           <button type="button" class="btn btn-outline btn-sm" style="font-size:12px; padding:3px 8px;" th:id="'toggle-btn-' + ${stat.index}">
@@ -252,180 +236,63 @@
         </td>
       </tr>
 
-      <!-- Detailed Breakdown Drawer Row (Initially Collapsed, Expands on Click) -->
       <tr th:id="'ledger-drawer-' + ${stat.index}" class="comp-detail-drawer">
-        <td colspan="10" style="padding:16px 20px;">
-          <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:18px; box-shadow:var(--shadow-sm);">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:12px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
+        <td colspan="10" style="padding:14px 16px;">
+          <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
               <div>
-                <span class="badge blue" th:text="${r.category}">Technical</span>
-                <span th:if="${r.safetyCritical}" class="badge red">⚠️ Safety-Critical Operational Gate</span>
-                <h3 style="margin:6px 0 2px; font-size:16px; color:var(--primary);" th:text="${r.code} + ' : ' + ${r.name}">TO-01 : Driving</h3>
+                <span class="badge blue" th:text="${r.category}">Core</span>
+                <span th:if="${r.safetyCritical}" class="badge amber">Safety Priority Topic</span>
+                <h3 style="margin:6px 0 2px; font-size:16px; color:var(--primary);" th:text="${r.name}">Safety</h3>
               </div>
-              <div style="text-align:right;">
-                <div style="font-size:12px; color:var(--text-muted);">Proficiency Target</div>
-                <div style="font-size:15px; font-weight:700; color:var(--text-main);">
-                  Required: <span th:text="'Level ' + ${r.required}">Level 3</span> &middot; Attained: <span th:style="${r.gap > 0 ? 'color:#dc2626;' : 'color:#059669;'}" th:text="${r.assessed ? 'Level ' + r.level : 'Not Assessed'}">Level 2</span>
-                </div>
+              <div style="font-size:13.5px; font-weight:700; color:var(--text-main);">
+                Required: <span th:text="'Level ' + ${r.required}">Level 3</span> &middot; Current: <span th:text="${r.assessed ? 'Level ' + r.level : 'Not Tested'}">Level 2</span>
               </div>
             </div>
 
-            <!-- Detailed Metrics Grid -->
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
-              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px;">
-                <div style="font-size:11px; text-transform:uppercase; font-weight:700; color:#64748b;">Assessment Score</div>
-                <div style="font-size:18px; font-weight:800; color:var(--primary);" th:text="${r.score != null ? r.score + '%' : 'Pending Evaluation'}">78.5%</div>
-                <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Standard Cut Score: 70.0%</div>
-              </div>
-
-              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px;">
-                <div style="font-size:11px; text-transform:uppercase; font-weight:700; color:#64748b;">Evaluation Status</div>
-                <div style="font-size:16px; font-weight:700;" th:style="${r.gap > 0 ? 'color:#dc2626;' : 'color:#059669;'}" th:text="${r.status}">Meets Requirement</div>
-                <div style="font-size:11.5px; color:#64748b; margin-top:2px;" th:text="${r.gap > 0 ? '-' + r.gap + ' Level Gap to target' : 'Certified compliant'}">Compliant</div>
-              </div>
-
-              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px;">
-                <div style="font-size:11px; text-transform:uppercase; font-weight:700; color:#64748b;">Certification Protocol</div>
-                <div style="font-size:14px; font-weight:600; color:var(--text-main);" th:text="${r.safetyCritical ? 'Annual Recertification (Mandatory)' : 'Biennial Evaluation'}">Annual</div>
-                <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Maha Metro Center of Excellence</div>
-              </div>
-            </div>
-
-            <!-- Prescribed Training / Intervention (if gap exists) -->
-            <div th:if="${r.gap > 0}" style="padding:12px 14px; background:#fff7ed; border-left:4px solid #ea580c; border-radius:4px; margin-bottom:12px;">
-              <b style="color:#9a3412; font-size:13.5px;">🎯 Targeted Training Prescription:</b>
-              <div style="font-size:13px; color:#7c2d12; margin-top:3px;">
-                This competency exhibits an active gap. An intervention module at Maha Metro CoE has been prescribed under your Individual Development Plan (IDP).
-              </div>
+            <div th:if="${r.gap > 0}" style="padding:12px 14px; background:#fff7ed; border-left:4px solid #ea580c; border-radius:4px;">
+              <b style="color:#9a3412; font-size:13.5px;">Study Materials &amp; Missed Questions Available in Learning Plan (IDP)</b>
               <div style="margin-top:8px;">
-                <a th:href="@{/plans}" class="btn btn-accent btn-sm" style="font-size:12px; padding:4px 10px;">
-                  Inspect IDP Module Details &rarr;
+                <a th:if="${plan != null}" th:href="@{/plans/{pid}(pid=${plan.id}, comp=${r.code})}" class="btn btn-accent btn-sm">
+                  Open Study Plan &rarr;
+                </a>
+                <a th:if="${plan == null}" th:href="@{/plans}" class="btn btn-accent btn-sm">
+                  Open Learning Plan (IDP) &rarr;
                 </a>
               </div>
             </div>
 
-            <!-- Compliant Note (if no gap) -->
-            <div th:if="${r.gap == 0}" style="padding:10px 14px; background:#f0fdf4; border-left:4px solid #10b981; border-radius:4px; font-size:13px; color:#166534;">
-              <b>✓ Certified Standard Met:</b> Candidate demonstrates satisfactory competence according to role specification standards. Continuous practice is encouraged to maintain proficiency.
+            <div th:if="${r.assessed and r.gap == 0}" style="padding:10px 14px; background:#f0fdf4; border-left:4px solid #10b981; border-radius:4px; font-size:13px; color:#166534;">
+              <b>Standard Met:</b> Your performance meets the required level for this topic.
+            </div>
+            <div th:if="${!r.assessed}" style="padding:10px 14px; background:#f8fafc; border-left:4px solid #94a3b8; border-radius:4px; font-size:13px; color:#475569;">
+              <b>Not Tested Yet:</b> Complete your scheduled assessment covering this topic.
             </div>
           </div>
         </td>
       </tr>
     </tbody>
   </table>
+  </div>
 
-  <!-- Individual Development Plan (IDP) Section -->
-  <div th:if="${plan != null}" style="margin-top: 36px; padding: 22px; background: #fffaf0; border: 1px solid #fed7aa; border-radius: var(--radius-lg);">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-      <h2 style="margin: 0; color: #9a3412;">
-        🎯 Prescription: Individual Development Plan (IDP) &middot; Cycle <span th:text="${plan.cycle}">baseline</span>
-      </h2>
-      <span class="badge" th:classappend="${plan.status == 'confirmed' ? 'green' : 'amber'}" th:text="${#strings.toUpperCase(plan.status)}">PROPOSED</span>
-    </div>
-
-    <p th:if="${plan.status == 'confirmed'}" style="margin-top: 6px; color: #475569;">
-      Confirmed by <b th:text="${plan.confirmedBy}"></b> on <span th:text="${#temporals.format(plan.confirmedAt, 'yyyy-MM-dd HH:mm')}"></span>
-    </p>
-    <p th:if="${#lists.isEmpty(planItems)}" style="margin-top: 6px; color: #059669;">No gaps found. All competencies meet requirements.</p>
-
-    <div th:each="it : ${planItems}" class="plan-item" th:classappend="${#strings.toLowerCase(it.gapType)}" style="margin-top: 12px; background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
-      <div style="display: flex; justify-content: space-between; align-items: center;">
-        <div>
-          <b th:text="${it.competencyCode}" style="font-size: 15px;"></b>
-          <span class="badge" th:classappend="${it.gapType == 'safety' ? 'safety-gate' : (it.gapType == 'major' ? 'priority' : (it.gapType == 'minor' ? 'developing' : (it.gapType == 'strength' ? 'green' : '')))}"
-                th:text="${it.gapType == 'safety' ? 'Safety gate (30-day target)' : (it.gapType == 'major' ? 'Major gap 2+ levels (60-day target)' : (it.gapType == 'minor' ? 'Minor gap 1 level (90-day target)' : (it.gapType == 'behavioural' ? 'Behavioural gap (90-day target)' : 'Strength (Mentorship / SME Author)')))}">
-          </span>
-        </div>
-        <span class="badge" th:text="${'Item: ' + it.status}">Item: open</span>
-      </div>
-
-      <div class="meta" style="font-size: 13px; color: #555; margin: 6px 0;">
-        Required: <span th:text="${it.requiredLevel}"></span> &middot;
-        Attained: <span th:text="${it.attainedLevel}"></span> &middot;
-        Score: <span th:text="${it.score}"></span>
-        <span th:if="${it.targetDate != null}"> &middot; Target date: <b th:text="${#temporals.format(it.targetDate, 'yyyy-MM-dd')}"></b></span>
-      </div>
-
-      <div th:if="${interventions != null and interventions.containsKey(it.interventionId)}" style="margin-top: 4px;">
-        <b th:text="${interventions.get(it.interventionId).titleEn}" style="color: var(--primary);">Training Course</b>
-        <span style="font-size: 13px; color: #666;">
-          (<span th:text="${interventions.get(it.interventionId).provider}">CoE</span>,
-           <span th:text="${interventions.get(it.interventionId).mode}">Classroom</span>,
-           <span th:text="${interventions.get(it.interventionId).durationHours}">4</span> hours)
-        </span>
-      </div>
-      <div th:if="${it.gapType != 'strength'}" style="font-size: 12px; color: #777; margin-top: 4px;">
-        Re-test (T1) within 2 weeks after training; on-the-job check (T2) after approx 3 months.
+  <!-- Compact Link to Learning Plan (Replaces old giant Prescriptive IDP table) -->
+  <div th:if="${plan != null}" style="margin-top:26px; padding:18px 20px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:var(--radius-md); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div>
+      <b style="color:var(--primary); font-size:15.5px;">Individual Development Plan (IDP)</b>
+      <div style="font-size:13.5px; color:var(--text-muted); margin-top:4px;">
+        View study materials, course links, books, and missed questions organized by topic.
       </div>
     </div>
-
-    <div th:if="${canConfirmPlan}" style="margin-top: 18px;">
-      <form th:action="@{/plans/{id}/confirm(id=${plan.id})}" method="post">
-        <button type="submit" class="btn btn-primary">Confirm Development Plan</button>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/plans}" class="btn btn-accent">Open Learning Plan (IDP) &rarr;</a>
+      <form th:if="${canConfirmPlan}" th:action="@{/plans/{id}/confirm(id=${plan.id})}" method="post" style="margin:0;">
+        <button type="submit" class="btn btn-primary">Confirm Plan</button>
       </form>
     </div>
   </div>
 </main>
 
-<script>
-  function filterHeatmap(type, btn) {
-    document.querySelectorAll('#heatmap-filters button').forEach(b => {
-      b.className = 'btn btn-outline btn-sm';
-      b.style.borderRadius = '20px';
-    });
-    btn.className = 'btn btn-primary btn-sm';
-    btn.style.borderRadius = '20px';
-
-    const cards = document.querySelectorAll('.heatmap-card');
-    cards.forEach(card => {
-      const isSafety = card.getAttribute('data-safety') === 'true';
-      const gap = parseInt(card.getAttribute('data-gap') || '0');
-      if (type === 'ALL') {
-        card.style.display = 'block';
-      } else if (type === 'SAFETY') {
-        card.style.display = (isSafety && gap > 0) ? 'block' : 'none';
-      } else if (type === 'GAPS') {
-        card.style.display = (gap > 0) ? 'block' : 'none';
-      } else if (type === 'MEETS') {
-        card.style.display = (gap === 0) ? 'block' : 'none';
-      }
-    });
-  }
-
-  function toggleLedger(idx) {
-    const drawer = document.getElementById('ledger-drawer-' + idx);
-    const icon = document.getElementById('toggle-icon-' + idx);
-    const btn = document.getElementById('toggle-btn-' + idx);
-    if (!drawer) return;
-
-    if (drawer.classList.contains('open')) {
-      drawer.classList.remove('open');
-      if (icon) icon.innerText = '▶';
-      if (btn) btn.innerText = 'Details ↓';
-    } else {
-      drawer.classList.add('open');
-      if (icon) icon.innerText = '▼';
-      if (btn) btn.innerText = 'Close ↑';
-    }
-  }
-
-  function expandAllLedgers(expand) {
-    const drawers = document.querySelectorAll('.comp-detail-drawer');
-    drawers.forEach((drawer, idx) => {
-      const icon = document.getElementById('toggle-icon-' + idx);
-      const btn = document.getElementById('toggle-btn-' + idx);
-      if (expand) {
-        drawer.classList.add('open');
-        if (icon) icon.innerText = '▼';
-        if (btn) btn.innerText = 'Close ↑';
-      } else {
-        drawer.classList.remove('open');
-        if (icon) icon.innerText = '▶';
-        if (btn) btn.innerText = 'Details ↓';
-      }
-    });
-  }
-</script>
-
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/dashboards.js}" defer></script>
 </body>
 </html>

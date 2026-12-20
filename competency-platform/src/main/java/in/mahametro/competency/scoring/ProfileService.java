@@ -139,25 +139,89 @@ public class ProfileService {
         return composite(byCycle.get(latest), weights);
     }
 
-    /** Weighted average of the methods that were measured; the share of a missing method is spread over the rest. */
+    /** Weighted average of measured methods with a strict 40% ceiling on supervisor ratings. */
     static Double composite(Map<String, Double> byMethod, Map<String, Integer> weights) {
-        double total = 0;
-        double weightSum = 0;
+        if (byMethod == null || byMethod.isEmpty()) {
+            return null;
+        }
+        boolean hasRating = byMethod.containsKey("rating");
+        long objectiveCount = byMethod.keySet().stream()
+                .filter(k -> !"rating".equalsIgnoreCase(k))
+                .count();
+        // Framework §2/§6: a supervisor rating alone cannot constitute an assessed competency score
+        if (hasRating && objectiveCount == 0) {
+            return null;
+        }
+
+        double objTotal = 0.0;
+        double objWeightSum = 0.0;
+        double ratingVal = byMethod.getOrDefault("rating", 0.0);
+        int ratingWeight = weights != null ? weights.getOrDefault("rating", 0) : 0;
+
         for (Map.Entry<String, Double> entry : byMethod.entrySet()) {
-            int weight = weights.getOrDefault(entry.getKey(), 0);
-            total += entry.getValue() * weight;
-            weightSum += weight;
-        }
-        if (weightSum == 0) {
-            // only methods with no weight were measured (for example a knowledge test on a behavioural competency)
-            if (byMethod.isEmpty()) {
-                return null;
+            if ("rating".equalsIgnoreCase(entry.getKey())) {
+                continue;
             }
-            for (double value : byMethod.values()) {
-                total += value;
-            }
-            return Math.round(10.0 * total / byMethod.size()) / 10.0;
+            int w = weights != null ? weights.getOrDefault(entry.getKey(), 0) : 0;
+            objTotal += entry.getValue() * w;
+            objWeightSum += w;
         }
-        return Math.round(10.0 * total / weightSum) / 10.0;
+
+        if (!hasRating) {
+            if (objWeightSum == 0) {
+                double meanSum = 0.0;
+                for (double v : byMethod.values()) meanSum += v;
+                return Math.round(10.0 * meanSum / byMethod.size()) / 10.0;
+            }
+            return Math.round(10.0 * objTotal / objWeightSum) / 10.0;
+        }
+
+        // Objective methods + supervisor rating both present
+        double objAvg;
+        if (objWeightSum == 0) {
+            double meanSum = 0.0;
+            for (Map.Entry<String, Double> entry : byMethod.entrySet()) {
+                if (!"rating".equalsIgnoreCase(entry.getKey())) {
+                    meanSum += entry.getValue();
+                }
+            }
+            objAvg = meanSum / objectiveCount;
+            double combined = objAvg * 0.60 + ratingVal * 0.40;
+            return Math.round(10.0 * combined) / 10.0;
+        }
+
+        double rawTotalWeight = objWeightSum + ratingWeight;
+        double ratingShare = rawTotalWeight > 0 ? (ratingWeight / rawTotalWeight) : 0.0;
+        if (ratingShare > 0.40) {
+            // Cap supervisor rating share at 40% and distribute 60% proportionally across objective methods
+            objAvg = objTotal / objWeightSum;
+            double combined = objAvg * 0.60 + ratingVal * 0.40;
+            return Math.round(10.0 * combined) / 10.0;
+        }
+
+        double total = objTotal + ratingVal * ratingWeight;
+        return Math.round(10.0 * total / rawTotalWeight) / 10.0;
+    }
+
+    public int scoreToLevel(double score) {
+        return LevelRules.levelFor(score, cutScores.findAllByOrderByLevelNoAsc());
+    }
+
+    public static int ratingLevelToMidpoint(int ratingLevel) {
+        return switch (Math.max(1, Math.min(5, ratingLevel))) {
+            case 1 -> 25;
+            case 2 -> 47;
+            case 3 -> 62;
+            case 4 -> 77;
+            default -> 92;
+        };
+    }
+
+    public static int scoreToNearestRatingLevel(double score) {
+        if (score < 40.0) return 1;
+        if (score < 55.0) return 2;
+        if (score < 70.0) return 3;
+        if (score < 85.0) return 4;
+        return 5;
     }
 }

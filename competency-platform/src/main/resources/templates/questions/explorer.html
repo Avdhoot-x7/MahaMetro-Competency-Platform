@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="_csrf" th:content="${_csrf != null ? _csrf.token : ''}">
+  <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
+  <title>Question bank explorer - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/space.css}">
+</head>
+<body class="space-body">
+<header th:replace="~{fragments/navbar :: navbar('explorer')}"></header>
+
+<main class="space" id="explorer" th:attr="data-can-edit=${canEdit}">
+  <canvas class="space-canvas" aria-hidden="true"></canvas>
+  <div class="earth" aria-hidden="true"></div>
+  <div class="space-inner">
+    <div class="space-head">
+      <div>
+        <h1>Question bank</h1>
+        <p>Click a competency to open its sub-competencies, then a sub-competency to see its questions. Click any question to open it.</p>
+      </div>
+      <div class="space-search">
+        <input type="search" id="qxSearch" placeholder="Search by code, words in the question, competency…" aria-label="Search questions" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="hud-stats" aria-live="polite">
+      <div class="hud-stat"><b id="hudComp">0</b><span>Competencies</span></div>
+      <div class="hud-stat"><b id="hudSubs">0</b><span>Sub-competencies</span></div>
+      <div class="hud-stat"><b id="hudQs">0</b><span>Questions</span></div>
+      <div class="hud-stat"><b id="hudActive">0</b><span>Active</span></div>
+    </div>
+
+    <nav class="crumbs" id="qxCrumbs" aria-label="Where you are"></nav>
+    <div class="glass" id="qxStage"><div class="qx-loading">Loading…</div></div>
+  </div>
+
+  <!-- 80% pop-up for one question -->
+  <div class="qx-modal" id="qxModal" hidden>
+    <div class="qx-modal-backdrop" data-close></div>
+    <div class="qx-modal-panel" role="dialog" aria-modal="true" aria-labelledby="qxTitle">
+      <button type="button" class="qx-close" data-close aria-label="Close">&times;</button>
+      <div id="qxBody"></div>
+    </div>
+  </div>
+</main>
+
+<script th:src="@{/js/space-bg.js}" defer></script>
+<script th:src="@{/js/explorer.js}" defer></script>
+</body>
+</html>

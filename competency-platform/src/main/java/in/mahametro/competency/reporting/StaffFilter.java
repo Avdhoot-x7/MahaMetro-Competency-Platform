@@ -11,6 +11,7 @@ public class StaffFilter {
     private String gradeCode = "";
     private String readiness = "";
     private String reportingOfficer = "";
+    private String sort = "";
 
     public StaffFilter() {
     }
@@ -32,4 +33,7 @@ public class StaffFilter {
 
     public String getReportingOfficer() { return reportingOfficer; }
     public void setReportingOfficer(String reportingOfficer) { this.reportingOfficer = reportingOfficer != null ? reportingOfficer.trim() : ""; }
+
+    public String getSort() { return sort; }
+    public void setSort(String sort) { this.sort = sort != null ? sort.trim() : ""; }
 }

@@ -3,142 +3,294 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Individual Development Plan - Maha Metro</title>
+  <title>Topic Study Plan &amp; Wrong Questions - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .idp-topic-card {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin: 18px 0;
+      box-shadow: var(--shadow-sm);
+    }
+    .idp-topic-card.safety { border-left: 5px solid var(--danger); }
+    .idp-topic-card.major { border-left: 5px solid #ea580c; }
+    .idp-topic-card.minor { border-left: 5px solid #eab308; }
+    .idp-topic-card.behavioural { border-left: 5px solid var(--primary); }
+    .idp-topic-card.strength { border-left: 5px solid var(--success); }
+
+    .study-resource-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-top: 10px;
+    }
+    .wrong-q-box {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-top: 12px;
+    }
+    .wrong-opt {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin: 6px 0;
+      font-size: 13.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .wrong-opt.is-right { background: #f0fdf4; border-color: #86efac; }
+    .wrong-opt.is-picked { background: #fef2f2; border-color: #fca5a5; }
+  </style>
 </head>
 <body>
-
-<!-- Global Top Navigation Header -->
-<header class="top-nav">
-  <a th:href="@{/}" class="top-nav-brand">
-    <div class="brand-icon">M</div>
-    <div>
-      <div class="brand-title">MAHA METRO</div>
-      <div class="brand-subtitle">Competency Assessment Platform</div>
-    </div>
-  </a>
-
-  <nav class="top-nav-links">
-    <a th:href="@{/}" class="top-nav-link">Home</a>
-    <a th:href="@{/practice}" class="top-nav-link">Practice Drills</a>
-    <a th:href="@{/delivery}" class="top-nav-link">Assessments</a>
-    <a th:href="@{/me}" class="top-nav-link">My Heat Map</a>
-    <a th:href="@{/plans}" class="top-nav-link active">My IDP</a>
-    <a th:href="@{/profile}" class="top-nav-link">My Profile</a>
-  </nav>
-
-  <div class="top-nav-user" th:if="${(currentUser != null ? currentUser : employee) != null}">
-    <a th:href="@{/}" class="btn btn-outline btn-sm" style="text-decoration:none; margin-right:8px;">&larr; Back to Candidate Hub</a>
-    <a th:href="@{/profile}" class="user-pill" style="text-decoration:none; color:inherit; cursor:pointer;" title="Click to view &amp; edit profile">
-      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
-      <b th:text="${(currentUser != null ? currentUser : employee).nameEn}">User Name</b>
-      <span style="color:#64748b;" th:text="'(' + ${(currentUser != null ? currentUser : employee).empId} + ')'">ID</span>
-    </a>
-    <form th:action="@{/logout}" method="post" style="margin: 0;">
-      <button type="submit" class="btn btn-outline btn-sm">Sign out</button>
-    </form>
-  </div>
-</header>
+<header th:replace="~{fragments/navbar :: navbar('plans')}"></header>
 
 <main class="card wide">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-    <p style="margin:0;">
-      <a th:href="@{/}">&larr; Home / Candidate Hub</a> &middot;
-      <a th:href="@{/plans}">Back to all plans</a> &middot;
-      <a th:href="@{/results/{id}(id=${employee.id})}">View full competency profile</a>
-    </p>
-    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Candidate Hub</a>
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+    <div>
+      <span class="badge blue" th:text="${!#strings.isEmpty(focusComp) ? 'Topic Focus: ' + focusComp : 'Complete Study Plan'}">Study Plan</span>
+      <h1 style="margin:6px 0 4px;">
+        Development Plan: <span th:text="${employee.nameEn}">Employee</span>
+      </h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        <span th:text="${employee.designation}">Role</span> &middot;
+        Score Index: <b style="color:#0f172a;" th:text="${plan.competencyIndex} + '%'">72%</b> &middot;
+        Status: <b style="color:#0f172a;" th:text="${plan.status == 'confirmed' ? 'Approved' : 'Active Study Plan'}">Active</b>
+      </p>
+    </div>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/plans}" class="btn btn-outline btn-sm">&larr; Back to Topic Selector</a>
+      <a th:if="${!#strings.isEmpty(focusComp)}" th:href="@{/plans/{id}(id=${plan.id})}" class="btn btn-outline btn-sm">Show All Topics</a>
+      <button type="button" class="btn btn-outline btn-sm" data-expand-all-wrong="true">Expand All Wrong Questions</button>
+    </div>
   </div>
 
-  <p th:if="${msg != null}" class="msg" th:text="${msg}"></p>
+  <div th:if="${msg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${msg}">Updated</div>
 
-  <h1>🎯 Individual Development Plan: <span th:text="${employee.nameEn}">Name</span> (<span th:text="${employee.empId}">ID</span>)</h1>
-  <p>
-    <span th:text="${employee.designation}"></span> &middot;
-    <span th:text="${employee.department}"></span> &middot;
-    Role family <b th:text="${employee.roleFamilyCode}"></b> &middot;
-    Cycle <b th:text="${plan.cycle}">baseline</b>
-  </p>
-
-  <p class="row">
-    <span>Readiness: <b class="badge" th:classappend="${#strings.toLowerCase(plan.readiness)}" th:text="${plan.readiness}">Red</b></span>
-    <span>Competency Index: <b th:text="${plan.competencyIndex != null} ? ${plan.competencyIndex} + '%' : '-'">0%</b></span>
-    <span>Plan Status: <b class="badge" th:classappend="${plan.status == 'confirmed' ? 'green' : 'amber'}" th:text="${#strings.toUpperCase(plan.status)}">PROPOSED</b></span>
-  </p>
-
-  <div th:if="${plan.status == 'confirmed'}" class="msg" style="margin-bottom: 16px;">
-    Confirmed by <b th:text="${plan.confirmedBy}"></b> on <span th:text="${#temporals.format(plan.confirmedAt, 'yyyy-MM-dd HH:mm')}"></span>
+  <div th:if="${plan.status == 'confirmed'}" style="background:#f0fdf4; border:1px solid #86efac; padding:10px 14px; border-radius:var(--radius-md); margin:14px 0; font-size:13px; color:#166534;">
+    Confirmed by <b th:text="${plan.confirmedBy}">SUP</b> on <span th:text="${#temporals.format(plan.confirmedAt, 'yyyy-MM-dd HH:mm')}">Date</span>.
   </div>
 
-  <h2>Prescribed Interventions</h2>
-  <p th:if="${#lists.isEmpty(items)}">No gap items found in this plan. All assessed competencies meet or exceed required levels.</p>
+  <p th:if="${#lists.isEmpty(items)}" style="margin-top:20px; color:#059669; font-weight:600;">No gaps found in this plan.</p>
 
-  <div th:each="it : ${items}" class="plan-item" th:classappend="${#strings.toLowerCase(it.gapType)}">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+  <div th:each="it : ${items}" class="idp-topic-card" th:classappend="${#strings.toLowerCase(it.gapType)}">
+    <!-- Topic Header -->
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border);">
       <div>
-        <b th:text="${it.competencyCode}">CODE</b>:
-        <span th:if="${competencies.containsKey(it.competencyCode)}" th:text="${competencies.get(it.competencyCode).nameEn}">Name</span>
-        <span class="badge" th:classappend="${it.gapType == 'safety' ? 'safety-gate' : (it.gapType == 'major' ? 'priority' : (it.gapType == 'minor' ? 'developing' : (it.gapType == 'strength' ? 'green' : '')))}"
-              th:text="${it.gapType == 'safety' ? 'Safety gate (30-day target)' : (it.gapType == 'major' ? 'Major gap 2+ levels (60-day target)' : (it.gapType == 'minor' ? 'Minor gap 1 level (90-day target)' : (it.gapType == 'behavioural' ? 'Behavioural gap (90-day target)' : 'Strength (Mentorship / SME Author)')))}">
-        </span>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+          <b style="font-size:15px; color:#0f172a;" th:text="${it.competencyCode}">C01</b>
+          <span class="badge"
+                th:classappend="${it.gapType == 'safety' ? 'red' : (it.gapType == 'major' ? 'amber' : (it.gapType == 'strength' ? 'green' : 'blue'))}"
+                th:text="${it.gapType == 'safety' ? 'Safety Priority (30 Days)' : (it.gapType == 'major' ? 'High Priority (60 Days)' : (it.gapType == 'minor' ? 'Development Topic (90 Days)' : (it.gapType == 'behavioural' ? 'Behavioral Focus (90 Days)' : 'Strength')))}">
+            Priority
+          </span>
+        </div>
+        <h2 style="margin:0; font-size:18px; color:var(--primary);"
+            th:text="${competencies.containsKey(it.competencyCode) ? competencies.get(it.competencyCode).nameEn : it.competencyCode}">
+          Competency Title
+        </h2>
+        <div th:if="${competencies.containsKey(it.competencyCode) and !#strings.isEmpty(competencies.get(it.competencyCode).nameMr)}"
+             style="font-size:13.5px; color:#1e293b; font-weight:700; margin-top:3px;"
+             th:text="${competencies.get(it.competencyCode).nameMr}">Marathi Name</div>
       </div>
 
-      <div>
-        <span class="badge" th:classappend="${it.status == 'done' ? 'green' : (it.status == 'scheduled' ? 'amber' : '')}" th:text="${'Status: ' + #strings.toUpperCase(it.status)}">Status: OPEN</span>
+      <div style="text-align:right; font-size:13px; color:#334155;">
+        <div>Score: <b style="color:#0f172a; font-size:15px;" th:text="${it.score} + '%'">50%</b></div>
+        <div>Level: <b style="color:#0f172a;" th:text="'L' + ${it.attainedLevel} + ' / L' + ${it.requiredLevel}">L1 / L3</b></div>
+        <div th:if="${it.targetDate != null}">Target: <b th:text="${#temporals.format(it.targetDate, 'yyyy-MM-dd')}">2026-12-31</b></div>
       </div>
     </div>
 
-    <div class="meta" style="font-size: 13px; color: #555; margin: 6px 0;">
-      Required Level: <b th:text="${it.requiredLevel}"></b> &middot;
-      Attained Level: <b th:text="${it.attainedLevel}"></b> &middot;
-      Score: <b th:text="${it.score}"></b> &middot;
-      Gap: <b th:text="${it.gap}"></b>
-      <span th:if="${it.targetDate != null}"> &middot; Target Completion: <b th:text="${#temporals.format(it.targetDate, 'yyyy-MM-dd')}"></b></span>
+    <!-- Prescribed CoE Course -->
+    <div th:if="${interventions != null and it.interventionId != null and interventions.containsKey(it.interventionId)}"
+         style="margin-top:14px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:var(--radius-md); padding:12px 15px;">
+      <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--primary);">Recommended Training Intervention</div>
+      <div style="font-size:14.5px; font-weight:700; color:#0f172a; margin-top:3px;"
+           th:text="${interventions.get(it.interventionId).titleEn}">Training Title</div>
+      <div th:if="${!#strings.isEmpty(interventions.get(it.interventionId).titleMr)}"
+           style="font-size:13px; color:#1e293b; font-weight:700; margin-top:3px;"
+           th:text="${interventions.get(it.interventionId).titleMr}">Marathi Title</div>
+      <div style="font-size:12.5px; color:#475569; margin-top:4px;">
+        Provider: <b th:text="${interventions.get(it.interventionId).provider}">CoE</b> &middot;
+        Mode: <b th:text="${interventions.get(it.interventionId).mode}">Classroom</b> &middot;
+        Duration: <b th:text="${interventions.get(it.interventionId).durationHours}">8</b> hours
+      </div>
+      <div th:if="${!#strings.isEmpty(interventions.get(it.interventionId).link)}" style="margin-top:8px;">
+        <a th:href="${interventions.get(it.interventionId).link}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">
+          Open Training Course Link &nearr;
+        </a>
+      </div>
     </div>
 
-    <div th:if="${interventions.containsKey(it.interventionId)}" style="margin-top: 6px;">
-      <b>Training: </b><span th:text="${interventions.get(it.interventionId).titleEn}">Training Course</span>
-      <span style="font-size: 13px; color: #666;">
-        (<span th:text="${interventions.get(it.interventionId).provider}">CoE</span>,
-         <span th:text="${interventions.get(it.interventionId).mode}">Classroom</span>,
-         <span th:text="${interventions.get(it.interventionId).durationHours}">4.0</span> hours)
-      </span>
-      <span th:if="${interventions.get(it.interventionId).link != null and !interventions.get(it.interventionId).link.isEmpty()}">
-        &middot; <a th:href="${interventions.get(it.interventionId).link}" target="_blank">Course details</a>
-      </span>
+    <!-- Study Materials, Books, Guidance Text & Media Added by Training Cell / Programmer (ALWAYS visible even if proposed) -->
+    <div style="margin-top:16px;" th:with="resList=${resourcesByComp != null ? resourcesByComp.get(it.competencyCode) : null}">
+      <h3 style="margin:0 0 8px; font-size:15.5px; color:#0f172a;">
+        Study Resources, Books &amp; Guidance
+      </h3>
+      <div th:if="${resList == null or #lists.isEmpty(resList)}"
+           style="font-size:13px; color:var(--text-muted); padding:10px; background:#f8fafc; border-radius:6px; border:1px solid var(--border);">
+        No additional study resources linked for this topic yet.
+      </div>
+
+      <div th:each="res : ${resList}" class="study-resource-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <b style="font-size:14.5px; color:var(--primary);" th:text="${res.title}">Study Resource</b>
+          <span class="badge" th:classappend="${res.competencyCode != null ? 'blue' : ''}"
+                th:text="${res.competencyCode != null ? res.competencyCode + ' Guide' : 'General Guide'}">Guide</span>
+        </div>
+
+        <p th:if="${!#strings.isEmpty(res.guidanceText)}"
+           style="margin:8px 0 0; font-size:13.5px; color:#1e293b; line-height:1.6; white-space:pre-line;"
+           th:text="${res.guidanceText}">Guidance notes</p>
+
+        <div th:if="${!#strings.isEmpty(res.bookRef)}" style="margin-top:8px; font-size:13px; color:#334155;">
+          <b>Reference Book / Manual:</b> <span th:text="${res.bookRef}">Manual</span>
+        </div>
+
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <a th:if="${!#strings.isEmpty(res.courseUrl)}"
+             th:href="${res.courseUrl}"
+             th:target="${#strings.startsWith(res.courseUrl, 'http') ? '_blank' : '_self'}"
+             rel="noopener noreferrer"
+             class="btn btn-primary btn-sm">
+            Open Course / Study Link &rarr;
+          </a>
+
+          <a th:if="${res.mediaId != null}"
+             th:href="@{/idp-resources/{rid}/file(rid=${res.id})}"
+             target="_blank"
+             class="btn btn-outline btn-sm">
+            <span th:text="${res.mediaKind == 'document' ? 'Open Book PDF (' + res.mediaFilename + ')' : 'Open Study Media (' + res.mediaFilename + ')'}">Open File</span>
+          </a>
+        </div>
+
+        <!-- Inline Media Preview when Image / Audio / Video is attached -->
+        <div th:if="${res.mediaId != null and (res.mediaKind == 'image' or res.mediaKind == 'audio' or res.mediaKind == 'video')}" style="margin-top:10px;">
+          <img th:if="${res.mediaKind == 'image'}" th:src="@{/idp-resources/{rid}/file(rid=${res.id})}"
+               alt="Study Material Visual" style="max-width:100%; max-height:280px; border-radius:6px; border:1px solid var(--border);"/>
+          <audio th:if="${res.mediaKind == 'audio'}" controls style="width:100%; max-width:460px;">
+            <source th:src="@{/idp-resources/{rid}/file(rid=${res.id})}">
+          </audio>
+          <video th:if="${res.mediaKind == 'video'}" controls style="width:100%; max-width:520px; border-radius:6px;">
+            <source th:src="@{/idp-resources/{rid}/file(rid=${res.id})}">
+          </video>
+        </div>
+      </div>
     </div>
 
-    <div th:if="${it.gapType != 'strength'}" style="font-size: 12px; color: #777; margin-top: 4px;">
-      Re-test (T1) within 2 weeks after training; on-the-job check (T2) after approx 3 months.
+    <!-- Candidate's Wrong Questions for This Competency -->
+    <div style="margin-top:18px; padding-top:14px; border-top:1px dashed #cbd5e1;"
+         th:with="wqList=${wrongQuestionsByComp != null ? wrongQuestionsByComp.get(it.competencyCode) : null},
+                  panelId=${'wrong-panel-' + it.competencyCode}">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <b style="font-size:15px; color:#0f172a;">
+            Missed Questions Review (<span th:text="${wqList != null ? #lists.size(wqList) : 0}">0</span>)
+          </b>
+          <div style="font-size:12.5px; color:var(--text-muted);">Review questions you answered incorrectly in previous attempts for this topic.</div>
+        </div>
+        <button th:if="${wqList != null and !#lists.isEmpty(wqList)}"
+                type="button"
+                class="btn btn-outline btn-sm"
+                th:attr="data-toggle-wrong=${panelId}, data-open-label='Hide Wrong Questions (' + ${#lists.size(wqList)} + ')', data-closed-label='View Wrong Questions (' + ${#lists.size(wqList)} + ')'"
+                th:text="${!#strings.isEmpty(focusComp) ? 'Hide Wrong Questions (' + #lists.size(wqList) + ')' : 'View Wrong Questions (' + #lists.size(wqList) + ')'}">
+          View Wrong Questions
+        </button>
+      </div>
+
+      <div th:if="${wqList == null or #lists.isEmpty(wqList)}"
+           style="margin-top:8px; font-size:13px; color:var(--text-muted); padding:10px; background:#f8fafc; border-radius:6px;">
+        No wrong answers recorded for this topic in past attempts.
+      </div>
+
+      <div th:if="${wqList != null and !#lists.isEmpty(wqList)}"
+           th:id="${panelId}"
+           th:style="${!#strings.isEmpty(focusComp) ? 'display:block; margin-top:10px;' : 'display:none; margin-top:10px;'}">
+        <div th:each="wq, wstat : ${wqList}" class="wrong-q-box question">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <span class="badge red" th:text="'Missed #' + ${wstat.count}">Missed #1</span>
+            <span style="font-size:12px; color:var(--text-muted);" th:text="${wq.questionCode}">QCODE</span>
+          </div>
+
+          <div class="stem" th:utext="${wq.stemHtml}">Question Stem</div>
+          <div class="stem-mr" th:if="${!#strings.isEmpty(wq.stemMr)}" th:text="${wq.stemMr}">Marathi Stem</div>
+
+          <div class="question-media-container" th:if="${wq.mediaUrl != null and !wq.mediaUrl.isEmpty()}">
+            <img th:if="${wq.mediaKind == 'image'}" th:src="@{${wq.mediaUrl}}" alt="Question Visual" style="max-height:240px;" data-hide-on-error="true"/>
+            <audio th:if="${wq.mediaKind == 'audio'}" controls style="width:100%; max-width:440px;"><source th:src="@{${wq.mediaUrl}}"></audio>
+            <video th:if="${wq.mediaKind == 'video'}" controls style="width:100%; max-width:480px;"><source th:src="@{${wq.mediaUrl}}"></video>
+          </div>
+
+          <div th:if="${!#lists.isEmpty(wq.options)}" style="margin-top:8px;">
+            <div th:each="opt : ${wq.options}" class="wrong-opt"
+                 th:with="picked=${wq.selectedOptionIds.contains(opt.id)}"
+                 th:classappend="${opt.correct ? 'is-right' : (picked ? 'is-picked' : '')}">
+              <div style="flex:1 1 200px; min-width:0;">
+                <span th:text="${opt.textEn}">Option EN</span>
+                <span th:if="${!#strings.isEmpty(opt.textMr)}"
+                      style="display:block; font-weight:700; color:#1e293b; font-size:13px; margin-top:2px;"
+                      th:text="${opt.textMr}">Option MR</span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <span th:if="${picked}" class="badge red">Your Choice</span>
+                <span th:if="${opt.correct}" class="badge green">Correct Answer</span>
+              </div>
+            </div>
+          </div>
+
+          <div th:if="${#lists.isEmpty(wq.options) and !#strings.isEmpty(wq.answeredText)}" style="margin-top:8px; font-size:13px;">
+            <b>Your Response:</b> <span th:text="${wq.answeredText}">-</span>
+          </div>
+
+          <div class="solution" style="margin-top:10px;"
+               th:if="${!#strings.isEmpty(wq.rationaleEn) or !#strings.isEmpty(wq.rationaleMr) or !#strings.isEmpty(wq.solutionHtml)}">
+            <b>Correct Explanation:</b>
+            <div th:if="${!#strings.isEmpty(wq.rationaleEn)}" style="margin-top:4px;" th:text="${wq.rationaleEn}">Explanation</div>
+            <div th:if="${!#strings.isEmpty(wq.rationaleMr)}" style="margin-top:4px; color:#0f172a; font-weight:700;" th:text="${wq.rationaleMr}">Marathi</div>
+            <div th:if="${#strings.isEmpty(wq.rationaleEn) and !#strings.isEmpty(wq.solutionHtml)}" style="margin-top:4px;" th:utext="${wq.solutionHtml}">Solution</div>
+            <div th:if="${!#strings.isEmpty(wq.sourceRef)}" style="margin-top:6px; font-size:12px; color:var(--text-muted);">
+              <b>SOP Source:</b> <span th:text="${wq.sourceRef}">Source</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div th:if="${canUpdateItems}" style="margin-top: 8px;">
-      <form th:action="@{/plans/{id}/items/{itemId}/status(id=${plan.id}, itemId=${it.id})}" method="post" style="display:inline-flex; gap:6px; align-items:center;">
-        <label style="margin:0; font-size:12px;">Update item status:</label>
-        <select name="status" style="width:auto; padding:3px 6px; font-size:12px;">
-          <option value="open" th:selected="${it.status == 'open'}">Open</option>
-          <option value="scheduled" th:selected="${it.status == 'scheduled'}">Scheduled</option>
-          <option value="done" th:selected="${it.status == 'done'}">Done</option>
-        </select>
-        <button type="submit" class="small">Save</button>
+    <!-- Supervisor / Cell Item Status Update -->
+    <div th:if="${canUpdateItems}" style="margin-top:14px; padding-top:12px; border-top:1px solid #f1f5f9;">
+      <form th:action="@{/plans/{id}/items/{itemId}/status(id=${plan.id}, itemId=${it.id})}" method="post"
+            style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0;">
+        <span style="font-size:12.5px; color:#475569; font-weight:600;">Update Progress Status:</span>
+        <button type="submit" name="status" value="open" class="btn btn-outline btn-sm" th:disabled="${it.status == 'open'}">Open</button>
+        <button type="submit" name="status" value="scheduled" class="btn btn-outline btn-sm" th:disabled="${it.status == 'scheduled'}">Scheduled</button>
+        <button type="submit" name="status" value="done" class="btn btn-success btn-sm" th:disabled="${it.status == 'done'}">Completed</button>
       </form>
     </div>
   </div>
 
-  <div th:if="${canConfirm}" style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #e3e8ef;">
-    <h2>Supervisor / Cell Plan Confirmation</h2>
-    <p>By confirming this plan, the employee and supervisor agree to the 30/60/90-day intervention milestones.</p>
+  <!-- Supervisor / HoD Plan Confirm Form -->
+  <div th:if="${canConfirm}" style="margin-top:24px; padding:18px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:var(--radius-md);">
+    <h3 style="margin:0 0 8px; color:var(--primary);">Approve &amp; Confirm Development Plan</h3>
     <form th:action="@{/plans/{id}/confirm(id=${plan.id})}" method="post">
-      <label>Confirmation note (optional):</label>
-      <input type="text" name="note" placeholder="e.g. Approved during quarterly review; simulator booked for next week">
-      <button type="submit">Confirm Individual Development Plan</button>
+      <label for="confirmNote" style="margin-top:0;">Confirmation Note (Optional)</label>
+      <input type="text" id="confirmNote" name="note" placeholder="Training nomination batch or mentoring schedule">
+      <button type="submit" class="btn btn-primary" style="margin-top:8px;">Confirm Plan</button>
     </form>
   </div>
 </main>
 
-<footer style="text-align:center; padding:24px; color:var(--text-muted); font-size:12.5px;">
-  &copy; 2026 Maharashtra Metro Rail Corporation Limited (Maha Metro) &middot; Competency Assessment &amp; Learning Platform
-</footer>
-
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/idp.js}" defer></script>
 </body>
 </html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Candidate Assessment Portal - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('home')}"></header>
+
+<main class="card wide">
+  <!-- Welcome Banner ALWAYS right at the top -->
+  <div class="workspace-banner cand">
+    <div>
+      <span class="workspace-role-chip">Maha Metro Personnel Portal</span>
+      <h1 style="margin:0 0 4px; font-size:21px;">
+        Welcome, <span th:text="${employee.nameEn}">Asha Kulkarni</span>
+        <span th:if="${!#strings.isEmpty(employee.nameMr)}" style="font-size:16px; font-weight:500; color:var(--text-muted); margin-left:6px;" th:text="'(' + ${employee.nameMr} + ')'"></span>
+      </h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        <span th:text="${employee.designation}">Station Controller</span> &middot;
+        <span th:text="${employee.department}">Operations</span> &middot;
+        Role: <b th:text="${employee.roleFamilyCode != null ? (roleFamilyNames[employee.roleFamilyCode] ?: employee.roleFamilyCode) : '-'}">SC</b> / Grade <b th:text="${employee.gradeCode}">G1</b>
+        <span th:if="${!#strings.isEmpty(employee.sector)}" th:text="' · ' + ${employee.sector}"></span>
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <a th:href="@{/me}" class="btn btn-primary btn-sm">Result Heat Map</a>
+      <a th:href="@{/profile}" class="btn btn-outline btn-sm">My Profile</a>
+    </div>
+  </div>
+
+  <!-- Operational Safety Duty Notice (plain English, official tone) -->
+  <div th:if="${safetyDutyBlocked == true or (summary != null and summary.safetyDutyBlocked)}"
+       style="background:#fff7ed; border:1.5px solid #f59e0b; border-left:5px solid #ea580c; border-radius:var(--radius-md); padding:14px 18px; margin-bottom:16px;">
+    <b style="color:#9a3412; font-size:15px;">Safety Refresher Training Required</b>
+    <div style="font-size:13.5px; color:#7c2d12; margin-top:4px; line-height:1.5;">
+      You need to complete refresher training and a follow-up check on your key safety topics before resuming independent safety duties.
+    </div>
+  </div>
+
+  <!-- Result waiting to be published -->
+  <div th:if="${summary != null and summary.moderationStatus == 'PENDING_MODERATION'}" class="flash-msg" style="background:#fffbeb; border-color:#fde68a; color:#92400e;">
+    <b>Your latest result is not published yet.</b> Your supervisor scores your work, then your HoD approves and publishes it.
+  </div>
+
+  <!-- New tests released, with time left -->
+  <div th:replace="~{fragments/testlist :: newTests(${testCards})}"></div>
+
+  <!-- 4 Compact Scorecard KPIs -->
+  <div class="kpi-grid">
+    <div class="stat-card">
+      <div class="stat-label">Readiness Status</div>
+      <div style="margin-top:6px;">
+        <span th:if="${summary != null and summary.readiness == 'Green'}" class="badge green" style="font-size:14px;">Ready</span>
+        <span th:if="${summary != null and summary.readiness == 'Amber'}" class="badge amber" style="font-size:14px;">In Progress</span>
+        <span th:if="${summary != null and summary.readiness == 'Red'}" class="badge red" style="font-size:14px;">Needs Training</span>
+        <span th:if="${summary == null or (summary.readiness != 'Green' and summary.readiness != 'Amber' and summary.readiness != 'Red')}" class="badge" style="font-size:14px;">Not Tested</span>
+      </div>
+      <div class="stat-desc" style="margin-top:6px;" th:if="${testOutcome != null and testOutcome.overall != null}">
+        Required tests: <span class="badge" th:classappend="${testOutcome.overall == 'PASS' ? 'green' : (testOutcome.overall == 'FAIL' ? 'red' : 'amber')}" th:text="${testOutcome.label()}">Pass</span>
+      </div>
+      <div class="stat-desc" style="margin-top:6px;" th:unless="${testOutcome != null and testOutcome.overall != null}">Overall duty readiness</div>
+    </div>
+
+    <div class="stat-card green">
+      <div class="stat-label">Competency Met Index</div>
+      <div class="stat-value" th:text="${summary != null and summary.indexPct != null ? summary.indexPct + '%' : (profile != null and profile.index != null ? profile.index + '%' : '-')}">-</div>
+      <div class="stat-desc"><a th:href="@{/me}">Open full matrix &rarr;</a></div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Evaluated Competencies</div>
+      <div class="stat-value" th:text="${summary != null ? summary.assessedCount : (profile != null ? profile.assessed : 0)}">0</div>
+      <div class="stat-desc">Core, Behavioural &amp; Domain</div>
+    </div>
+
+    <div class="stat-card orange">
+      <div class="stat-label">Topics to Improve</div>
+      <div class="stat-value" style="color:var(--danger);" th:text="${summary != null ? summary.gapsCount : (profile != null ? profile.gaps : 0)}">0</div>
+      <div class="stat-desc"><span th:text="${summary != null ? summary.safetyGates : 0}">0</span> priority safety topic(s)</div>
+    </div>
+  </div>
+
+  <!-- Clean Tabbed Console (Prevents endless expanded card clutter) -->
+  <div class="tab-strip" role="tablist">
+    <button type="button" id="btn-tab-official" class="tab-btn active" data-tab-target="tab-official">
+      Scheduled Assessments
+      <span th:if="${pendingOfficialCount != null and pendingOfficialCount > 0}" class="badge red" style="margin-left:4px; font-size:11px;" th:text="${pendingOfficialCount}">1</span>
+    </button>
+    <button type="button" id="btn-tab-practice" class="tab-btn" data-tab-target="tab-practice">
+      Topic Practice Drills
+    </button>
+    <button type="button" id="btn-tab-gaps" class="tab-btn" data-tab-target="tab-gaps">
+      Training Recommendations (<span th:text="${planItems != null ? #lists.size(planItems) : 0}">0</span>)
+    </button>
+  </div>
+
+  <!-- Tab 1: Scheduled Official Assessments (Compact Quick Selector + Clean Table) -->
+  <div id="tab-official" class="tab-panel active">
+    <div th:replace="~{fragments/testlist :: testList(${testCards})}"></div>
+  </div>
+
+  <!-- Tab 2: Practice Drills (Dropdown + Compact Table) -->
+  <div id="tab-practice" class="tab-panel">
+    <div th:replace="~{fragments/practicerows :: drillRows(${drillRows}, ${practiceSections})}"></div>
+  </div>
+
+  <!-- Tab 3: Weak Point Recommendations -->
+  <div id="tab-gaps" class="tab-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">Targeted Maha Metro CoE interventions matched to your active competency gaps.</p>
+      <a th:href="@{/plans}" class="btn btn-primary btn-sm">Open Full IDP</a>
+    </div>
+
+    <div th:if="${planItems != null and !#lists.isEmpty(planItems)}" class="table-responsive">
+      <table>
+        <thead><tr><th>Competency</th><th>Priority</th><th>Attained &rarr; Required</th><th>Prescribed Training Module</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr th:each="it : ${planItems}">
+            <td><b th:text="${competencyNames[it.competencyCode] ?: it.competencyCode}">Competency</b></td>
+            <td>
+              <span class="badge" th:classappend="${it.gapType == 'safety' ? 'red' : (it.gapType == 'major' ? 'amber' : 'blue')}"
+                    th:text="${it.gapType == 'safety' ? 'Safety Gate (30d)' : (it.priority == 1 ? '30 Days' : (it.priority == 2 ? '60 Days' : '90 Days'))}">30 Days</span>
+            </td>
+            <td>L<span th:text="${it.attainedLevel}">1</span> &rarr; L<span th:text="${it.requiredLevel}">3</span></td>
+            <td>
+              <b th:text="${interventions != null and it.interventionId != null and interventions[it.interventionId] != null ? interventions[it.interventionId].titleEn : 'CoE Training Module'}">Course</b>
+              <small style="display:block; color:var(--text-muted);" th:if="${interventions != null and it.interventionId != null and interventions[it.interventionId] != null}"
+                     th:text="${interventions[it.interventionId].provider + ' · ' + interventions[it.interventionId].mode}"></small>
+            </td>
+            <td><a th:href="@{/plans}" class="btn btn-outline btn-sm">View Plan</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div th:if="${planItems == null or #lists.isEmpty(planItems)}" style="padding:24px; text-align:center; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:var(--radius-md);">
+      <b style="color:#166534;">All Evaluated Competencies Meet Operational Standards</b>
+      <p style="margin:6px 0 0; font-size:13px; color:#15803d;">Inspect your complete score matrix anytime via Result Heat Map.</p>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/dashboards.js}" defer></script>
+</body>
+</html>

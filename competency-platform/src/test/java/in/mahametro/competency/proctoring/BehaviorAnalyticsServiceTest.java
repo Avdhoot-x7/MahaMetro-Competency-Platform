@@ -1,6 +1,7 @@
 package in.mahametro.competency.proctoring;
 
 import in.mahametro.competency.delivery.*;
+import in.mahametro.competency.framework.Competency;
 import in.mahametro.competency.framework.CompetencyRepository;
 import in.mahametro.competency.questions.QuestionOptionRepository;
 import in.mahametro.competency.questions.QuestionRepository;
@@ -168,5 +169,69 @@ class BehaviorAnalyticsServiceTest {
         assertEquals(originalScore, attempt.getScore(), "Attempt score must never be altered by behavior analytics");
         assertEquals(originalPercent, attempt.getPercent(), "Attempt percent must never be altered by behavior analytics");
         assertEquals(originalStatus, attempt.getStatus(), "Attempt status must never be altered by behavior analytics");
+    }
+
+    @Test
+    void testFixedMeasuresA4A5D2E1E2() {
+        Attempt current = buildTestAttempt();
+        current.setId(200L);
+        current.setStartedAt(LocalDateTime.now().minusMinutes(20));
+        current.setSubmittedAt(LocalDateTime.now().minusMinutes(5));
+
+        Attempt prior = new Attempt(100L, 200L, "T0", 999L, LocalDateTime.now().minusDays(25));
+        prior.setId(150L);
+        prior.setStartedAt(LocalDateTime.now().minusDays(25));
+        prior.setSubmittedAt(LocalDateTime.now().minusDays(25).plusMinutes(40));
+        prior.setStatus(Attempt.STATUS_SCORED);
+        prior.setPercent(BigDecimal.valueOf(70.0));
+
+        List<AttemptItem> currItems = new ArrayList<>();
+        List<AttemptItem> priorItems = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            AttemptItem ci = new AttemptItem(200L, (long) i, i, "C01", "1", "single", BigDecimal.ONE, "1,2,3,4");
+            ci.setTimeSpentSeconds(3);
+            ci.setSelectedOptions("1");
+            ci.setIsCorrect(i == 2); // 1/5 = 20% <= 35% near-chance accuracy -> triggers A5; i=1 wrong on C01 too
+            currItems.add(ci);
+
+            AttemptItem pi = new AttemptItem(150L, (long) i, i, "C01", "1", "single", BigDecimal.ONE, "1,2,3,4");
+            pi.setIsCorrect(i != 1);
+            pi.setSelectedOptions("1");
+            priorItems.add(pi);
+        }
+
+        List<AttemptEvent> events = new ArrayList<>();
+        events.add(new AttemptEvent(200L, 1L, "answer_change", "wrong->right"));
+        events.add(new AttemptEvent(200L, 2L, "answer_change", "right->wrong"));
+        events.add(new AttemptEvent(200L, 1L, "copy", "copy attempt"));
+
+        in.mahametro.competency.questions.QuestionOption wrongOpt = new in.mahametro.competency.questions.QuestionOption(
+                1L, 1L, 1, "Wrong release", "चूक", false, "Bypasses OCC lock");
+        when(optionRepository.findById(1L)).thenReturn(Optional.of(wrongOpt));
+        when(optionRepository.findByQuestionIdOrderByOrdAsc(1L)).thenReturn(List.of(wrongOpt));
+
+        Competency safetyC01 = Mockito.mock(Competency.class);
+        when(safetyC01.getCode()).thenReturn("C01");
+        when(safetyC01.isSafetyCritical()).thenReturn(true);
+        when(competencyRepository.findAll()).thenReturn(List.of(safetyC01));
+        when(competencyRepository.findById("C01")).thenReturn(Optional.of(safetyC01));
+
+        AssessmentTest test = new AssessmentTest();
+        test.setDurationMinutes(60);
+        test.setMaxTabSwitches(3);
+        when(testRepository.findById(anyLong())).thenReturn(Optional.of(test));
+        when(attemptItemRepository.findByAttemptIdOrderByPositionAsc(200L)).thenReturn(currItems);
+        when(attemptItemRepository.findByAttemptIdOrderByPositionAsc(150L)).thenReturn(priorItems);
+        when(attemptEventRepository.findByAttemptIdOrderByAtAsc(200L)).thenReturn(events);
+        when(attemptRepository.findByEmployeeIdOrderByStartedAtDesc(200L)).thenReturn(List.of(current, prior));
+
+        BehaviorAnalyticsService.BehaviorReport r = service.generateReport(current, true);
+        assertNotNull(r.getMeasuresByCode().get("A4"));
+        assertTrue(r.getMeasuresByCode().get("A4").getValue().contains("wrong -> right")
+                || r.getMeasuresByCode().get("A4").getValue().contains("wrong->right"));
+        assertTrue(r.getMeasuresByCode().get("A5").isFlagged(), "Rapid guessing across all 5 items must flag A5");
+        assertTrue(r.getMeasuresByCode().get("D2").isFlagged(), "Repeated safety-critical miss on C01 must flag D2");
+        assertTrue(r.getMeasuresByCode().get("E1").getValue().contains("copy/paste"));
+        assertNotNull(r.getMeasuresByCode().get("E2").getValue());
     }
 }

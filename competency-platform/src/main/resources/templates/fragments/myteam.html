@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="myteam(members, title, teamLabel)" class="myteam">
+  <div class="page-head" style="margin-bottom:8px;">
+    <h2 style="margin:0;" th:text="${title}">My team</h2>
+    <span class="muted" style="font-size:13px;" th:text="${#lists.size(members) + ' people'}">4 people</span>
+  </div>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Name</th><th>Department</th><th th:text="${teamLabel}">Their team</th><th>Score</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr th:each="m : ${members}">
+          <td>
+            <a th:href="@{/results/{id}(id=${m.employee.id})}"><b th:text="${m.employee.nameEn}">Name</b></a>
+            <small class="muted block" th:text="${m.employee.designation}">Designation</small>
+          </td>
+          <td th:text="${m.employee.department}">Operations</td>
+          <td th:text="${m.teamSize > 0 ? m.teamSize + ' people' : '-'}">10 people</td>
+          <td><b th:text="${m.indexPct != null ? m.indexPct + '%' : '-'}">-</b></td>
+          <td>
+            <span th:if="${m.readiness != null}" class="badge"
+                  th:classappend="${m.readiness == 'Green' ? 'green' : (m.readiness == 'Amber' ? 'amber' : (m.readiness == 'Red' ? 'red' : ''))}"
+                  th:text="${m.testOutcome == 'FAIL' ? 'Fail' : (m.testOutcome == 'PASS' ? 'Pass' : m.readiness)}">Green</span>
+            <span th:if="${m.readiness == null}" class="muted">-</span>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(members)}"><td colspan="5" class="muted" style="text-align:center; padding:18px;">No one reports to you yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review item - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <span class="badge blue" th:text="${question.displayCode}">D07-03-4-0001</span>
+      <span class="badge amber" th:text="${stageLabel}">SME review</span>
+      <span class="badge red" th:if="${safetyCritical}">Safety-critical</span>
+      <span class="badge" th:text="${question.pool} + ' pool'">exam pool</span>
+      <span class="badge purple" th:if="${question.subCompetencyCode != null}"
+            th:text="${question.subCompetencyCode} + ' · DoD ' + ${question.dod}">D07.3 · DoD 4</span>
+      <span class="badge" th:if="${question.origin != null and #strings.startsWith(question.origin, 'ai')}"
+            th:text="'AI: ' + ${question.genModel} + ' · prompt ' + ${question.genPromptVersion}">AI</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a th:href="@{/questions/{id}/edit(id=${question.id})}" class="btn btn-outline btn-sm">Edit item</a>
+      <a th:href="@{/questions/review-desk}" class="btn btn-outline btn-sm">&larr; Review desk</a>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <div th:if="${multiStage}" style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">
+    Route:
+    <span th:text="${reviewersRequired == 2 ? (safetyCritical ? '2 SMEs independently' : 'SME + second reviewer') : '1 SME'}">2 SMEs</span>
+    &rarr; language editor
+    <span th:if="${question.pool != 'practice'}">&rarr; Assessment Cell</span>.
+    Signed:
+    <span th:text="${question.sme1EmpId != null ? 'review 1 by ' + question.sme1EmpId : 'review 1 open'}">-</span>,
+    <span th:if="${reviewersRequired == 2}" th:text="${question.sme2EmpId != null ? 'review 2 by ' + question.sme2EmpId : 'review 2 open'}">-</span><span th:if="${reviewersRequired == 2}">,</span>
+    <span th:text="${question.languageEmpId != null ? 'Marathi by ' + question.languageEmpId : 'Marathi open'}">-</span>.
+  </div>
+
+  <!-- GEN-03: the draft beside the source passage it cites -->
+  <div style="display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); gap:16px;">
+    <section>
+      <h3 style="margin:0 0 6px;">Draft</h3>
+      <div class="stem" th:utext="${view.html}" style="margin-bottom:6px;">Stem</div>
+      <div style="color:var(--text-muted); font-size:14px; margin-bottom:10px;" th:text="${question.stemMr}">Marathi stem</div>
+      <table>
+        <thead><tr><th></th><th>Option</th><th>Marathi</th><th>Misconception</th></tr></thead>
+        <tbody>
+        <tr th:each="o : ${options}">
+          <td><span th:if="${o.correct}" class="badge green">Key</span></td>
+          <td th:text="${o.textEn}">A</td>
+          <td th:text="${o.textMr}">अ</td>
+          <td style="font-size:12.5px; color:var(--text-muted);" th:text="${o.misconception}">-</td>
+        </tr>
+        </tbody>
+      </table>
+      <div style="margin-top:10px; font-size:13.5px;"><b>Rationale:</b> <span th:text="${question.rationaleEn}">-</span></div>
+      <div style="margin-top:4px; font-size:13.5px; color:var(--text-muted);" th:text="${question.rationaleMr}">-</div>
+      <div th:if="${!#lists.isEmpty(qcViolations)}" style="margin-top:10px; font-size:13px;">
+        <b>Quality checks:</b>
+        <ul style="margin:4px 0 0; padding-left:18px;">
+          <li th:each="v : ${qcViolations}">
+            <span class="badge" th:classappend="${v.block ? 'red' : 'amber'}" th:text="${v.ruleId}">R5</span>
+            <span th:text="${v.message}">message</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+    <section style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:12px 14px;">
+      <h3 style="margin:0 0 6px;">Source</h3>
+      <div style="font-size:13px; margin-bottom:8px;"><b>Cited:</b> <span th:text="${question.sourceRef != null and question.sourceRef != '' ? question.sourceRef : 'none given'}">SOP</span></div>
+      <div th:if="${question.sourceExcerpt != null}" style="font-size:13.5px; white-space:pre-wrap; border-left:3px solid var(--primary); padding-left:10px;"
+           th:text="${question.sourceExcerpt}">Passage</div>
+      <p th:if="${question.sourceExcerpt == null}" style="font-size:13px; color:var(--text-muted);">
+        No passage was stored with this item (hand-written or imported). Check it against the cited document.
+      </p>
+    </section>
+  </div>
+
+  <form th:if="${canAct}" th:action="@{/questions/review-desk/{id}(id=${question.id})}" method="post"
+        style="margin-top:18px; border-top:1px solid var(--border); padding-top:14px;">
+    <div style="display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); gap:10px;">
+      <div>
+        <label style="margin-top:0;">Reason (needed to send back or reject)</label>
+        <select name="reasonCode">
+          <option value="">No reason</option>
+          <option th:each="r : ${reasons}" th:value="${r.key}" th:text="${r.value}">Wrong key</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Comment</label>
+        <input type="text" name="comment" maxlength="1000" placeholder="What is wrong, or a note for the next reviewer">
+      </div>
+    </div>
+    <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+      <button type="submit" name="decision" value="ACCEPT" class="btn btn-success" th:text="'Accept (' + ${stageLabel} + ')'">Accept</button>
+      <button type="submit" name="decision" value="SEND_BACK" class="btn btn-accent">Send back for changes</button>
+      <button type="submit" name="decision" value="REJECT" class="btn btn-danger" data-confirm="Reject this item?">Reject</button>
+    </div>
+  </form>
+  <p th:if="${!canAct and stage != null}" style="margin-top:16px; color:var(--text-muted);">
+    You cannot sign this stage (it needs a different reviewer or role).
+  </p>
+
+  <div th:if="${!#lists.isEmpty(notes)}" style="margin-top:18px;">
+    <h3 style="margin:0 0 6px; font-size:15px;">Review history</h3>
+    <table>
+      <thead><tr><th>When</th><th>Who</th><th>Stage</th><th>Decision</th><th>Reason</th><th>Comment</th></tr></thead>
+      <tbody>
+      <tr th:each="n : ${notes}">
+        <td th:text="${#temporals.format(n.createdAt, 'dd MMM yyyy HH:mm')}">date</td>
+        <td th:text="${n.reviewerEmpId}">SME</td>
+        <td th:text="${n.stage}">SME</td>
+        <td th:text="${n.decision}">ACCEPT</td>
+        <td th:text="${n.reasonCode != null ? reasons[n.reasonCode] : ''}">-</td>
+        <td th:text="${n.commentText}">-</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

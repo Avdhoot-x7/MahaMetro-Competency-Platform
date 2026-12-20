@@ -3,108 +3,203 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Staff Results - Maha Metro Competency Assessment</title>
+  <title>Staff Competency Directory - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .sort-pill {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .sort-pill:hover, .sort-pill.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .score-bar-wrapper {
+      width: 100%;
+      max-width: 90px;
+      background: #e2e8f0;
+      border-radius: 9999px;
+      height: 6px;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 9999px;
+    }
+  </style>
 </head>
 <body>
-<main class="card wide">
-  <p><a th:href="@{/}">Home</a></p>
 
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-    <h1 style="margin: 0;">Staff Competency Results (<span th:text="${total}">0</span>)</h1>
+<header th:replace="~{fragments/navbar :: navbar('results')}"></header>
+
+<main class="card wide">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap:wrap; gap:10px; margin-bottom: 14px;">
+    <div>
+      <p style="margin:0;"><a th:href="@{/}">&larr; Home</a> &gt; <span style="font-weight:600;">Staff Directory</span></p>
+      <h1 style="margin: 4px 0 0; font-size:22px; color:var(--text-main);">
+        Staff Competency Results (<span th:text="${total}">0</span>)
+      </h1>
+    </div>
     <div style="display: flex; gap: 10px;">
-      <a th:href="@{/results/export(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness=${filter.readiness})}"
-         style="display: inline-block; padding: 6px 12px; background: #1f3a5f; color: #fff; border-radius: 4px; text-decoration: none; font-size: 14px;">
+      <a th:href="@{/results/export(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness=${filter.readiness},sort=${filter.sort})}"
+         class="btn btn-outline btn-sm">
         Export to Excel (.xlsx)
       </a>
     </div>
   </div>
 
-  <div class="row" style="margin-bottom: 16px;">
-    <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness='Red')}" style="text-decoration: none;">
-      <span class="badge red" th:text="${red}">0</span> <b>Red</b>
+  <!-- Readiness Metric Pills -->
+  <div class="row" style="margin-bottom: 16px; flex-wrap:wrap; gap:8px;">
+    <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness='Red',sort=${filter.sort})}" style="text-decoration: none;">
+      <span class="badge red" th:text="${red}">0</span> <b>Red (Critical / Gate)</b>
     </a>
-    <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness='Amber')}" style="text-decoration: none; margin-left: 12px;">
-      <span class="badge amber" th:text="${amber}">0</span> <b>Amber</b>
+    <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness='Amber',sort=${filter.sort})}" style="text-decoration: none;">
+      <span class="badge amber" th:text="${amber}">0</span> <b>Amber (Developing)</b>
     </a>
-    <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness='Green')}" style="text-decoration: none; margin-left: 12px;">
-      <span class="badge green" th:text="${green}">0</span> <b>Green</b>
+    <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness='Green',sort=${filter.sort})}" style="text-decoration: none;">
+      <span class="badge green" th:text="${green}">0</span> <b>Green (Proficient)</b>
     </a>
-    <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness='Not assessed')}" style="text-decoration: none; margin-left: 12px;">
+    <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness='Not assessed',sort=${filter.sort})}" style="text-decoration: none;">
       <span class="badge" th:text="${notAssessed}">0</span> <b>Not assessed</b>
     </a>
-    <a th:if="${!filter.readiness.isEmpty()}" th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode})}" style="margin-left: 16px; font-size: 13px;">Clear filter</a>
+    <a th:if="${filter.readiness != null and !filter.readiness.isEmpty()}"
+       th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},sort=${filter.sort})}"
+       style="font-size: 13px; color:var(--primary); font-weight:600;">Clear readiness filter</a>
   </div>
 
-  <form th:action="@{/results}" method="get" class="row" style="background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px solid #c9d2de; margin-bottom: 16px;">
-    <input name="q" type="text" th:value="${filter.q}" placeholder="Search ID, name, designation" style="flex: 2;">
-    <select name="department" style="flex: 1.5;">
+  <!-- Filter & Sort Form -->
+  <form th:action="@{/results}" method="get" class="row" style="background: #f8fafc; padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 16px; flex-wrap:wrap; gap:10px;">
+    <input name="q" type="text" th:value="${filter.q}" placeholder="Search ID, name, designation..." style="flex: 2; min-width:160px;">
+    <select th:if="${canFilterAllDepts}" name="department" style="flex: 1.5; min-width:140px;">
       <option value="">All Departments</option>
       <option th:each="d : ${departments}" th:value="${d}" th:text="${d}" th:selected="${d.equalsIgnoreCase(filter.department)}">Operations</option>
     </select>
-    <select name="roleFamilyCode" style="flex: 1.5;">
+    <select name="roleFamilyCode" style="flex: 1.5; min-width:140px;">
       <option value="">All Role Families</option>
       <option th:each="f : ${families}" th:value="${f.code}" th:text="${f.code + ' - ' + f.nameEn}" th:selected="${f.code.equalsIgnoreCase(filter.roleFamilyCode)}">SC</option>
     </select>
-    <select name="readiness" style="flex: 1;">
+    <select name="readiness" style="flex: 1; min-width:120px;">
       <option value="">All Readiness</option>
       <option value="Red" th:selected="${'Red'.equalsIgnoreCase(filter.readiness)}">Red</option>
       <option value="Amber" th:selected="${'Amber'.equalsIgnoreCase(filter.readiness)}">Amber</option>
       <option value="Green" th:selected="${'Green'.equalsIgnoreCase(filter.readiness)}">Green</option>
       <option value="Not assessed" th:selected="${'Not assessed'.equalsIgnoreCase(filter.readiness)}">Not assessed</option>
     </select>
-    <button type="submit" class="small">Filter</button>
-    <a th:href="@{/results}" style="font-size: 13px; margin-left: 6px;">Reset</a>
+    <select name="sort" style="flex: 1.3; min-width:150px; max-width:100%;">
+      <option value="score_desc" th:selected="${'score_desc'.equalsIgnoreCase(filter.sort)}">Score: High &rarr; Low</option>
+      <option value="score_asc" th:selected="${'score_asc'.equalsIgnoreCase(filter.sort)}">Score: Low &rarr; High</option>
+      <option value="gaps_desc" th:selected="${'gaps_desc'.equalsIgnoreCase(filter.sort)}">Most Gaps</option>
+      <option value="name_asc" th:selected="${'name_asc'.equalsIgnoreCase(filter.sort)}">Name (A-Z)</option>
+      <option value="id_asc" th:selected="${'id_asc'.equalsIgnoreCase(filter.sort)}">Employee ID</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter &amp; Sort</button>
+    <a th:href="@{/results}" class="btn btn-outline btn-sm">Reset</a>
   </form>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Employee ID</th>
-        <th>Name</th>
-        <th>Department</th>
-        <th>Role Family</th>
-        <th>Grade</th>
-        <th>Readiness</th>
-        <th>Met %</th>
-        <th>Gaps</th>
-        <th>Safety Gates</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr th:each="r : ${staffRows}">
-        <td><a th:href="@{/results/{id}(id=${r.id})}" th:text="${r.empId}">ID</a></td>
-        <td th:text="${r.nameEn}">Name</td>
-        <td th:text="${r.department}">Department</td>
-        <td th:text="${r.roleFamilyCode}">Role family</td>
-        <td th:text="${r.gradeCode}">Grade</td>
-        <td>
-          <span class="badge" th:classappend="${#strings.toLowerCase(r.readiness)}" th:text="${r.readiness}">Green</span>
-        </td>
-        <td th:text="${r.indexPct != null} ? ${r.indexPct} + '%' : '-'"></td>
-        <td th:text="${r.gapsCount}">0</td>
-        <td>
-          <span th:if="${r.safetyGates > 0}" class="badge red" th:text="${r.safetyGates}">0</span>
-          <span th:if="${r.safetyGates == 0}" th:text="${r.safetyGates}">0</span>
-        </td>
-      </tr>
-      <tr th:if="${#lists.isEmpty(staffRows)}">
-        <td colspan="9" style="text-align: center; color: #777; padding: 24px;">No matching staff found for the selected criteria.</td>
-      </tr>
-    </tbody>
-  </table>
+  <!-- Staff Table -->
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Employee ID</th>
+          <th>Name &amp; Role</th>
+          <th>Department</th>
+          <th>Role Family</th>
+          <th>Grade</th>
+          <th>Readiness</th>
+          <th>
+            <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness=${filter.readiness},sort=${filter.sort == 'score_desc' ? 'score_asc' : 'score_desc'})}"
+               style="color:inherit; text-decoration:none;" title="Click to sort by Score">
+              Overall Score % ⬍
+            </a>
+          </th>
+          <th>
+            <a th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness=${filter.readiness},sort='gaps_desc')}"
+               style="color:inherit; text-decoration:none;" title="Click to sort by Gaps">
+              Gaps ⬍
+            </a>
+          </th>
+          <th>Safety Gates</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="r : ${staffRows}">
+          <td><a th:href="@{/results/{id}(id=${r.id})}" style="font-weight:700;" th:text="${r.empId}">ID</a></td>
+          <td>
+            <div style="font-weight:700; color:var(--text-main);" th:text="${r.nameEn}">Name</div>
+            <div style="font-size:12px; color:var(--text-muted);" th:text="${r.designation}">Designation</div>
+          </td>
+          <td th:text="${r.department}">Department</td>
+          <td><span class="badge" style="background:#f1f5f9; color:#334155;" th:text="${r.roleFamilyCode}">SC</span></td>
+          <td th:text="${r.gradeCode}">G1</td>
+          <td>
+            <span class="badge" th:classappend="${#strings.toLowerCase(r.readiness)}" th:text="${r.readiness}">Green</span>
+          </td>
+          <td>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <b style="font-size:13.5px; min-width:44px;"
+                 th:text="${r.indexPct != null} ? ${#numbers.formatDecimal(r.indexPct, 1, 1)} + '%' : '-'">-</b>
+              <div class="score-bar-wrapper" th:if="${r.indexPct != null}">
+                <div class="score-bar-fill"
+                     th:style="'width:' + ${r.indexPct} + '%; background:' + (${r.indexPct >= 80} ? '#16a34a' : (${r.indexPct >= 65} ? '#d97706' : '#dc2626')) + ';'"></div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <b th:text="${r.gapsCount}" th:style="${r.gapsCount > 0 ? 'color:#dc2626;' : 'color:#16a34a;'}">0</b>
+          </td>
+          <td>
+            <span th:if="${r.safetyGates > 0}" class="badge red" th:text="${r.safetyGates}">0</span>
+            <span th:if="${r.safetyGates == 0}" style="color:var(--text-muted);">0</span>
+          </td>
+          <td>
+            <a th:href="@{/results/{id}(id=${r.id})}" class="btn btn-outline btn-sm" style="padding:3px 9px; font-size:12px;">View Profile</a>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(staffRows)}">
+          <td colspan="10" style="text-align: center; color: #777; padding: 28px;">No matching staff found for the selected criteria.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 
-  <p class="row" th:if="${pageResult.totalPages > 1}" style="margin-top: 18px;">
-    <a th:if="${pageResult.hasPrevious()}"
-       th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness=${filter.readiness},page=${pageResult.number - 1})}">
-      Previous
-    </a>
-    <span>Page <span th:text="${pageResult.number + 1}">1</span> of <span th:text="${pageResult.totalPages}">1</span></span>
-    <a th:if="${pageResult.hasNext()}"
-       th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness=${filter.readiness},page=${pageResult.number + 1})}">
-      Next
-    </a>
-  </p>
+  <!-- Pagination -->
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:20px; padding-top:14px; border-top:1px solid var(--border);"
+       th:if="${pageResult.totalPages > 1}">
+    <div>
+      <span style="font-size:13px; color:var(--text-muted);">
+        Showing Page <b th:text="${pageResult.number + 1}">1</b> of <b th:text="${pageResult.totalPages}">1</b>
+        (<span th:text="${total}">0</span> total records)
+      </span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a th:if="${pageResult.hasPrevious()}"
+         th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness=${filter.readiness},sort=${filter.sort},page=${pageResult.number - 1})}"
+         class="btn btn-outline btn-sm">
+        &larr; Previous Page
+      </a>
+      <a th:if="${pageResult.hasNext()}"
+         th:href="@{/results(q=${filter.q},department=${filter.department},roleFamilyCode=${filter.roleFamilyCode},readiness=${filter.readiness},sort=${filter.sort},page=${pageResult.number + 1})}"
+         class="btn btn-outline btn-sm">
+        Next Page &rarr;
+      </a>
+    </div>
+  </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

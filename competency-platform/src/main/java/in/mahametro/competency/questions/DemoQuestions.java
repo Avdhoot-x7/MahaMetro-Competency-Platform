@@ -43,7 +43,7 @@ public class DemoQuestions {
                 "Evacuation uses the marked routes and assembly point; lifts are never used.",
                 new String[] {"Guide passengers to the marked exits", "Report to the assembly point"},
                 new String[] {"Use the lift to move faster", "Collect personal belongings first"});
-        workflow.approve(subjectExpert, first.getId(), "demo data");
+        workflow.approveForDemoSeed(subjectExpert, first.getId(), "demo data");
     }
 
     private Question add(Employee author, String code, String competency, String topic, int variation, String text,

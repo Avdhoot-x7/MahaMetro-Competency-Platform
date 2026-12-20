@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Concurrent SME Section Approval Board - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('review')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+    <div>
+      <span class="workspace-role-chip" style="background:#e6f3f7; color:#0d5c75;">Concurrent Subject Expert Review Board</span>
+      <h1 style="margin:4px 0 2px; font-size:21px;">Section-Wise Approval &amp; Two-Way Quality Review</h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        Claim one operational section at a time. Sections actively locked by another Approver remain hidden until they leave or finish.
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/questions}" class="btn btn-outline btn-sm">Browse Complete Question Bank</a>
+      <a th:href="@{/questions/weaknesses}" class="btn btn-outline btn-sm">Weakness Loop Insights</a>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" style="background:#ecfdf5; border:1px solid #16a34a; color:#166534; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${successMsg}"></div>
+  <div th:if="${errorMsg}" style="background:#fef2f2; border:1px solid #dc2626; color:#991b1b; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${errorMsg}"></div>
+
+  <!-- Active Review Lock Banner + Leave / Unchoose Button -->
+  <div th:if="${myLock != null}" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 16px; border-radius:var(--radius-md); background:#ecfeff; border:1px solid #0284c7; margin-bottom:16px;">
+    <div>
+      <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:#0369a1;">Your Currently Claimed Review Section (<span th:text="${employee.empId}">SME</span>)</div>
+      <div style="font-size:16px; font-weight:700;" th:text="${sectionMap.containsKey(myLock.sectionKey) ? sectionMap.get(myLock.sectionKey).titleEn() : myLock.sectionKey}">Section</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/questions/review/section/{sec}(sec=${myLock.sectionKey})}" class="btn btn-primary btn-sm">Resume Reviewing Section &rarr;</a>
+      <form th:action="@{/questions/review/release}" method="post" style="margin:0;">
+        <input type="hidden" name="sectionKey" th:value="${myLock.sectionKey}">
+        <button type="submit" class="btn btn-outline btn-sm">Leave / Unchoose Section</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Summary Strip -->
+  <div class="kpi-grid" style="margin-bottom:16px;">
+    <div class="stat-card amber">
+      <div class="stat-label">Waiting Approval</div>
+      <div class="stat-value" th:text="${totalWaiting}">0</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">Sent Back to Programmer</div>
+      <div class="stat-value" th:text="${totalSentBack}">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Non-Approved</div>
+      <div class="stat-value" th:text="${totalNonApproved}">0</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Approved in Bank</div>
+      <div class="stat-value" th:text="${totalApproved}">0</div>
+    </div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+    <h2 style="margin:0; font-size:17px;">Available Sections to Review (<span th:text="${#lists.size(availableSections)}">0</span>)</h2>
+    <span th:if="${!#lists.isEmpty(peerLockedSections)}" style="font-size:12.5px; color:var(--text-muted);"
+          th:text="${#lists.size(peerLockedSections)} + ' section(s) currently active with colleague SMEs and hidden from pickup.'">Hidden</span>
+  </div>
+
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 285px), 1fr)); gap:14px; margin-bottom:20px;">
+    <div th:each="c : ${availableSections}" style="border:1px solid var(--border); border-radius:var(--radius-md); padding:15px; background:#fff;"
+         th:styleappend="${c.lockedByMe} ? 'border-color:#0284c7; background:#f0f9ff;' : ''">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+        <div>
+          <span class="badge blue" th:text="${c.section.defaultCompetency}">C01</span>
+          <span th:if="${c.lockedByMe}" class="badge green">Claimed by You</span>
+          <h3 style="margin:6px 0 2px; font-size:15.5px;" th:text="${c.section.titleEn}">Section</h3>
+          <div style="font-size:12.5px; color:var(--text-muted);" th:text="${c.section.titleMr}">Marathi</div>
+        </div>
+        <span class="badge amber" th:text="${c.waitingCount} + ' Waiting'">0 Waiting</span>
+      </div>
+
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 12px; font-size:12px;">
+        <span class="badge green" th:text="'Approved: ' + ${c.approvedCount}">0</span>
+        <span class="badge" style="background:#fef3c7; color:#b45309;" th:text="'Sent Back: ' + ${c.sentBackCount}">0</span>
+        <span class="badge" th:text="'Drafts: ' + ${c.draftCount}">0</span>
+        <span class="badge red" th:text="'Rejected: ' + ${c.rejectedCount}">0</span>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <form th:if="${!c.lockedByMe}" th:action="@{/questions/review/claim}" method="post" style="margin:0;">
+          <input type="hidden" name="sectionKey" th:value="${c.section.key}">
+          <button type="submit" class="btn btn-primary btn-sm">Choose &amp; Review Section &rarr;</button>
+        </form>
+        <a th:if="${c.lockedByMe}" th:href="@{/questions/review/section/{sec}(sec=${c.section.key})}" class="btn btn-primary btn-sm">Open Review Console &rarr;</a>
+        <form th:if="${c.lockedByMe}" th:action="@{/questions/review/release}" method="post" style="margin:0;">
+          <input type="hidden" name="sectionKey" th:value="${c.section.key}">
+          <button type="submit" class="btn btn-outline btn-sm">Leave Section</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cell / Admin Lock Override Table -->
+  <div th:if="${isCellOrAdmin}" style="margin-top:20px; padding:14px; border:1px solid #cbd5e1; border-radius:var(--radius-md); background:#f8fafc;">
+    <h3 style="margin:0 0 8px; font-size:15px;">Active Programmer &amp; Approver Locks Monitor (Cell / Admin Override)</h3>
+    <div class="table-responsive">
+      <table>
+        <thead><tr><th>Lock Role</th><th>Section Key</th><th>Claimed By</th><th>Since</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr th:each="l : ${allLocks}">
+            <td><span class="badge blue" th:text="${l.roleKind}">APPROVER</span></td>
+            <td><b th:text="${l.sectionKey}">train_ops</b></td>
+            <td><span th:text="${l.lockedByName}">Name</span> (<span th:text="${l.lockedByEmpId}">ID</span>)</td>
+            <td th:text="${l.lockedAt}">Time</td>
+            <td>
+              <form th:action="@{/questions/review/release}" method="post" style="margin:0;">
+                <input type="hidden" name="sectionKey" th:value="${l.sectionKey}">
+                <input type="hidden" name="roleKind" th:value="${l.roleKind}">
+                <button type="submit" class="btn btn-danger btn-sm">Override Release</button>
+              </form>
+            </td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(allLocks)}">
+            <td colspan="5" style="text-align:center; color:var(--text-muted); padding:14px;">No active section locks across Programmers or Approvers right now.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

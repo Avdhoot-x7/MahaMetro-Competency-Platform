@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Executive &amp; Assessment Cell Console - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('home')}"></header>
+
+<main class="card wide">
+  <div class="workspace-banner exec">
+    <div>
+      <span class="workspace-role-chip" th:text="${isCell ? 'Level 4 · Assessment Cell Operations' : 'Level 4 · Corporate Executive Governance'}">Level 4 Governance</span>
+      <h1 style="margin:0 0 4px; font-size:21px;">Welcome, <span th:text="${employee.nameEn}">Executive</span></h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        <span th:text="${employee.designation}">Director</span> &middot; <span th:text="${employee.department}">Corporate</span> &middot; ID: <b th:text="${employee.empId}">DEMO-MGT</b>
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:if="${isCell}" th:href="@{/cell/questions/studio}" class="btn btn-accent btn-sm">Generate Questions (Cell Studio)</a>
+      <a th:if="${isCell}" th:href="@{/questions/review}" class="btn btn-primary btn-sm">Section Approval Board</a>
+      <a th:href="@{/dashboards/org}" class="btn btn-primary btn-sm">Organisation Scorecard</a>
+      <a th:href="@{/results(sort='score_desc')}" class="btn btn-outline btn-sm">Workforce Score Rankings</a>
+      <a th:if="${isCell}" th:href="@{/admin/tests}" class="btn btn-outline btn-sm">Manage Assessments</a>
+    </div>
+  </div>
+
+  <!-- Enterprise KPI Strip -->
+  <div class="kpi-grid">
+    <div class="stat-card">
+      <div class="stat-label">Operational Workforce Evaluated</div>
+      <div class="stat-value" th:text="${orgSummary.totalPeople}">0</div>
+      <div class="stat-desc"><span th:text="${orgSummary.coveragePct}">0</span>% matrix coverage (excludes system admins)</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Enterprise Competency Index</div>
+      <div class="stat-value" th:text="${orgSummary.averageIndexPct != null ? orgSummary.averageIndexPct + '%' : '-'}">-</div>
+      <div class="stat-desc"><span th:text="${orgSummary.greenCount}">0</span> Ready &middot; <span th:text="${orgSummary.amberCount}">0</span> Developing</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">Critical Safety Gates</div>
+      <div class="stat-value" style="color:var(--danger);" th:text="${orgSummary.safetyGates}">0</div>
+      <div class="stat-desc"><span th:text="${orgSummary.redCount}">0</span> staff below threshold</div>
+    </div>
+    <div class="stat-card amber" th:if="${isCell}">
+      <div class="stat-label">Cell Operational Queue</div>
+      <div class="stat-value"><span th:text="${flaggedAttempts}">0</span> Flags</div>
+      <div class="stat-desc"><span th:text="${publishedTests}">0</span> Active Tests &middot; <span th:text="${submittedQuestions}">0</span> Waiting SME</div>
+    </div>
+    <div class="stat-card amber" th:if="${!isCell}">
+      <div class="stat-label">Published Test Windows</div>
+      <div class="stat-value" th:text="${publishedTests}">0</div>
+      <div class="stat-desc"><span th:text="${flaggedAttempts}">0</span> integrity flags under review</div>
+    </div>
+  </div>
+
+
+  <!-- Phase 6: charts and plain-language summary -->
+  <div class="chart-grid">
+    <div th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
+    <div th:replace="~{fragments/charts :: statusBar(${chartStatus}, 'Readiness today')}"></div>
+    <div th:replace="~{fragments/charts :: trend(${chartTrend}, 'Organisation average score by month')}"></div>
+    <div th:replace="~{fragments/charts :: gapBars(${chartGaps}, 'Most common competency gaps')}"></div>
+    <th:block th:if="${!chartBreakdown.isEmpty()}"><div th:replace="~{fragments/charts :: breakdown(${chartBreakdown}, 'Readiness by department')}"></div></th:block>
+  </div>
+
+  <!-- Assessment Cell Question Bank & Authoring Operations Summary -->
+  <div th:if="${isCell}" style="margin:6px 0 22px; background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0; font-size:17px;">Assessment Cell · Question Bank &amp; Authoring Command Center</h2>
+        <p style="margin:2px 0 0; font-size:13px; color:var(--text-muted);">Live inventory across all competency sections, active programmers, and instant Cell question synthesis.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a th:href="@{/cell/questions/studio}" class="btn btn-accent btn-sm">+ Generate High-Rigor Questions</a>
+        <a th:href="@{/cell/questions/weaknesses}" class="btn btn-outline btn-sm">Weakness Loop Insights</a>
+        <a th:href="@{/questions/upload}" class="btn btn-outline btn-sm">Bulk XLSX Import</a>
+      </div>
+    </div>
+    <div class="kpi-grid" style="margin:0;">
+      <a th:href="@{/questions}" class="stat-card" style="text-decoration:none; color:inherit;">
+        <div class="stat-label">Total Questions</div>
+        <div class="stat-value" th:text="${totalQuestions}">0</div>
+        <div class="stat-desc">Across all 6 Metro operational sections</div>
+      </a>
+      <a th:href="@{/questions(status='APPROVED')}" class="stat-card green" style="text-decoration:none; color:inherit;">
+        <div class="stat-label">Approved Questions</div>
+        <div class="stat-value" th:text="${approvedQuestions}">0</div>
+        <div class="stat-desc">Ready for live proctored test papers</div>
+      </a>
+      <a th:href="@{/questions(status='NON_APPROVED')}" class="stat-card amber" style="text-decoration:none; color:inherit;">
+        <div class="stat-label">Non-Approved Queue</div>
+        <div class="stat-value" th:text="${nonApprovedQuestions}">0</div>
+        <div class="stat-desc">
+          <span th:text="${submittedQuestions}">0</span> Waiting &middot;
+          <span th:text="${draftQuestions}">0</span> Draft &middot;
+          <span th:text="${changesRequestedQuestions}">0</span> Sent Back &middot;
+          <span th:text="${rejectedQuestions}">0</span> Rejected
+        </div>
+      </a>
+      <a th:href="@{/questions/review}" class="stat-card" style="text-decoration:none; color:inherit;">
+        <div class="stat-label">Authoring &amp; Review Workforce</div>
+        <div class="stat-value"><span th:text="${activeProgrammers}">0</span> Prog</div>
+        <div class="stat-desc"><span th:text="${activeSmes}">0</span> SMEs &middot; <span th:text="${#lists.size(activeSectionLocks)}">0</span> Active Section Locks</div>
+      </a>
+    </div>
+  </div>
+
+  <!-- Department Readiness Matrix -->
+  <h2>Departmental Readiness Overview</h2>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Department</th>
+          <th>Assessed / Total</th>
+          <th>Proficient (Green)</th>
+          <th>Developing (Amber)</th>
+          <th>Critical (Red)</th>
+          <th>Avg Met %</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="b : ${orgSummary.breakdowns}">
+          <td><b th:text="${b.key}">Operations</b></td>
+          <td><span th:text="${b.assessed}">0</span> / <span th:text="${b.total}">0</span></td>
+          <td><span class="badge green" th:text="${b.green}">0</span></td>
+          <td><span class="badge amber" th:text="${b.amber}">0</span></td>
+          <td><span class="badge red" th:text="${b.red}">0</span></td>
+          <td><b th:text="${b.avgIndex != null ? b.avgIndex + '%' : '-'}">-</b></td>
+          <td><a th:href="@{/dashboards/department(dept=${b.key}, sort='score_desc')}" class="btn btn-outline btn-sm">Inspect Roster &rarr;</a></td>
+        </tr>
+        <tr th:if="${orgSummary.breakdowns == null or #lists.isEmpty(orgSummary.breakdowns)}">
+          <td colspan="7" style="text-align:center; color:var(--text-muted);">No departmental assessments recorded yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- My team: the HoDs (one per department) -->
+  <div style="margin-top:24px;" th:replace="~{fragments/myteam :: myteam(${myTeam}, 'My team (Heads of Department)', 'Their team')}"></div>
+
+  <!-- Staff Needing Executive/Cell Attention -->
+  <div th:if="${attentionRows != null and !#lists.isEmpty(attentionRows)}" style="margin-top:24px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <h2 style="margin:0;">Priority Coaching &amp; Intervention Watchlist (Lowest Scores First)</h2>
+      <a th:href="@{/results(sort='score_asc')}" class="btn btn-outline btn-sm">Open Complete Directory &rarr;</a>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr><th>Emp ID</th><th>Name &amp; Designation</th><th>Department</th><th>Role</th><th>Score %</th><th>Readiness</th><th>Gaps</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="r : ${attentionRows}">
+            <td><a th:href="@{/results/{id}(id=${r.id})}" th:text="${r.empId}" style="font-weight:700;">ID</a></td>
+            <td><b th:text="${r.nameEn}">Name</b> <small style="display:block; color:var(--text-muted);" th:text="${r.designation}"></small></td>
+            <td th:text="${r.department}">Dept</td>
+            <td th:text="${r.roleFamilyCode != null ? (roleFamilyNames[r.roleFamilyCode] ?: r.roleFamilyCode) : '-'}">SC</td>
+            <td><b th:text="${r.indexPct != null ? r.indexPct + '%' : '-'}">-</b></td>
+            <td><span class="badge" th:classappend="${r.readiness == 'Green' ? 'green' : (r.readiness == 'Amber' ? 'amber' : 'red')}" th:text="${r.readiness}">Red</span></td>
+            <td th:text="${r.gapsCount}">0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

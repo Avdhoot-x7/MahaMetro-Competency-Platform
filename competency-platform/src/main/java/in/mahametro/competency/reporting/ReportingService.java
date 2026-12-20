@@ -1,17 +1,20 @@
 package in.mahametro.competency.reporting;
 
 import in.mahametro.competency.access.AccessService;
+import in.mahametro.competency.development.DevelopmentPlanItem;
+import in.mahametro.competency.development.DevelopmentPlanItemRepository;
 import in.mahametro.competency.employees.Employee;
 import in.mahametro.competency.employees.EmployeeRepository;
-import in.mahametro.competency.employees.Grade;
 import in.mahametro.competency.employees.GradeRepository;
-import in.mahametro.competency.employees.RoleFamily;
 import in.mahametro.competency.employees.RoleFamilyRepository;
+import in.mahametro.competency.scoring.CompetencyScore;
+import in.mahametro.competency.scoring.CompetencyScoreRepository;
 import in.mahametro.competency.scoring.Profile;
 import in.mahametro.competency.scoring.ProfileRow;
 import in.mahametro.competency.scoring.ProfileService;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -49,16 +52,35 @@ public class ReportingService {
     private final AccessService access;
     private final RoleFamilyRepository roleFamilies;
     private final GradeRepository grades;
+    private final CompetencyScoreRepository competencyScores;
+    private final DevelopmentPlanItemRepository planItems;
 
     public ReportingService(ProfileSummaryRepository summaries, EmployeeRepository employees,
             ProfileService profileService, AccessService access, RoleFamilyRepository roleFamilies,
-            GradeRepository grades) {
+            GradeRepository grades, CompetencyScoreRepository competencyScores,
+            DevelopmentPlanItemRepository planItems) {
         this.summaries = summaries;
         this.employees = employees;
         this.profileService = profileService;
         this.access = access;
         this.roleFamilies = roleFamilies;
         this.grades = grades;
+        this.competencyScores = competencyScores;
+        this.planItems = planItems;
+    }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ReportingService.class);
+    private ScoreSnapshotService snapshotService;
+    private in.mahametro.competency.tests.TestOutcomeService testOutcomes;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTestOutcomes(in.mahametro.competency.tests.TestOutcomeService testOutcomes) {
+        this.testOutcomes = testOutcomes;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSnapshotService(ScoreSnapshotService snapshotService) {
+        this.snapshotService = snapshotService;
     }
 
     /**
@@ -67,7 +89,8 @@ public class ReportingService {
     @Transactional
     public ProfileSummary refreshSummary(Long employeeId) {
         Optional<Employee> empOpt = employees.findById(employeeId);
-        if (empOpt.isEmpty() || empOpt.get().getRoleFamilyCode() == null || empOpt.get().getRoleFamilyCode().isBlank()) {
+        if (empOpt.isEmpty() || !empOpt.get().isAssessee() || empOpt.get().isSystemAdmin()
+                || empOpt.get().getRoleFamilyCode() == null || empOpt.get().getRoleFamilyCode().isBlank()) {
             summaries.findById(employeeId).ifPresent(summaries::delete);
             return null;
         }
@@ -78,13 +101,15 @@ public class ReportingService {
         ProfileSummary summary = summaries.findById(employeeId)
                 .orElseGet(() -> new ProfileSummary(emp.getId(), "Not assessed", null, 0, 0, 0));
 
-        summary.setReadiness(profile.getReadiness());
-        summary.setIndexPct(profile.getIndex());
-        summary.setAssessedCount(profile.getAssessed());
-        summary.setGapsCount(profile.getGaps());
-        summary.setSafetyGates(profile.getSafetyGates());
+        applyProfileToSummary(summary, profile,
+                competencyScores.existsByEmployeeIdAndModerationStatus(emp.getId(), CompetencyScore.MOD_PENDING));
+        applyTestOutcome(summary, emp);
 
-        return summaries.save(summary);
+        ProfileSummary saved = summaries.saveAndFlush(summary);
+        if (snapshotService != null) {
+            snapshotService.captureEmployee(saved.getEmployeeId()); // keep this month's trend point current
+        }
+        return saved;
     }
 
     /**
@@ -92,8 +117,9 @@ public class ReportingService {
      */
     @Transactional
     public int refreshAllSummaries() {
-        List<Employee> active = employees.findByActiveTrue().stream()
-                .filter(e -> e.getRoleFamilyCode() != null && !e.getRoleFamilyCode().isBlank())
+        List<Employee> active = employees.findByActiveTrueAndAssesseeTrue().stream()
+                .filter(e -> e.isAssessee() && !e.isSystemAdmin()
+                        && e.getRoleFamilyCode() != null && !e.getRoleFamilyCode().isBlank())
                 .collect(Collectors.toList());
 
         if (active.isEmpty()) {
@@ -108,16 +134,50 @@ public class ReportingService {
             if (p != null) {
                 ProfileSummary s = summaries.findById(e.getId())
                         .orElseGet(() -> new ProfileSummary(e.getId(), "Not assessed", null, 0, 0, 0));
-                s.setReadiness(p.getReadiness());
-                s.setIndexPct(p.getIndex());
-                s.setAssessedCount(p.getAssessed());
-                s.setGapsCount(p.getGaps());
-                s.setSafetyGates(p.getSafetyGates());
+                boolean hasPendingMod = competencyScores.existsByEmployeeIdAndModerationStatus(
+                        e.getId(), CompetencyScore.MOD_PENDING);
+                applyProfileToSummary(s, p, hasPendingMod);
+                applyTestOutcome(s, e);
                 batch.add(s);
             }
         }
         summaries.saveAll(batch);
         return batch.size();
+    }
+
+    /**
+     * Folds required-test pass/fail into the profile colour: a missed or failed required test makes it Red;
+     * passing every required test makes an unassessed profile Green.
+     */
+    private void applyTestOutcome(ProfileSummary s, Employee e) {
+        if (testOutcomes == null) return;
+        try {
+            in.mahametro.competency.tests.TestOutcomeService.Outcome o = testOutcomes.outcome(e);
+            s.setTestOutcome(o.overall());
+            if (in.mahametro.competency.tests.TestOutcomeService.FAIL.equals(o.overall())) {
+                s.setReadiness("Red");
+            } else if (in.mahametro.competency.tests.TestOutcomeService.PASS.equals(o.overall())
+                    && "Not assessed".equalsIgnoreCase(s.getReadiness())) {
+                s.setReadiness("Green");
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Test outcome skipped for employee {}: {}", e.getId(), ex.getMessage());
+        }
+    }
+
+    private void applyProfileToSummary(ProfileSummary s, Profile p, boolean hasPendingModeration) {
+        s.setReadiness(p.getReadiness());
+        s.setIndexPct(p.getIndex());
+        s.setAssessedCount(p.getAssessed());
+        s.setGapsCount(p.getGaps());
+        s.setSafetyGates(p.getSafetyGates());
+        if (p.getSafetyGates() > 0) {
+            s.setSafetyDutyBlocked(true);
+            if (s.getSafetyGateOpenedAt() == null) {
+                s.setSafetyGateOpenedAt(LocalDateTime.now());
+            }
+        }
+        s.setModerationStatus(hasPendingModeration ? CompetencyScore.MOD_PENDING : CompetencyScore.MOD_RELEASED);
     }
 
     /**
@@ -169,7 +229,8 @@ public class ReportingService {
      */
     @Transactional(readOnly = true)
     public DashboardSummary getSupervisorDashboard(Employee supervisor) {
-        List<Employee> members = employees.findByReportingOfficerAndActiveTrue(supervisor.getEmpId());
+        List<Employee> members = employees.findByReportingOfficerAndActiveTrueAndAssesseeTrue(supervisor.getEmpId())
+                .stream().filter(e -> e.isAssessee() && !e.isSystemAdmin()).collect(Collectors.toList());
         return buildDashboardForEmployees(members);
     }
 
@@ -178,9 +239,7 @@ public class ReportingService {
      */
     @Transactional(readOnly = true)
     public DashboardSummary getDepartmentDashboard(String department) {
-        List<Employee> deptMembers = employees.findByDepartmentAndActiveTrue(department).stream()
-                .filter(e -> e.getRoleFamilyCode() != null)
-                .collect(Collectors.toList());
+        List<Employee> deptMembers = findDepartmentAssessees(department);
         DashboardSummary summary = buildDashboardForEmployees(deptMembers);
 
         // Breakdown by Role Family
@@ -216,7 +275,7 @@ public class ReportingService {
         }
         breakdowns.sort(Comparator.comparing(DashboardSummary.BreakdownRow::getKey));
         summary.setBreakdowns(breakdowns);
-
+        populateSteeringKpis(summary);
         return summary;
     }
 
@@ -225,8 +284,8 @@ public class ReportingService {
      */
     @Transactional(readOnly = true)
     public DashboardSummary getOrgDashboard() {
-        List<Employee> allStaff = employees.findByActiveTrue().stream()
-                .filter(e -> e.getRoleFamilyCode() != null)
+        List<Employee> allStaff = employees.findByActiveTrueAndAssesseeTrue().stream()
+                .filter(e -> e.isAssessee() && !e.isSystemAdmin() && e.getRoleFamilyCode() != null)
                 .collect(Collectors.toList());
         DashboardSummary summary = buildDashboardForEmployees(allStaff);
 
@@ -263,8 +322,50 @@ public class ReportingService {
         }
         breakdowns.sort(Comparator.comparing(DashboardSummary.BreakdownRow::getKey));
         summary.setBreakdowns(breakdowns);
-
+        populateSteeringKpis(summary);
         return summary;
+    }
+
+    private void populateSteeringKpis(DashboardSummary summary) {
+        List<DevelopmentPlanItem> allPlanItems = planItems.findAll();
+        long totalGapItems = allPlanItems.stream()
+                .filter(i -> !"strength".equalsIgnoreCase(i.getGapType()))
+                .count();
+        long closedGapItems = allPlanItems.stream()
+                .filter(i -> !"strength".equalsIgnoreCase(i.getGapType()) && "done".equalsIgnoreCase(i.getStatus()))
+                .count();
+        summary.setGapClosureRatePct(totalGapItems == 0 ? 0.0 : Math.round(1000.0 * closedGapItems / totalGapItems) / 10.0);
+        summary.setAssessorConsistencyPct(computeAssessorConsistencyPct());
+    }
+
+    private Double computeAssessorConsistencyPct() {
+        List<CompetencyScore> allScores = competencyScores.findAll();
+        Map<String, List<CompetencyScore>> byKey = new HashMap<>();
+        for (CompetencyScore cs : allScores) {
+            byKey.computeIfAbsent(cs.getEmployeeId() + "|" + cs.getCompetencyCode() + "|" + cs.getCycle(),
+                    k -> new ArrayList<>()).add(cs);
+        }
+        int paired = 0;
+        int consistent = 0;
+        for (List<CompetencyScore> group : byKey.values()) {
+            CompetencyScore rating = null;
+            CompetencyScore obj = null;
+            for (CompetencyScore cs : group) {
+                if ("rating".equalsIgnoreCase(cs.getMethod())) rating = cs;
+                else if ("knowledge".equalsIgnoreCase(cs.getMethod()) || "sjt".equalsIgnoreCase(cs.getMethod())) obj = cs;
+            }
+            if (rating != null && obj != null) {
+                paired++;
+                int rLvl = rating.getRatingLevel() != null
+                        ? rating.getRatingLevel()
+                        : profileService.scoreToLevel(rating.getScore().doubleValue());
+                int oLvl = profileService.scoreToLevel(obj.getScore().doubleValue());
+                if (Math.abs(rLvl - oLvl) <= 1) {
+                    consistent++;
+                }
+            }
+        }
+        return paired == 0 ? null : Math.round(1000.0 * consistent / paired) / 10.0;
     }
 
     /**
@@ -303,16 +404,16 @@ public class ReportingService {
             int rowIdx = 1;
             for (StaffSummaryRow r : rows) {
                 Row row = sheet.createRow(rowIdx++);
-                row.createCell(0).setCellValue(r.getEmpId());
-                row.createCell(1).setCellValue(r.getNameEn());
-                row.createCell(2).setCellValue(r.getNameMr() != null ? r.getNameMr() : "");
-                row.createCell(3).setCellValue(r.getDepartment() != null ? r.getDepartment() : "");
-                row.createCell(4).setCellValue(r.getLocation() != null ? r.getLocation() : "");
-                row.createCell(5).setCellValue(r.getDesignation() != null ? r.getDesignation() : "");
-                row.createCell(6).setCellValue(r.getRoleFamilyCode() != null ? r.getRoleFamilyCode() : "");
-                row.createCell(7).setCellValue(r.getGradeCode() != null ? r.getGradeCode() : "");
-                row.createCell(8).setCellValue(r.getReportingOfficer() != null ? r.getReportingOfficer() : "");
-                row.createCell(9).setCellValue(r.getReadiness() != null ? r.getReadiness() : "Not assessed");
+                row.createCell(0).setCellValue(sanitizeSpreadsheetCell(r.getEmpId()));
+                row.createCell(1).setCellValue(sanitizeSpreadsheetCell(r.getNameEn()));
+                row.createCell(2).setCellValue(sanitizeSpreadsheetCell(r.getNameMr() != null ? r.getNameMr() : ""));
+                row.createCell(3).setCellValue(sanitizeSpreadsheetCell(r.getDepartment() != null ? r.getDepartment() : ""));
+                row.createCell(4).setCellValue(sanitizeSpreadsheetCell(r.getLocation() != null ? r.getLocation() : ""));
+                row.createCell(5).setCellValue(sanitizeSpreadsheetCell(r.getDesignation() != null ? r.getDesignation() : ""));
+                row.createCell(6).setCellValue(sanitizeSpreadsheetCell(r.getRoleFamilyCode() != null ? r.getRoleFamilyCode() : ""));
+                row.createCell(7).setCellValue(sanitizeSpreadsheetCell(r.getGradeCode() != null ? r.getGradeCode() : ""));
+                row.createCell(8).setCellValue(sanitizeSpreadsheetCell(r.getReportingOfficer() != null ? r.getReportingOfficer() : ""));
+                row.createCell(9).setCellValue(sanitizeSpreadsheetCell(r.getReadiness() != null ? r.getReadiness() : "Not assessed"));
                 if (r.getIndexPct() != null) {
                     row.createCell(10).setCellValue(r.getIndexPct());
                 } else {
@@ -328,19 +429,50 @@ public class ReportingService {
         }
     }
 
+    public static String sanitizeSpreadsheetCell(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        char first = value.charAt(0);
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+            return "'" + value;
+        }
+        return value;
+    }
+
+    private List<Employee> findDepartmentAssessees(String department) {
+        if (department == null || department.isBlank()) {
+            return Collections.emptyList();
+        }
+        if ("General".equalsIgnoreCase(department.trim())) {
+            return employees.findByActiveTrueAndAssesseeTrue().stream()
+                    .filter(e -> e.isAssessee() && !e.isSystemAdmin()
+                            && (e.getDepartment() == null || e.getDepartment().isBlank() || "General".equalsIgnoreCase(e.getDepartment())))
+                    .collect(Collectors.toList());
+        }
+        return employees.findByDepartmentAndActiveTrueAndAssesseeTrue(department.trim()).stream()
+                .filter(e -> e.isAssessee() && !e.isSystemAdmin())
+                .collect(Collectors.toList());
+    }
+
     private List<StaffSummaryRow> getFilteredSummaryRows(Employee viewer, StaffFilter filter) {
         List<Employee> base;
-        if (access.hasAny(viewer.getId(), "org.view")) {
-            base = employees.findByActiveTrue();
+        if (access.hasAny(viewer.getId(), "org.view", "test.manage", "access.manage")) {
+            base = employees.findByActiveTrueAndAssesseeTrue();
         } else if (access.hasAny(viewer.getId(), "department.view")) {
-            base = employees.findByDepartmentAndActiveTrue(viewer.getDepartment());
+            base = employees.findByActiveTrueAndAssesseeTrue().stream()
+                    .filter(e -> (viewer.getDepartment() != null && !viewer.getDepartment().isBlank()
+                            && viewer.getDepartment().equalsIgnoreCase(e.getDepartment()))
+                            || (e.getDepartment() != null && !e.getDepartment().isBlank()
+                            && access.can(viewer.getId(), "department.view", "DEPARTMENT", e.getDepartment())))
+                    .collect(Collectors.toList());
         } else if (access.hasAny(viewer.getId(), "team.view")) {
-            base = employees.findByReportingOfficerAndActiveTrue(viewer.getEmpId());
+            base = employees.findByReportingOfficerAndActiveTrueAndAssesseeTrue(viewer.getEmpId());
         } else {
             base = Collections.singletonList(viewer);
         }
 
-        // Apply filters
+        // Apply filters (strictly exclude SYSTEM_ADMIN and non-assessee governance accounts from analytics)
         String q = filter.getQ().toLowerCase(Locale.ROOT);
         String dept = filter.getDepartment();
         String rf = filter.getRoleFamilyCode();
@@ -348,6 +480,7 @@ public class ReportingService {
         String ro = filter.getReportingOfficer();
 
         List<Employee> filtered = base.stream()
+                .filter(e -> e.isAssessee() && !e.isSystemAdmin())
                 .filter(e -> q.isEmpty() || e.getEmpId().toLowerCase(Locale.ROOT).contains(q)
                         || e.getNameEn().toLowerCase(Locale.ROOT).contains(q)
                         || e.getDesignation().toLowerCase(Locale.ROOT).contains(q))
@@ -371,7 +504,104 @@ public class ReportingService {
                 rows.add(row);
             }
         }
+        applySorting(rows, filter.getSort());
         return rows;
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffSummaryRow> getSupervisorStaffRows(Employee supervisor, StaffFilter filter) {
+        List<Employee> members = employees.findByReportingOfficerAndActiveTrueAndAssesseeTrue(supervisor.getEmpId());
+
+        String q = filter != null && filter.getQ() != null ? filter.getQ().toLowerCase(Locale.ROOT) : "";
+        String readinessFilter = filter != null && filter.getReadiness() != null ? filter.getReadiness() : "";
+        String sort = filter != null && filter.getSort() != null && !filter.getSort().isEmpty() ? filter.getSort() : "score_desc";
+
+        List<Employee> filtered = members.stream()
+                .filter(e -> e.isAssessee() && !e.isSystemAdmin())
+                .filter(e -> q.isEmpty() || e.getEmpId().toLowerCase(Locale.ROOT).contains(q)
+                        || e.getNameEn().toLowerCase(Locale.ROOT).contains(q)
+                        || (e.getDesignation() != null && e.getDesignation().toLowerCase(Locale.ROOT).contains(q)))
+                .collect(Collectors.toList());
+
+        Map<Long, ProfileSummary> sumMap = summaries.findByEmployeeIdIn(
+                filtered.stream().map(Employee::getId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(ProfileSummary::getEmployeeId, s -> s));
+
+        List<StaffSummaryRow> rows = new ArrayList<>();
+        for (Employee e : filtered) {
+            ProfileSummary s = sumMap.get(e.getId());
+            StaffSummaryRow row = new StaffSummaryRow(e, s);
+            if (readinessFilter.isEmpty() || readinessFilter.equalsIgnoreCase(row.getReadiness())) {
+                rows.add(row);
+            }
+        }
+
+        applySorting(rows, sort);
+        return rows;
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffSummaryRow> getDepartmentStaffRows(String department, StaffFilter filter) {
+        List<Employee> deptMembers = findDepartmentAssessees(department);
+
+        String q = filter != null && filter.getQ() != null ? filter.getQ().toLowerCase(Locale.ROOT) : "";
+        String rf = filter != null && filter.getRoleFamilyCode() != null ? filter.getRoleFamilyCode() : "";
+        String readinessFilter = filter != null && filter.getReadiness() != null ? filter.getReadiness() : "";
+        String sort = filter != null && filter.getSort() != null && !filter.getSort().isEmpty() ? filter.getSort() : "score_desc";
+
+        List<Employee> filtered = deptMembers.stream()
+                .filter(e -> e.isAssessee() && !e.isSystemAdmin())
+                .filter(e -> q.isEmpty() || e.getEmpId().toLowerCase(Locale.ROOT).contains(q)
+                        || e.getNameEn().toLowerCase(Locale.ROOT).contains(q)
+                        || (e.getDesignation() != null && e.getDesignation().toLowerCase(Locale.ROOT).contains(q)))
+                .filter(e -> rf.isEmpty() || rf.equalsIgnoreCase(e.getRoleFamilyCode()))
+                .collect(Collectors.toList());
+
+        Map<Long, ProfileSummary> sumMap = summaries.findByEmployeeIdIn(
+                filtered.stream().map(Employee::getId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(ProfileSummary::getEmployeeId, s -> s));
+
+        List<StaffSummaryRow> rows = new ArrayList<>();
+        for (Employee e : filtered) {
+            ProfileSummary s = sumMap.get(e.getId());
+            StaffSummaryRow row = new StaffSummaryRow(e, s);
+            if (readinessFilter.isEmpty() || readinessFilter.equalsIgnoreCase(row.getReadiness())) {
+                rows.add(row);
+            }
+        }
+
+        applySorting(rows, sort);
+        return rows;
+    }
+
+    private void applySorting(List<StaffSummaryRow> rows, String sort) {
+        if ("score_desc".equalsIgnoreCase(sort)) {
+            rows.sort((a, b) -> {
+                Double sa = a.getIndexPct();
+                Double sb = b.getIndexPct();
+                if (sa == null && sb == null) return 0;
+                if (sa == null) return 1;
+                if (sb == null) return -1;
+                return Double.compare(sb, sa);
+            });
+        } else if ("score_asc".equalsIgnoreCase(sort)) {
+            rows.sort((a, b) -> {
+                Double sa = a.getIndexPct();
+                Double sb = b.getIndexPct();
+                if (sa == null && sb == null) return 0;
+                if (sa == null) return 1;
+                if (sb == null) return -1;
+                return Double.compare(sa, sb);
+            });
+        } else if ("gaps_desc".equalsIgnoreCase(sort)) {
+            rows.sort(Comparator.comparingInt(StaffSummaryRow::getGapsCount).reversed());
+        } else if ("name_asc".equalsIgnoreCase(sort)) {
+            rows.sort(Comparator.comparing(StaffSummaryRow::getNameEn, String.CASE_INSENSITIVE_ORDER));
+        } else if ("name_desc".equalsIgnoreCase(sort)) {
+            rows.sort(Comparator.comparing(StaffSummaryRow::getNameEn, String.CASE_INSENSITIVE_ORDER).reversed());
+        } else {
+            rows.sort(Comparator.comparing(StaffSummaryRow::getEmpId));
+        }
     }
 
     public DashboardSummary buildDashboardForEmployees(List<Employee> emps) {
@@ -386,9 +616,10 @@ public class ReportingService {
                 emps.stream().map(Employee::getId).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(ProfileSummary::getEmployeeId, s -> s));
 
-        int red = 0, amber = 0, green = 0, notAssessed = 0, assessed = 0, gates = 0;
+        int red = 0, amber = 0, green = 0, notAssessed = 0, assessed = 0, gates = 0, blockedCount = 0, over30Days = 0;
         double indexSum = 0;
         int indexCount = 0;
+        LocalDateTime cutoff30 = LocalDateTime.now().minusDays(30);
 
         for (Employee e : emps) {
             ProfileSummary s = sumMap.get(e.getId());
@@ -402,6 +633,12 @@ public class ReportingService {
                     assessed++;
                 }
                 gates += s.getSafetyGates();
+                if (s.isSafetyDutyBlocked() || s.getSafetyGates() > 0) {
+                    blockedCount++;
+                    if (s.getSafetyGateOpenedAt() != null && s.getSafetyGateOpenedAt().isBefore(cutoff30)) {
+                        over30Days++;
+                    }
+                }
                 if (s.getIndexPct() != null) {
                     indexSum += s.getIndexPct();
                     indexCount++;
@@ -418,6 +655,10 @@ public class ReportingService {
         sum.setGreenCount(green);
         sum.setNotAssessedCount(notAssessed);
         sum.setSafetyGates(gates);
+        sum.setBlockedSafetyDutyCount(blockedCount);
+        sum.setOpenSafetyGatesOver30Days(over30Days);
+        sum.setRedSharePct(emps.isEmpty() ? 0.0 : Math.round(1000.0 * red / emps.size()) / 10.0);
+        sum.setGreenSharePct(emps.isEmpty() ? 0.0 : Math.round(1000.0 * green / emps.size()) / 10.0);
         sum.setAverageIndexPct(indexCount > 0 ? Math.round(10.0 * indexSum / indexCount) / 10.0 : null);
 
         // Top Gaps

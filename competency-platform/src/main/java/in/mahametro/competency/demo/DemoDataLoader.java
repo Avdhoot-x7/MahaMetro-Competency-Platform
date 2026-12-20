@@ -53,7 +53,11 @@ public class DemoDataLoader implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (!enabled || employees.findByEmpId("DEMO-CELL").isPresent()) {
+        if (!enabled) {
+            return;
+        }
+        ensureSuperAdmin();
+        if (employees.findByEmpId("DEMO-CELL").isPresent()) {
             return;
         }
         String hash = passwordEncoder.encode(PASSWORD);
@@ -63,36 +67,54 @@ public class DemoDataLoader implements ApplicationRunner {
         add(hash, "DEMO-EMP3", "Meera Joshi", "Accounts Assistant", "Finance", "FA", "G1", "", null, null, null);
         add(hash, "DEMO-SUP", "Sunil Deshmukh", "Station Manager", "Operations", "SC", "G3", "DEMO-HOD", "supervisor", "ALL", "");
         add(hash, "DEMO-HOD", "Kavita Rao", "Head of Operations", "Operations", "OCC", "G5", "", "hod", "DEPARTMENT", "Operations");
-        add(hash, "DEMO-MGT", "Anil Mehta", "Director", "Corporate", "CORP", "G5", "", "management", "ALL", "");
-        Employee programmer = add(hash, "DEMO-PROG", "Neha Shah", "Question Programmer", "IT", "IT", "G3", "", "programmer", "ALL", "");
-        Employee expert = add(hash, "DEMO-SME", "Vikram Iyer", "Subject Expert", "Safety", "SFS", "G4", "", "subject_expert", "ALL", "");
-        add(hash, "DEMO-PROC", "Pooja Nair", "Proctor", "HR", "HRA", "G2", "", "proctor", "ALL", "");
-        add(hash, "DEMO-CELL", "Rahul Gokhale", "Assessment Cell Officer", "HR", "HRA", "G4", "", "cell", "ALL", "");
+        add(hash, "DEMO-MGT", "Anil Mehta", "Director", "Corporate", "CORP", "G5", "", "management", "ALL", "", false);
+        Employee programmer = add(hash, "DEMO-PROG", "Neha Shah", "Question Programmer", "IT", "IT", "G3", "", "programmer", "ALL", "", false);
+        Employee expert = add(hash, "DEMO-SME", "Vikram Iyer", "Subject Expert", "Safety", "SFS", "G4", "", "subject_expert", "ALL", "", false);
+        add(hash, "DEMO-PROC", "Pooja Nair", "Proctor", "HR", "HRA", "G2", "", "proctor", "ALL", "", false);
+        add(hash, "DEMO-CELL", "Rahul Gokhale", "Assessment Cell Officer", "HR", "HRA", "G4", "", "cell", "ALL", "", false);
         demoQuestions.create(programmer, expert);
+    }
+
+    /** Demo super admin: can do everything, including the organisation view. Added even to older demo databases. */
+    private void ensureSuperAdmin() {
+        if (employees.findByEmpId("DEMO-SUPER").isPresent()) {
+            return;
+        }
+        add(passwordEncoder.encode(PASSWORD), "DEMO-SUPER", "Super Administrator", "Super Admin", "Corporate", null, "G5", "",
+                "superadmin", "ALL", "", false);
     }
 
     private Employee add(String hash, String empId, String name, String designation, String department,
             String family, String grade, String reportsTo, String role, String scopeType, String scopeValue) {
+        return add(hash, empId, name, designation, department, family, grade, reportsTo, role, scopeType, scopeValue, true);
+    }
+
+    private Employee add(String hash, String empId, String name, String designation, String department,
+            String family, String grade, String reportsTo, String role, String scopeType, String scopeValue, boolean isAssessee) {
         Employee employee = new Employee(empId, name);
         employee.setDesignation(designation);
         employee.setDepartment(department);
-        employee.setRoleFamilyCode(family);
+        employee.setRoleFamilyCode(isAssessee ? family : null);
         employee.setGradeCode(grade);
         employee.setReportingOfficer(reportsTo);
         employee.setEmail(empId.toLowerCase() + "@demo.example");
         employee.setPasswordHash(hash);
         employee.setSource("demo");
+        employee.setAccountCategory(isAssessee ? Employee.CAT_OPERATIONAL_STAFF : Employee.CAT_GOVERNANCE_STAFF);
+        employee.setAssessee(isAssessee);
         employee = employees.save(employee);
         if (role != null) {
             employeeRoles.save(new EmployeeRole(employee.getId(), role, scopeType, scopeValue, "demo"));
         }
-        // made-up baseline (T0) knowledge scores between 35 and 94, the same on every run
-        for (RoleProfile need : roleProfiles.findByRoleFamilyCode(family)) {
-            double score = 35 + Math.floorMod((empId + need.getCompetencyCode()).hashCode(), 60);
-            scores.save(new CompetencyScore(employee.getId(), need.getCompetencyCode(), "T0", "knowledge", score,
-                    "demo"));
+        if (isAssessee && family != null) {
+            // made-up baseline (T0) knowledge scores between 35 and 94, the same on every run
+            for (RoleProfile need : roleProfiles.findByRoleFamilyCode(family)) {
+                double score = 35 + Math.floorMod((empId + need.getCompetencyCode()).hashCode(), 60);
+                scores.save(new CompetencyScore(employee.getId(), need.getCompetencyCode(), "T0", "knowledge", score,
+                        "demo"));
+            }
+            reportingService.refreshSummary(employee.getId());
         }
-        reportingService.refreshSummary(employee.getId());
         return employee;
     }
 }

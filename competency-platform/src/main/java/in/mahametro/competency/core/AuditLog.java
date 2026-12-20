@@ -21,6 +21,10 @@ public class AuditLog {
     private String entity = "";
     private String entityId = "";
     private String detail = "";
+    /** Fingerprint of the previous audit line (blank for lines written before the chain existed). */
+    private String prevHash = "";
+    /** Fingerprint of this line: SHA-256 over prevHash and every field below. */
+    private String rowHash = "";
 
     protected AuditLog() {
     }
@@ -32,6 +36,12 @@ public class AuditLog {
         this.entityId = entityId;
         this.detail = detail;
     }
+
+    public String getPrevHash() { return prevHash; }
+    public void setPrevHash(String prevHash) { this.prevHash = prevHash == null ? "" : prevHash; }
+    public String getRowHash() { return rowHash; }
+    public void setRowHash(String rowHash) { this.rowHash = rowHash == null ? "" : rowHash; }
+    public void setAt(LocalDateTime at) { this.at = at; }
 
     public Long getId() { return id; }
     public LocalDateTime getAt() { return at; }

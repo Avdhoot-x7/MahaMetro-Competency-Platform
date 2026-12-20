@@ -44,6 +44,7 @@ public class AssessmentTest {
     private int itemsPerCompetency = 3;
     private int maxItems = 80;
     private int durationMinutes = 90;
+    private int passPercent = 60;
     private LocalDateTime startAt;
     private LocalDateTime endAt;
     private int maxAttempts = 1;
@@ -54,14 +55,33 @@ public class AssessmentTest {
     private String targetType = TARGET_ALL;
     private String targetValue = "";
     private String status = STATUS_DRAFT;
-    @jakarta.persistence.Transient
     private int maxTabSwitches = 3;
+    private boolean requireFullscreen = true;
+    private boolean requireCamera = false;
+    /** Optional PIN the invigilator reads out; candidates must type it to start. Blank = no PIN. */
+    private String startPin = "";
+    /** Optional comma-separated office networks (e.g. 10.20.0.0/16) the test may be taken from. Blank = any. */
+    private String allowedNetworks = "";
     private String createdBy = "";
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
     public int getMaxTabSwitches() { return maxTabSwitches; }
     public void setMaxTabSwitches(int maxTabSwitches) { this.maxTabSwitches = maxTabSwitches; }
+    public boolean isRequireFullscreen() { return requireFullscreen; }
+    public void setRequireFullscreen(boolean requireFullscreen) { this.requireFullscreen = requireFullscreen; }
+    public boolean isRequireCamera() { return requireCamera; }
+    /** Official T1, T2 and T3 tests always need a webcam, whatever the checkbox says. */
+    public boolean isCameraMandatory() {
+        if (isPractice()) return false;
+        String k = kind == null ? "" : kind.trim().toUpperCase(java.util.Locale.ROOT);
+        return requireCamera || "T1".equals(k) || "T2".equals(k) || "T3".equals(k);
+    }
+    public String getStartPin() { return startPin; }
+    public void setStartPin(String startPin) { this.startPin = startPin == null ? "" : startPin.trim(); }
+    public String getAllowedNetworks() { return allowedNetworks; }
+    public void setAllowedNetworks(String allowedNetworks) { this.allowedNetworks = allowedNetworks == null ? "" : allowedNetworks.trim(); }
+    public void setRequireCamera(boolean requireCamera) { this.requireCamera = requireCamera; }
 
     public AssessmentTest() {
     }
@@ -165,6 +185,9 @@ public class AssessmentTest {
     public void setMaxItems(int maxItems) {
         this.maxItems = maxItems;
     }
+
+    public int getPassPercent() { return passPercent; }
+    public void setPassPercent(int passPercent) { this.passPercent = Math.max(1, Math.min(100, passPercent)); }
 
     public int getDurationMinutes() {
         return durationMinutes;
@@ -276,5 +299,27 @@ public class AssessmentTest {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    /** Clean English title without internal T0/T1/T2/T3 cycle suffixes for employee screens. */
+    public String getDisplayTitleEn() {
+        if (titleEn == null) return "";
+        return titleEn.replaceAll("\\s*\\((?:T0|T1|T2|T3)\\)\\s*", " ").replaceAll("\\s{2,}", " ").trim();
+    }
+
+    /** Clean Marathi title without internal T0/T1/T2/T3 cycle suffixes for employee screens. */
+    public String getDisplayTitleMr() {
+        if (titleMr == null) return "";
+        return titleMr.replaceAll("\\s*\\((?:T0|T1|T2|T3)\\)\\s*", " ").replaceAll("\\s{2,}", " ").trim();
+    }
+
+    /** Clean test code without internal T0/T1/T2/T3 cycle tokens for employee screens. */
+    public String getDisplayCode() {
+        if (code == null || code.isBlank()) return "ASSESSMENT";
+        String cleaned = code.replaceAll("(?i)(?:^|[-_])T[0-3](?=[-_]|$)", "")
+                .replaceAll("-{2,}", "-")
+                .replaceAll("^[-_]+|[-_]+$", "")
+                .trim();
+        return cleaned.isEmpty() ? "ASSESSMENT" : cleaned;
     }
 }

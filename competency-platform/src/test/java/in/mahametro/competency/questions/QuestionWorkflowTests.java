@@ -49,6 +49,15 @@ class QuestionWorkflowTests {
             for (int i = 0; i < QuestionImportService.HEADINGS.length; i++) {
                 header.createCell(i).setCellValue(QuestionImportService.HEADINGS[i]);
             }
+            int ext = QuestionImportService.HEADINGS.length;
+            header.createCell(ext).setCellValue("Marathi Stem");
+            header.createCell(ext + 1).setCellValue("Source Ref");
+            header.createCell(ext + 2).setCellValue("Rationale EN");
+            header.createCell(ext + 3).setCellValue("Rationale MR");
+            for (int i = 1; i <= 4; i++) header.createCell(ext + 3 + i).setCellValue("Correct Answer MR " + i);
+            for (int i = 1; i <= 3; i++) header.createCell(ext + 7 + i).setCellValue("Wrong Answer MR " + i);
+            for (int i = 1; i <= 3; i++) header.createCell(ext + 10 + i).setCellValue("Misconception " + i);
+
             for (int r = 0; r < rows.length; r++) {
                 Row row = sheet.createRow(r + 1);
                 row.createCell(0).setCellValue(r + 1);
@@ -58,24 +67,50 @@ class QuestionWorkflowTests {
                 String[] correct = rows[r][3].isEmpty() ? new String[0] : rows[r][3].split(";");
                 for (int i = 0; i < correct.length; i++) {
                     row.createCell(5 + i).setCellValue(correct[i]);
+                    row.createCell(ext + 4 + i).setCellValue("मराठी अचूक पर्याय " + (i + 1));
                 }
                 String[] wrong = rows[r][4].isEmpty() ? new String[0] : rows[r][4].split(";");
                 for (int i = 0; i < wrong.length; i++) {
                     row.createCell(9 + i).setCellValue(wrong[i]);
+                    row.createCell(ext + 8 + i).setCellValue("मराठी चुकीचा पर्याय " + (i + 1));
+                    row.createCell(ext + 11 + i).setCellValue("Operational misconception " + (i + 1));
                 }
                 row.createCell(12).setCellValue(45);
                 row.createCell(13).setCellValue(3);
                 row.createCell(16).setCellValue("Because.");
+                row.createCell(ext).setCellValue("मेट्रो कामकाजादरम्यान योग्य लाईन कोणती?");
+                row.createCell(ext + 1).setCellValue("CoE Metro SOP Cl. 1.1");
+                row.createCell(ext + 2).setCellValue("Matches standard operating rulebook procedure.");
+                row.createCell(ext + 3).setCellValue("नियमावलीनुसार अचूक पर्याय निवडला आहे.");
             }
             wb.write(out);
             return new ByteArrayInputStream(out.toByteArray());
         }
     }
 
-    private List<Question> inCompetency(String code) {
+    private ByteArrayInputStream incompleteWorkbook(String topic, String variation, String stem) throws Exception {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = wb.createSheet();
+            Row header = sheet.createRow(0);
+            for (int i = 0; i < QuestionImportService.HEADINGS.length; i++) {
+                header.createCell(i).setCellValue(QuestionImportService.HEADINGS[i]);
+            }
+            Row row = sheet.createRow(1);
+            row.createCell(0).setCellValue(1);
+            row.createCell(3).setCellValue(topic);
+            row.createCell(18).setCellValue(variation);
+            row.createCell(4).setCellValue(stem);
+            row.createCell(5).setCellValue("Only one option");
+            row.createCell(9).setCellValue("Distractor missing misconception and MR");
+            wb.write(out);
+            return new ByteArrayInputStream(out.toByteArray());
+        }
+    }
+
+    private List<Question> inCompetencyByAuthor(String code, String authorEmpId) {
         List<Question> found = new ArrayList<>();
         for (Question q : questions.findAll(PageRequest.of(0, 500, Sort.by("id"))).getContent()) {
-            if (q.getCompetencyCode().equals(code)) {
+            if (q.getCompetencyCode().equals(code) && authorEmpId.equals(q.getAuthorEmpId())) {
                 found.add(q);
             }
         }
@@ -90,13 +125,13 @@ class QuestionWorkflowTests {
 
         ImportReport report = importer.importFile(programmer, "C02", workbook(new String[][] {
             {"1", "1", "Which line? <svg width=\"10\" height=\"10\"><rect width=\"10\" height=\"10\"/></svg>", "Aqua", "Red;Blue;Green"},
-            {"1", "2", "Which lines?", "Aqua;Orange", "Red;Blue"},
+            {"1", "2", "Which lines?", "Aqua;Orange", "Red;Blue;Green"},
             {"2", "1", "No correct answer here", "", "Red;Blue"},
             {"1", "2", "Same topic and variation again", "Aqua", "Red"}}));
 
         assertEquals(2, report.getCreated());
         assertEquals(2, report.getErrors().size());
-        List<Question> added = inCompetency("C02");
+        List<Question> added = inCompetencyByAuthor("C02", "P-1");
         assertEquals(2, added.size());
         Question first = added.get(0);
         Question second = added.get(1);
@@ -127,7 +162,17 @@ class QuestionWorkflowTests {
 
         assertEquals(0, importer.importFile(outsider, "C04", workbook(rows)).getCreated());
         assertEquals(1, importer.importFile(both, "C04", workbook(rows)).getCreated());
-        Question own = inCompetency("C04").get(0);
+        Question own = inCompetencyByAuthor("C04", "PE-1").get(0);
         assertThrows(WorkflowException.class, () -> workflow.approve(both, own.getId(), ""));
+    }
+
+    @Test
+    void incompleteExcelRowIsHeldAsDraftWithQcWarnings() throws Exception {
+        Employee programmer = person("P-INC", "programmer", "ALL", "");
+        ImportReport report = importer.importFile(programmer, "C03", incompleteWorkbook("99", "1", "Incomplete upload row?"));
+        assertEquals(1, report.getCreated());
+        Question saved = inCompetencyByAuthor("C03", "P-INC").get(0);
+        assertEquals(Question.DRAFT, saved.getStatus());
+        assertTrue(saved.getQcWarnings().contains("[block]"));
     }
 }

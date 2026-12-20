@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Section Two-Way Review Console - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('review')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+    <div>
+      <span class="badge blue" th:text="${section.defaultCompetency}">C01</span>
+      <span th:if="${lockedByMe}" class="badge green">Claimed by You (<span th:text="${employee.empId}">SME</span>)</span>
+      <span th:if="${!lockedByMe}" class="badge amber">Cell Oversight Console (<span th:text="${employee.empId}">CELL</span>)</span>
+      <h1 style="margin:4px 0 2px; font-size:21px;" th:text="${section.titleEn}">Section</h1>
+      <div style="font-size:13px; color:var(--text-muted);" th:text="${section.titleMr}">Marathi</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/questions/review}" class="btn btn-outline btn-sm">&larr; Section Board</a>
+      <form th:if="${lockedByMe}" th:action="@{/questions/review/release}" method="post" style="margin:0;">
+        <input type="hidden" name="sectionKey" th:value="${section.key}">
+        <button type="submit" class="btn btn-warning btn-sm">Leave / Unchoose Section</button>
+      </form>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" style="background:#ecfdf5; border:1px solid #16a34a; color:#166534; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${successMsg}"></div>
+  <div th:if="${errorMsg}" style="background:#fef2f2; border:1px solid #dc2626; color:#991b1b; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${errorMsg}"></div>
+
+  <!-- 2 Primary Approver Sections: NON-APPROVED vs APPROVED -->
+  <div style="display:flex; gap:10px; flex-wrap:wrap; border-bottom:2px solid var(--border); padding-bottom:12px; margin-bottom:14px;">
+    <a th:href="@{/questions/review/section/{sec}(sec=${section.key},tab='non_approved',size=${pageLimit})}"
+       class="btn btn-sm" th:classappend="${tab == 'non_approved' ? 'btn-primary' : 'btn-outline'}">
+      1. Non-Approved Questions (<span th:text="${nonApprovedCount}">0</span>)
+    </a>
+    <a th:href="@{/questions/review/section/{sec}(sec=${section.key},tab='approved',size=${pageLimit})}"
+       class="btn btn-sm" th:classappend="${tab == 'approved' ? 'btn-accent' : 'btn-outline'}">
+      2. Approved Questions Bank (<span th:text="${approvedCount}">0</span>)
+    </a>
+  </div>
+
+  <!-- Search & Dropdown Filter Bar (used in BOTH tabs, with richer dropdowns in Approved tab) -->
+  <form method="get" th:action="@{/questions/review/section/{sec}(sec=${section.key})}"
+        style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:var(--radius-md); margin-bottom:14px;">
+    <input type="hidden" name="tab" th:value="${tab}">
+    <select th:if="${tab == 'non_approved'}" name="subStatus" style="max-width:210px; margin:0;">
+      <option value="ALL" th:selected="${subStatus == 'ALL'}">All Non-Approved (Wait/Back/Draft)</option>
+      <option value="SUBMITTED" th:selected="${subStatus == 'SUBMITTED'}">Waiting Approval (SUBMITTED: [[${waitingCount}]])</option>
+      <option value="CHANGES_REQUESTED" th:selected="${subStatus == 'CHANGES_REQUESTED'}">Sent Back w/ Comment ([[${sentBackCount}]])</option>
+      <option value="DRAFT" th:selected="${subStatus == 'DRAFT'}">Drafts Not Sent ([[${draftCount}]])</option>
+      <option value="REJECTED" th:selected="${subStatus == 'REJECTED'}">Completely Rejected ([[${rejectedCount}]])</option>
+    </select>
+    <select name="competencyCode" style="max-width:220px; margin:0;">
+      <option value="">All Competencies</option>
+      <option th:each="comp : ${competencies}" th:value="${comp.code}" th:text="${comp.code + ' - ' + comp.nameEn}" th:selected="${competencyCode == comp.code}">C01</option>
+    </select>
+    <select name="qtype" style="max-width:170px; margin:0;">
+      <option value="">All Types</option>
+      <option value="single" th:selected="${qtype == 'single'}">Single MCQ</option>
+      <option value="multi" th:selected="${qtype == 'multi'}">Multi Select</option>
+      <option value="truefalse" th:selected="${qtype == 'truefalse'}">True / False</option>
+      <option value="sjt" th:selected="${qtype == 'sjt'}">SJT</option>
+      <option value="sequence" th:selected="${qtype == 'sequence'}">Sequence</option>
+      <option value="match" th:selected="${qtype == 'match'}">Match</option>
+      <option value="numeric" th:selected="${qtype == 'numeric'}">Numeric</option>
+      <option value="fill_blank" th:selected="${qtype == 'fill_blank'}">Fill Blank</option>
+      <option value="short_text" th:selected="${qtype == 'short_text'}">Short Text</option>
+      <option value="audio_response" th:selected="${qtype == 'audio_response'}">Audio Response</option>
+      <option value="passage" th:selected="${qtype == 'passage'}">Passage</option>
+    </select>
+    <select name="difficultyBand" style="max-width:140px; margin:0;">
+      <option value="">All Difficulty</option>
+      <option value="easy" th:selected="${difficultyBand == 'easy'}">Easy</option>
+      <option value="medium" th:selected="${difficultyBand == 'medium'}">Medium</option>
+      <option value="hard" th:selected="${difficultyBand == 'hard'}">Hard</option>
+    </select>
+    <input type="text" name="q" th:value="${keyword}" placeholder="Search stem, code, author..." style="max-width:240px; margin:0;">
+    <select name="size" style="max-width:140px; margin:0;">
+      <option value="50" th:selected="${pageLimit == 50}">50 rows</option>
+      <option value="100" th:selected="${pageLimit == 100}">100 rows</option>
+      <option value="200" th:selected="${pageLimit == 200}">200 rows</option>
+    </select>
+    <button type="submit" class="btn btn-outline btn-sm">Search / Filter</button>
+  </form>
+
+  <!-- Single Unified Review Action Form (no nested forms) -->
+  <form id="reviewActionForm" th:action="@{/questions/review/action}" method="post">
+    <input type="hidden" name="sectionKey" th:value="${section.key}">
+    <input type="hidden" name="tab" th:value="${tab}">
+    <input type="hidden" name="subStatus" th:value="${subStatus}">
+    <input type="hidden" name="competencyCode" th:value="${competencyCode}">
+    <input type="hidden" name="qtype" th:value="${qtype}">
+    <input type="hidden" name="difficultyBand" th:value="${difficultyBand}">
+    <input type="hidden" name="q" th:value="${keyword}">
+    <input type="hidden" name="size" th:value="${pageLimit}">
+    <input type="hidden" id="singleIdInput" name="singleId" value="">
+    <input type="hidden" id="actionOverrideInput" name="action" value="SAVE_CHECKED_PROGRESS">
+    <th:block th:each="v : ${itemViews}">
+      <input type="hidden" name="visibleIds" th:value="${v.question.id}">
+    </th:block>
+
+    <!-- NON-APPROVED BULK BAR -->
+    <div th:if="${tab == 'non_approved'}" style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:12px; margin-bottom:14px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+        <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="chkAllReview" style="width:auto;" data-check-all=".rev-chk">
+          Select All (<span th:text="${#lists.size(itemViews)}">0</span>)
+        </label>
+        <button type="button" class="btn btn-outline btn-sm" data-bulk-action="SAVE_CHECKED_PROGRESS">Save Checked Progress</button>
+        <button type="button" class="btn btn-primary btn-sm" data-bulk-action="APPROVE_SELECTED">Approve Selected</button>
+        <button type="button" class="btn btn-accent btn-sm"
+                data-bulk-action="APPROVE_ALL"
+                data-bulk-confirm="Approve all Waiting (SUBMITTED) items in this section?">Approve All Waiting (<span th:text="${waitingCount}">0</span>)</button>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <input type="text" id="bulkCommentInput" name="comment"
+               placeholder="Write revision comment (required for Send Back to Programmer) or rejection reason..."
+               style="flex:1 1 320px; margin:0;">
+        <button type="button" class="btn btn-warning btn-sm" data-bulk-action="SEND_BACK_SELECTED">Send Selected Back to Programmer</button>
+        <button type="button" class="btn btn-danger btn-sm"
+                data-bulk-action="REJECT_SELECTED"
+                data-bulk-confirm="Completely reject selected Submitted questions?">Completely Reject Selected</button>
+      </div>
+    </div>
+
+    <!-- APPROVED BULK RECALL BAR -->
+    <div th:if="${tab == 'approved'}" style="background:#f0fdf4; border:1px solid #86efac; border-radius:var(--radius-md); padding:12px; margin-bottom:14px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="chkAllApproved" style="width:auto;" data-check-all=".rev-chk">
+          Select All (<span th:text="${#lists.size(itemViews)}">0</span>)
+        </label>
+        <select name="recallTargetStatus" style="max-width:230px; margin:0;">
+          <option value="SUBMITTED">Move to Waiting SME Queue (SUBMITTED)</option>
+          <option value="DRAFT">Move to Programmer Drafts (DRAFT)</option>
+        </select>
+        <input type="text" id="bulkCommentInput" name="comment" placeholder="Optional reason for moving back to Non-Approved..." style="flex:1 1 240px; margin:0;">
+        <button type="button" class="btn btn-warning btn-sm" data-bulk-action="MOVE_TO_NON_APPROVED">Move Selected to Non-Approved</button>
+      </div>
+    </div>
+
+    <!-- Question Review List -->
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <div th:each="v, st : ${itemViews}" style="border:1px solid var(--border); border-radius:var(--radius-md); padding:14px; background:#fff;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input type="checkbox" class="rev-chk" name="questionIds" th:value="${v.question.id}" th:checked="${v.question.reviewChecked}" style="width:auto;">
+            <span style="color:var(--text-muted); font-size:12px;" th:text="'#' + ${st.count}">#1</span>
+            <a th:href="@{/questions/{id}/edit(id=${v.question.id})}" style="font-family:monospace; font-weight:700;" th:text="${v.question.code}">CODE</a>
+            <span class="badge blue" th:text="${v.question.competencyCode}">C01</span>
+            <span class="badge"
+                  th:classappend="${v.question.status == 'APPROVED' ? 'green' : (v.question.status == 'SUBMITTED' ? 'amber' : (v.question.status == 'CHANGES_REQUESTED' ? 'amber' : (v.question.status == 'REJECTED' ? 'red' : 'blue')))}"
+                  th:text="${v.question.status}">STATUS</span>
+            <span style="font-size:12px; color:var(--text-muted);"
+                  th:text="'Type: ' + ${v.question.qtype} + ' · DoD ' + ${v.question.targetLevel} + ' · ' + ${v.question.timeSeconds} + 's · Author: ' + ${v.question.authorEmpId}">meta</span>
+          </div>
+          <a th:unless="${@questionSeal.isSealed(v.question)}" th:href="@{/questions/{id}/edit(id=${v.question.id})}" class="btn btn-outline btn-sm">Open Full Editor</a>
+        </div>
+
+        <div th:if="${@questionSeal.isSealed(v.question)}" style="background:#f1f5f9; border:1px dashed #94a3b8; border-radius:6px; padding:8px 12px; margin-bottom:8px; color:#334155; font-size:13px;">&#128274; Sealed exam item: wording, options and solution are hidden after approval. It can be retired, not reopened.</div>
+        <th:block th:unless="${@questionSeal.isSealed(v.question)}">
+        <div style="font-weight:600; font-size:14.5px; margin-bottom:4px;" th:utext="${v.html}">English Stem</div>
+        <div th:if="${v.question.stemMr != null and v.question.stemMr != ''}" style="font-size:13px; color:#475569; margin-bottom:8px;" th:text="${v.question.stemMr}">Marathi Stem</div>
+
+        <div th:if="${v.question.qcWarnings != null and v.question.qcWarnings != ''}" style="background:#fffbeb; border-left:3px solid #f59e0b; padding:5px 8px; font-size:12px; color:#92400e; margin-bottom:6px;">
+          <b>QC Notices:</b> <span th:text="${v.question.qcWarnings}">QC</span>
+        </div>
+
+        <div th:if="${v.mediaUrl != null}" style="margin:6px 0;">
+          <img th:if="${v.mediaKind == 'image'}" th:src="@{${v.mediaUrl}}" alt="Question media" style="max-width:100%; max-height:220px; border-radius:4px;">
+          <audio th:if="${v.mediaKind == 'audio'}" controls th:src="@{${v.mediaUrl}}" style="width:100%; max-width:360px;"></audio>
+          <video th:if="${v.mediaKind == 'video'}" controls th:src="@{${v.mediaUrl}}" style="max-width:100%; max-height:220px; border-radius:4px;"></video>
+          <a th:if="${v.mediaKind == 'file'}" th:href="@{${v.mediaUrl}}" target="_blank" rel="noopener noreferrer" style="font-size:12px;">Attached media</a>
+        </div>
+
+        <div th:if="${v.question.answerNumeric != null}" style="background:#f0fdf4; border:1px solid #86efac; border-radius:6px; padding:7px 10px; font-size:12.5px; margin-bottom:8px;">
+          <b>Numeric Key:</b> <span th:text="${v.question.answerNumeric}">0</span>
+          (&plusmn;<span th:text="${v.question.numericTolerance ?: 0}">0</span>)
+        </div>
+        <div th:if="${v.question.acceptedAnswers != null and v.question.acceptedAnswers != ''}" style="background:#f0fdf4; border:1px solid #86efac; border-radius:6px; padding:7px 10px; font-size:12.5px; margin-bottom:8px;">
+          <b>Accepted Answers:</b> <span th:text="${v.question.acceptedAnswers}">keywords</span>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(v.options)}" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:6px; margin-bottom:8px;">
+          <div th:each="o, oi : ${v.options}"
+               style="padding:7px 10px; border-radius:6px; border:1px solid var(--border); font-size:12.5px;"
+               th:styleappend="${o.correct} ? 'background:#f0fdf4; border-color:#16a34a;' : 'background:#f8fafc;'">
+            <b th:text="${oi.count} + '.'">1.</b>
+            <span th:if="${o.correct}" class="badge green" style="font-size:10px; padding:1px 5px;">CORRECT</span>
+            <span th:if="${o.seqPosition != null}" class="badge blue" style="font-size:10px; padding:1px 5px;" th:text="'STEP ' + ${o.seqPosition}">STEP 1</span>
+            <span th:if="${o.weight != null}" class="badge amber" style="font-size:10px; padding:1px 5px;" th:text="'wt ' + ${o.weight}">wt</span>
+            <span th:text="${o.textEn}">Option</span>
+            <span th:if="${o.matchEn != null and o.matchEn != ''}" style="color:#0369a1; font-weight:600;" th:text="' -> ' + ${o.matchEn}"></span>
+            <div th:if="${o.textMr != null and o.textMr != ''}" style="color:var(--text-muted); font-size:11.5px;" th:text="${o.textMr}">MR</div>
+            <div th:if="${o.misconception != null and o.misconception != ''}" style="color:#b45309; font-size:11px; margin-top:2px;">Trap: <span th:text="${o.misconception}">Trap</span></div>
+          </div>
+        </div>
+
+        <div th:if="${(v.question.rationaleEn != null and v.question.rationaleEn != '') or (v.question.sourceRef != null and v.question.sourceRef != '')}"
+             style="background:#f8fafc; border-radius:6px; padding:6px 10px; font-size:12px; color:#334155; margin-bottom:8px;">
+          <span th:if="${v.question.rationaleEn != null and v.question.rationaleEn != ''}"><b>Rationale:</b> <span th:text="${v.question.rationaleEn}"></span></span>
+          <span th:if="${v.question.sourceRef != null and v.question.sourceRef != ''}" style="color:var(--text-muted);" th:text="' · Ref: ' + ${v.question.sourceRef}"></span>
+        </div>
+        </th:block>
+
+        <div th:if="${v.question.reviewComment != null and v.question.reviewComment != ''}"
+             style="background:#fffbeb; border-left:3px solid #d97706; padding:6px 10px; font-size:12.5px; color:#92400e; margin-bottom:8px;">
+          <b>Existing Review Comment:</b> <span th:text="${v.question.reviewComment}">Comment</span>
+        </div>
+
+        <!-- Per-Row Inline Action Controls -->
+        <div th:if="${tab == 'non_approved' and v.question.status == 'SUBMITTED'}"
+             style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding-top:8px; border-top:1px dashed var(--border);">
+          <input type="text" th:id="'rowComment-' + ${v.question.id}" placeholder="Comment if sending back or rejecting..."
+                 style="flex:1 1 220px; margin:0; font-size:12.5px;">
+          <button type="button" class="btn btn-primary btn-sm"
+                  th:attr="data-single-id=${v.question.id},data-single-action='APPROVE_SINGLE'">Approve</button>
+          <button type="button" class="btn btn-warning btn-sm"
+                  th:attr="data-single-id=${v.question.id},data-single-action='SEND_BACK_SINGLE'">Send Back w/ Comment</button>
+          <button type="button" class="btn btn-danger btn-sm"
+                  th:attr="data-single-id=${v.question.id},data-single-action='REJECT_SINGLE',data-single-confirm='Completely reject this question?'">Completely Reject</button>
+        </div>
+
+        <div th:if="${tab == 'approved'}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding-top:8px; border-top:1px dashed var(--border);">
+          <input type="text" th:id="'rowComment-' + ${v.question.id}" placeholder="Optional recall comment..." style="flex:1 1 220px; margin:0; font-size:12.5px;">
+          <button type="button" class="btn btn-warning btn-sm"
+                  th:attr="data-single-id=${v.question.id},data-single-action='MOVE_TO_NON_APPROVED'">Move to Non-Approved</button>
+        </div>
+      </div>
+
+      <div th:if="${#lists.isEmpty(itemViews)}" style="text-align:center; color:var(--text-muted); padding:26px; border:1px dashed var(--border); border-radius:var(--radius-md);">
+        No questions in this section tab match the active filters.
+      </div>
+    </div>
+  </form>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/review-section.js}" defer></script>
+</body>
+</html>

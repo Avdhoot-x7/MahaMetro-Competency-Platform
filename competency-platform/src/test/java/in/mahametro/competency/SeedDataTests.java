@@ -37,12 +37,12 @@ class SeedDataTests {
 
     @Test
     void frameworkIsLoaded() {
-        assertEquals(16, roleFamilies.count());
+        assertEquals(19, roleFamilies.count()); // 16 approved + PCV, PSI, PTC proposed (SRS v4 A.8)
         assertEquals(5, grades.count());
-        assertEquals(44, competencies.count());
+        assertEquals(52, competencies.count()); // 44 approved + D32-D39 proposed
         assertEquals(345, roleProfiles.count());
         assertEquals(5, cutScores.findAllByOrderByLevelNoAsc().size());
-        assertEquals(9, roles.count());
+        assertEquals(10, roles.count()); // + language_editor (V36)
     }
 
     @Test

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${sub.code + ' ' + sub.nameEn + ' - Maha Metro'}">Sub-competency - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('framework')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+      <h1 style="margin:0 0 4px;"><span th:text="${sub.code}">D07.3</span> <span th:text="${sub.nameEn}">Brake and pneumatic systems</span></h1>
+      <p style="margin:0; color:var(--text-muted); font-size:14px;">
+        <span th:if="${competency != null}" th:text="${competency.code + ' ' + competency.nameEn + ' (' + competency.category + ')'}">D07 Rolling Stock Systems</span>
+        &middot; Version <span th:text="${sub.versionNo}">1</span>
+        <span th:if="${sub.updatedBy != null}" th:text="${'· last edited by ' + sub.updatedBy}"></span>
+        <span th:if="${sub.proposed}" class="badge amber">Proposed: needs Maha Metro approval (O10)</span>
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/admin/framework/sub-competencies(competency=${sub.competencyCode})}" class="btn btn-outline btn-sm">&larr; All in <span th:text="${sub.competencyCode}">D07</span></a>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+    <a th:each="s : ${siblings}" th:href="@{/admin/framework/sub-competencies/{c}(c=${s.code})}"
+       class="btn btn-sm" th:classappend="${s.code == sub.code} ? ' btn-primary' : ' btn-outline'" th:text="${s.code}">D07.1</a>
+  </div>
+
+  <form th:action="@{/admin/framework/sub-competencies/{c}(c=${sub.code})}" method="post">
+    <h2 style="font-size:18px;">Definition</h2>
+    <div class="form-grid-3">
+      <div><label for="nameEn">Name (English)</label><input id="nameEn" name="nameEn" th:value="${sub.nameEn}" required maxlength="200"></div>
+      <div><label for="nameMr">Name (Marathi)</label><input id="nameMr" name="nameMr" lang="mr" th:value="${sub.nameMr}" maxlength="300" placeholder="For the language editor"></div>
+      <div>
+        <label for="maxDod">Max DoD</label>
+        <select id="maxDod" name="maxDod">
+          <option th:each="d : ${#numbers.sequence(1,5)}" th:value="${d}" th:selected="${d == sub.maxDod}" th:text="${d}">5</option>
+        </select>
+      </div>
+    </div>
+    <label style="display:flex; gap:8px; align-items:center; margin-top:10px;">
+      <input type="checkbox" name="safetyCritical" value="true" th:checked="${sub.safetyCritical}"> Safety-critical (exam items need 2 independent SME reviewers)
+    </label>
+    <label for="highDodTask" style="margin-top:10px;">What a DoD 4&ndash;5 item must make the candidate do</label>
+    <input id="highDodTask" name="highDodTask" th:value="${sub.highDodTask}" maxlength="400" placeholder="Blank when max DoD is 3 or lower">
+
+    <h2 style="font-size:18px; margin-top:22px;">Generation libraries</h2>
+    <p style="color:var(--text-muted); font-size:13px; margin-top:0;">One entry per line. The generator may only use facts from the references, and builds every wrong option from a misconception (rules R3 and R9). Aim for 10 to 20 real misconceptions from incident reports, audit observations and trainee answers.</p>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:14px;">
+      <div>
+        <label for="referenceDocs">Reference documents (<span th:text="${sub.referenceCount}">0</span>)</label>
+        <textarea id="referenceDocs" name="referenceDocs" rows="8" placeholder="G&amp;SR clause 4.12&#10;SOP OPS-07 Train evacuation" th:text="${sub.referenceDocs}"></textarea>
+      </div>
+      <div>
+        <label for="misconceptions">Misconception library (<span th:text="${sub.misconceptionCount}">0</span>)</label>
+        <textarea id="misconceptions" name="misconceptions" rows="8" placeholder="Moves on a clear line without authority&#10;Isolates brakes before informing OCC" th:text="${sub.misconceptions}"></textarea>
+      </div>
+    </div>
+    <div style="margin-top:14px;"><button type="submit" class="btn btn-primary">Save sub-competency</button></div>
+  </form>
+
+  <h2 style="font-size:18px; margin-top:28px;">Topics and sub-topics</h2>
+  <div class="table-responsive" th:if="${!topics.isEmpty()}">
+    <table>
+      <thead><tr><th>Code</th><th>Topic</th><th>Sub-topics</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <tr th:each="t : ${topics}">
+          <td><b th:text="${t.code}">D07.3.1</b></td>
+          <td><span th:text="${t.nameEn}">Brake cylinder</span><div style="font-size:12px; color:var(--text-muted);" th:if="${!t.nameMr.isEmpty()}" th:text="${t.nameMr}"></div></td>
+          <td>
+            <div th:each="st : ${children[t.id]}" style="display:flex; gap:8px; align-items:center; margin-bottom:4px;">
+              <span th:text="${st.code + ' ' + st.nameEn}" th:style="${st.active} ? '' : 'text-decoration:line-through; color:var(--text-muted);'">sub</span>
+              <form th:action="@{/admin/framework/topics/{id}/toggle(id=${st.id})}" method="post" style="margin:0;">
+                <button type="submit" class="btn btn-outline btn-sm" th:text="${st.active} ? 'Deactivate' : 'Activate'">Deactivate</button>
+              </form>
+            </div>
+            <form th:action="@{/admin/framework/sub-competencies/{c}/topics(c=${sub.code})}" method="post" style="display:flex; gap:6px; margin:4px 0 0;">
+              <input type="hidden" name="parentId" th:value="${t.id}">
+              <input name="nameEn" placeholder="New sub-topic" required maxlength="200" style="max-width:240px;">
+              <button type="submit" class="btn btn-outline btn-sm">Add</button>
+            </form>
+          </td>
+          <td><span th:if="${t.active}" class="badge green">Active</span><span th:unless="${t.active}" class="badge">Inactive</span></td>
+          <td>
+            <form th:action="@{/admin/framework/topics/{id}/toggle(id=${t.id})}" method="post" style="margin:0;">
+              <button type="submit" class="btn btn-outline btn-sm" th:text="${t.active} ? 'Deactivate' : 'Activate'">Deactivate</button>
+            </form>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p th:if="${topics.isEmpty()}" style="color:var(--text-muted);">No topics yet. SME panels add them as they plan the item matrix.</p>
+  <form th:action="@{/admin/framework/sub-competencies/{c}/topics(c=${sub.code})}" method="post" style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-top:10px;">
+    <div><label for="topicEn">New topic (English)</label><input id="topicEn" name="nameEn" required maxlength="200"></div>
+    <div><label for="topicMr">Marathi</label><input id="topicMr" name="nameMr" lang="mr" maxlength="300"></div>
+    <button type="submit" class="btn btn-secondary">Add topic</button>
+  </form>
+
+  <h2 style="font-size:18px; margin-top:28px;">Required level by role family</h2>
+  <div class="table-responsive" th:if="${!marking.isEmpty()}">
+    <table>
+      <thead><tr><th>Role family</th><th>Required level</th><th>Status</th><th>Source</th></tr></thead>
+      <tbody>
+        <tr th:each="m : ${marking}">
+          <td th:text="${m.roleFamilyCode + ' - ' + (familyMap[m.roleFamilyCode] != null ? familyMap[m.roleFamilyCode].nameEn : '')}">IT</td>
+          <td>
+            <b th:text="${m.requiredLevel == 0 ? 'Not required' : 'L' + m.requiredLevel}">L3</b>
+            <span th:if="${m.requiredLevel > sub.maxDod}" class="badge amber" title="Above max DoD: confirm by practical or supervisor assessment">Above max DoD</span>
+          </td>
+          <td><span th:if="${m.pending}" class="badge amber">Pending HoD</span><span th:unless="${m.pending}" class="badge green">Approved</span></td>
+          <td th:text="${m.source}">role_marking_xlsx</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p th:if="${marking.isEmpty()}" style="color:var(--text-muted);">No role family has marked this sub-competency yet. <a th:href="@{/admin/framework/role-marking}">Import role marking</a>.</p>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

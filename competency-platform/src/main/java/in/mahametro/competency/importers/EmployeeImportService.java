@@ -1,5 +1,6 @@
 package in.mahametro.competency.importers;
 
+import in.mahametro.competency.access.AccessService;
 import in.mahametro.competency.access.EmployeeRole;
 import in.mahametro.competency.access.EmployeeRoleRepository;
 import in.mahametro.competency.core.AuditService;
@@ -11,6 +12,7 @@ import in.mahametro.competency.employees.Grade;
 import in.mahametro.competency.employees.GradeRepository;
 import in.mahametro.competency.employees.RoleFamily;
 import in.mahametro.competency.employees.RoleFamilyRepository;
+import in.mahametro.competency.reporting.ReportingService;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -48,7 +50,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class EmployeeImportService {
 
-    public static final String DEFAULT_PASSWORD = "Demo@2027";
 
     private static final Map<String, List<String>> ALIASES = Map.ofEntries(
         Map.entry("emp_id", List.of("employeeid", "empid", "personnelnumber", "persno", "pernr", "employeeno", "empcode")),
@@ -73,25 +74,30 @@ public class EmployeeImportService {
     private final RoleFamilyRepository roleFamilies;
     private final GradeRepository grades;
     private final DesignationMapRepository designationMaps;
+    private final AccessService accessService;
+    private final ReportingService reportingService;
     private final PasswordEncoder passwordEncoder;
     private final AuditService audit;
     private final DataFormatter dataFormatter = new DataFormatter();
 
     public EmployeeImportService(EmployeeRepository employees, EmployeeRoleRepository employeeRoles,
             RoleFamilyRepository roleFamilies, GradeRepository grades, DesignationMapRepository designationMaps,
+            AccessService accessService, ReportingService reportingService,
             PasswordEncoder passwordEncoder, AuditService audit) {
         this.employees = employees;
         this.employeeRoles = employeeRoles;
         this.roleFamilies = roleFamilies;
         this.grades = grades;
         this.designationMaps = designationMaps;
+        this.accessService = accessService;
+        this.reportingService = reportingService;
         this.passwordEncoder = passwordEncoder;
         this.audit = audit;
     }
 
     /**
      * Parses and processes employee master file (CSV or Excel).
-     * In dry-run mode, no database modifications or audit records are committed.
+     * In dry-run mode, no managed entities are mutated and no database writes occur.
      */
     @Transactional
     public EmployeeImportReport importEmployees(InputStream inputStream, String filename, Employee actor, boolean dryRun)
@@ -112,14 +118,14 @@ public class EmployeeImportService {
         Map<String, DesignationMap> dmap = designationMaps.findAll().stream()
                 .collect(Collectors.toMap(d -> d.getDesignation().toLowerCase(Locale.ROOT), d -> d, (a, b) -> a));
 
-        String defaultHash = passwordEncoder.encode(DEFAULT_PASSWORD);
         Set<String> allReportingOfficers = new HashSet<>();
+        boolean actorIsSysAdmin = actor != null && accessService.hasAny(actor.getId(), "access.manage");
 
         int rowNumber = 1; // row 1 is header
         for (Map<String, String> row : rows) {
             rowNumber++;
-            String empId = pick(row, "emp_id");
-            String nameEn = pick(row, "name_en");
+            String empId = pick(row, "emp_id").trim().toUpperCase(Locale.ROOT);
+            String nameEn = pick(row, "name_en").trim();
 
             if (empId.isBlank() || nameEn.isBlank()) {
                 report.incrementSkipped();
@@ -129,7 +135,23 @@ public class EmployeeImportService {
 
             Optional<Employee> existingOpt = employees.findByEmpId(empId);
             boolean isNew = existingOpt.isEmpty();
-            Employee emp = isNew ? new Employee(empId, nameEn) : existingOpt.get();
+            if (!isNew) {
+                Employee existing = existingOpt.get();
+                if (existing.isSystemAdmin() && !actorIsSysAdmin) {
+                    report.incrementSkipped();
+                    report.addError("Row " + rowNumber + " (" + empId + "): cannot modify System Administrator via bulk import.");
+                    continue;
+                }
+            }
+
+            // Use scratch entity during dryRun so managed JPA rows are never dirtied
+            Employee existingRef = existingOpt.orElse(null);
+            Employee emp = (isNew || dryRun) ? new Employee(empId, nameEn) : existingRef;
+            if (!isNew && dryRun && existingRef != null) {
+                emp.setDesignation(existingRef.getDesignation());
+                emp.setRoleFamilyCode(existingRef.getRoleFamilyCode());
+                emp.setGradeCode(existingRef.getGradeCode());
+            }
 
             emp.setNameEn(nameEn);
             String nameMr = pick(row, "name_mr");
@@ -150,7 +172,7 @@ public class EmployeeImportService {
             String mobile = pick(row, "mobile");
             if (!mobile.isBlank()) emp.setMobile(mobile);
 
-            String reportingOfficer = pick(row, "reporting_officer");
+            String reportingOfficer = pick(row, "reporting_officer").trim().toUpperCase(Locale.ROOT);
             if (!reportingOfficer.isBlank()) {
                 emp.setReportingOfficer(reportingOfficer);
                 allReportingOfficers.add(reportingOfficer);
@@ -158,8 +180,9 @@ public class EmployeeImportService {
 
             // Role family resolution: input column -> designation map -> warning
             String rfInput = pick(row, "role_family").toUpperCase(Locale.ROOT);
-            DesignationMap dm = !emp.getDesignation().isBlank()
-                    ? dmap.get(emp.getDesignation().toLowerCase(Locale.ROOT))
+            String curDesig = emp.getDesignation() == null ? "" : emp.getDesignation();
+            DesignationMap dm = !curDesig.isBlank()
+                    ? dmap.get(curDesig.toLowerCase(Locale.ROOT))
                     : null;
 
             if (knownFamilies.contains(rfInput)) {
@@ -167,8 +190,8 @@ public class EmployeeImportService {
             } else if (dm != null && dm.getRoleFamilyCode() != null && knownFamilies.contains(dm.getRoleFamilyCode())) {
                 emp.setRoleFamilyCode(dm.getRoleFamilyCode());
             } else if (isNew || emp.getRoleFamilyCode() == null || emp.getRoleFamilyCode().isBlank()) {
-                report.addWarning("Row " + rowNumber + " (" + emp.getEmpId() + "): designation '"
-                        + emp.getDesignation() + "' not mapped to a role family");
+                report.addWarning("Row " + rowNumber + " (" + empId + "): designation '"
+                        + curDesig + "' not mapped to a role family");
             }
 
             // Grade resolution: input column -> designation map -> warning
@@ -178,46 +201,53 @@ public class EmployeeImportService {
             } else if (dm != null && dm.getGradeCode() != null && knownGrades.contains(dm.getGradeCode())) {
                 emp.setGradeCode(dm.getGradeCode());
             } else if (isNew || emp.getGradeCode() == null || emp.getGradeCode().isBlank()) {
-                report.addWarning("Row " + rowNumber + " (" + emp.getEmpId() + "): grade '"
+                report.addWarning("Row " + rowNumber + " (" + empId + "): grade '"
                         + grInput + "' not recognised");
             }
 
-            // Extra time percentage
+            // Extra time percentage clamped to [0, 100]
             String extraTimeStr = pick(row, "extra_time_pct");
             if (!extraTimeStr.isBlank()) {
                 try {
                     String clean = extraTimeStr.contains(".") ? extraTimeStr.substring(0, extraTimeStr.indexOf('.')) : extraTimeStr;
                     clean = clean.replaceAll("[^0-9]", "");
                     if (!clean.isEmpty()) {
-                        emp.setExtraTimePct(Integer.parseInt(clean));
+                        emp.setExtraTimePct(Math.max(0, Math.min(100, Integer.parseInt(clean))));
                     }
                 } catch (NumberFormatException ignored) {
                 }
             }
 
-            // Active status
+            // Active status (never deactivate ADMIN / system admin via bulk import)
             String activeStr = pick(row, "active");
             if (!activeStr.isBlank()) {
-                emp.setActive(!INACTIVE_TOKENS.contains(activeStr.trim().toLowerCase(Locale.ROOT)));
+                boolean desiredActive = !INACTIVE_TOKENS.contains(activeStr.trim().toLowerCase(Locale.ROOT));
+                if (!desiredActive && !isNew && (emp.isSystemAdmin() || "ADMIN".equalsIgnoreCase(empId))) {
+                    report.addWarning("Row " + rowNumber + " (" + empId + "): System Administrator cannot be deactivated via bulk import.");
+                } else {
+                    emp.setActive(desiredActive);
+                }
             }
 
             if (isNew) {
                 report.incrementCreated();
                 if (!dryRun) {
                     emp.setSource("sap_hr");
-                    if (emp.getPasswordHash() == null || emp.getPasswordHash().isBlank()) {
-                        emp.setPasswordHash(defaultHash);
-                    }
+                    // No shared default password: the account cannot sign in until the Cell issues a
+                    // personal one-time password slip (Staff and roles > Issue first sign-in passwords).
+                    emp.setPasswordHash(null);
+                    emp.setMustChangePassword(true);
                     emp = employees.save(emp);
-                    // Ensure employee role
                     if (!employeeRoles.existsByEmployeeIdAndRoleCodeAndScopeTypeAndScopeValue(emp.getId(), "employee", "ALL", "")) {
                         employeeRoles.save(new EmployeeRole(emp.getId(), "employee", "ALL", "", actor != null ? actor.getEmpId() : "system"));
                     }
+                    reportingService.refreshSummary(emp.getId());
                 }
             } else {
                 report.incrementUpdated();
                 if (!dryRun) {
                     employees.save(emp);
+                    reportingService.refreshSummary(emp.getId());
                 }
             }
         }
@@ -239,6 +269,10 @@ public class EmployeeImportService {
                 audit.record(actor.getEmpId(), "employees_imported", "employee", "",
                         "created=" + report.getCreated() + ", updated=" + report.getUpdated() + ", skipped=" + report.getSkipped());
             }
+        }
+        if (report.getCreated() > 0) {
+            report.addWarning(report.getCreated() + " new account(s) have no password yet and cannot sign in. "
+                    + "Use 'Issue first sign-in passwords' on the Staff and roles page to print personal one-time slips.");
         }
 
         return report;
@@ -301,6 +335,8 @@ public class EmployeeImportService {
     }
 
     private List<Map<String, String>> readExcelRows(InputStream in) throws Exception {
+        org.apache.poi.openxml4j.util.ZipSecureFile.setMinInflateRatio(0.01);
+        org.apache.poi.openxml4j.util.ZipSecureFile.setMaxEntrySize(50L * 1024 * 1024);
         List<Map<String, String>> rows = new ArrayList<>();
         try (Workbook wb = WorkbookFactory.create(in)) {
             Sheet sheet = wb.getSheet("Employees") != null ? wb.getSheet("Employees") : wb.getSheetAt(0);

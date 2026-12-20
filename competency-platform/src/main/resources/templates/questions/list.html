@@ -7,112 +7,111 @@
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-
-<header class="top-nav">
-  <a th:href="@{/}" class="top-nav-brand">
-    <div class="brand-icon">M</div>
-    <div>
-      <div class="brand-title">MAHA METRO</div>
-      <div class="brand-subtitle">Question Bank Management</div>
-    </div>
-  </a>
-
-  <nav class="top-nav-links">
-    <a th:href="@{/}" class="top-nav-link">Home</a>
-    <a th:href="@{/questions}" class="top-nav-link active">Question Bank</a>
-    <a th:href="@{/questions/generate}" class="top-nav-link">AI Studio</a>
-    <a th:href="@{/questions/analysis}" class="top-nav-link">Item Analysis</a>
-    <a th:href="@{/delivery}" class="top-nav-link">Assessments</a>
-  </nav>
-
-  <div class="top-nav-user">
-    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Dashboard</a>
-  </div>
-</header>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
 
 <main class="card wide">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:20px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
     <div>
-      <h1 style="margin:0 0 6px;">Enterprise Question Bank</h1>
-      <div style="display:flex; gap:12px; align-items:center;">
-        <span class="badge green">In Bank: <b th:text="${inBank}" style="margin-left:4px;">0</b></span>
-        <span class="badge amber">Pending SME Review: <b th:text="${waiting}" style="margin-left:4px;">0</b></span>
-      </div>
+      <h1 style="margin:0 0 4px;">Question Bank Management (<span th:text="${result.totalElements}">0</span>)</h1>
+      <p style="margin:0; font-size:14px; color:var(--text-muted);">Author bilingual SOP items, approve SME review queues, inspect item statistics, and edit/retire questions.</p>
     </div>
-
-    <!-- Action Buttons -->
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-      <a th:if="${canUpload}" th:href="@{/questions/generate}" class="btn btn-ai">
-        ✨ AI Question Studio (Spec v1.3)
-      </a>
-      <a th:href="@{/questions/analysis}" class="btn btn-primary">
-        📊 Psychometrics &amp; Item Analysis
-      </a>
-      <a th:if="${canUpload}" th:href="@{/questions/upload}" class="btn btn-outline">
-        📤 Upload Excel
-      </a>
-      <a th:if="${canApprove}" th:href="@{/questions/pending}" class="btn btn-warning">
-        ⚖️ SME Approvals
-      </a>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:if="${canUpload}" th:href="@{/questions/workspace}" class="btn btn-primary btn-sm">Section Workspace</a>
+      <a th:if="${canUpload}" th:href="@{${(navIsCell or navIsSysAdmin) and !navIsProgrammer ? '/cell/questions/studio' : '/questions/studio'}}" class="btn btn-accent btn-sm">AI BYOK Studio</a>
+      <a th:if="${canUpload}" th:href="@{/questions/upload}" class="btn btn-outline btn-sm">Upload Excel</a>
+      <a th:if="${canApprove}" th:href="@{/questions/review}" class="btn btn-warning btn-sm">Section Approval Board</a>
+      <a th:href="@{/questions/weaknesses}" class="btn btn-outline btn-sm">Weakness Loop</a>
+      <a th:href="@{/questions/analysis}" class="btn btn-outline btn-sm">Item Analysis</a>
     </div>
   </div>
 
-  <!-- Status Filter Pills -->
-  <div style="background:#f1f5f9; padding:8px 14px; border-radius:var(--radius-md); display:flex; align-items:center; gap:8px; margin-bottom:16px;">
-    <span style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase;">Filter:</span>
-    <a th:href="@{/questions}" class="btn btn-sm" th:classappend="${status == null ? 'btn-primary' : 'btn-outline'}">All Items</a>
-    <a th:href="@{/questions(status='SUBMITTED')}" class="btn btn-sm" th:classappend="${status == 'SUBMITTED' ? 'btn-warning' : 'btn-outline'}">Waiting SME</a>
-    <a th:href="@{/questions(status='APPROVED')}" class="btn btn-sm" th:classappend="${status == 'APPROVED' ? 'btn-success' : 'btn-outline'}">Approved in Bank</a>
-    <a th:href="@{/questions(status='REJECTED')}" class="btn btn-sm" th:classappend="${status == 'REJECTED' ? 'btn-danger' : 'btn-outline'}">Rejected</a>
+  <!-- Status & Section Filter Bar -->
+  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+    <a th:href="@{/questions(q=${q},topicNo=${topicNo},size=${pageSize})}" class="btn btn-sm" th:classappend="${status == null or status == '' ? 'btn-primary' : 'btn-outline'}">All Items</a>
+    <a th:href="@{/questions(q=${q},status='DRAFT',topicNo=${topicNo},size=${pageSize})}" class="btn btn-sm" th:classappend="${status == 'DRAFT' ? 'btn-primary' : 'btn-outline'}">Not Sent / Draft (<span th:text="${draftCount}">0</span>)</a>
+    <a th:href="@{/questions(q=${q},status='SUBMITTED',topicNo=${topicNo},size=${pageSize})}" class="btn btn-sm" th:classappend="${status == 'SUBMITTED' ? 'btn-accent' : 'btn-outline'}">Waiting SME (<span th:text="${waiting}">0</span>)</a>
+    <a th:href="@{/questions(q=${q},status='CHANGES_REQUESTED',topicNo=${topicNo},size=${pageSize})}" class="btn btn-sm" th:classappend="${status == 'CHANGES_REQUESTED' ? 'btn-warning' : 'btn-outline'}">Sent Back (<span th:text="${changesRequestedCount}">0</span>)</a>
+    <a th:href="@{/questions(q=${q},status='APPROVED',topicNo=${topicNo},size=${pageSize})}" class="btn btn-sm" th:classappend="${status == 'APPROVED' ? 'btn-primary' : 'btn-outline'}">Approved (<span th:text="${inBank}">0</span>)</a>
+    <a th:href="@{/questions(q=${q},status='REJECTED',topicNo=${topicNo},size=${pageSize})}" class="btn btn-sm" th:classappend="${status == 'REJECTED' ? 'btn-danger' : 'btn-outline'}">Rejected (<span th:text="${rejectedCount}">0</span>)</a>
+    <a th:href="@{/questions(q=${q},status='NON_APPROVED',topicNo=${topicNo},size=${pageSize})}" class="btn btn-sm" th:classappend="${status == 'NON_APPROVED' ? 'btn-accent' : 'btn-outline'}">All Non-Approved</a>
   </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th style="width:130px;">Item Code</th>
-        <th style="width:110px;">Competency</th>
-        <th style="width:80px;">Topic</th>
-        <th style="width:90px;">Variation</th>
-        <th>Stem (English / Marathi)</th>
-        <th style="width:120px;">Status</th>
-        <th style="width:110px;">Author</th>
-      </tr>
-    </thead>
-    <tbody>
-    <tr th:each="q : ${result.content}">
-      <td><a th:href="@{/questions/{id}(id=${q.id})}" th:text="${q.code}" style="font-family:monospace; font-weight:700;">CODE</a></td>
-      <td><span class="badge blue" th:text="${q.competencyCode}"></span></td>
-      <td th:text="${q.topicNo}"></td>
-      <td th:text="'Var ' + ${q.variationNo}"></td>
-      <td>
-        <div th:text="${#strings.abbreviate(q.stemEn, 90)}" style="font-weight:500;"></div>
-        <div th:if="${!#strings.isEmpty(q.stemMr)}" th:text="${#strings.abbreviate(q.stemMr, 90)}" style="font-size:12px; color:#64748b; margin-top:2px;"></div>
-      </td>
-      <td>
-        <span th:if="${q.status == 'APPROVED'}" class="badge green">APPROVED</span>
-        <span th:if="${q.status == 'SUBMITTED'}" class="badge amber">PENDING SME</span>
-        <span th:if="${q.status == 'REJECTED'}" class="badge red">REJECTED</span>
-        <span th:if="${q.status == 'DRAFT'}" class="badge">DRAFT</span>
-      </td>
-      <td th:text="${q.authorEmpId}" style="font-size:13px; color:#475569;"></td>
-    </tr>
-    <tr th:if="${result.totalElements == 0}"><td colspan="7" style="text-align:center; padding:30px; color:#64748b;">No questions match the current filter.</td></tr>
-    </tbody>
-  </table>
+  <form method="get" th:action="@{/questions}" class="row" style="gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+    <input type="hidden" name="status" th:value="${status}">
+    <input type="text" name="q" th:value="${q}" placeholder="Search code, stem keyword, competency..." style="flex:2; min-width:200px; margin:0;">
+    <select name="topicNo" style="max-width:260px; margin:0;">
+      <option value="">All Operational Sections</option>
+      <option th:each="sec : ${sections}" th:value="${sec.key}" th:text="${sec.titleEn}" th:selected="${topicNo == sec.key}">Section</option>
+    </select>
+    <select name="size" style="max-width:150px; margin:0;">
+      <option value="50" th:selected="${pageSize == 50}">50 per page</option>
+      <option value="100" th:selected="${pageSize == 100}">100 per page</option>
+      <option value="200" th:selected="${pageSize == 200}">200 per page</option>
+    </select>
+    <button type="submit" class="btn btn-outline btn-sm">Apply Filter</button>
+    <a th:if="${(q != null and q != '') or (topicNo != null and topicNo != '') or (status != null and status != '')}" th:href="@{/questions}" class="btn btn-outline btn-sm">Reset</a>
+    <a th:if="${topicNo != null and topicNo != ''}" th:href="@{/questions/section/{sec}(sec=${topicNo})}" class="btn btn-primary btn-sm">Open 200-Item Section Editor &rarr;</a>
+  </form>
 
-  <!-- Pagination Controls -->
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px;" th:if="${result.totalPages > 1}">
-    <div>
-      <span style="font-size:13px; color:var(--text-muted);">
-        Page <b th:text="${result.number + 1}">1</b> of <b th:text="${result.totalPages}">1</b>
-        (<span th:text="${result.totalElements}"></span> total questions)
-      </span>
-    </div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Competency &amp; Section</th>
+          <th>Stem Preview</th>
+          <th>Type</th>
+          <th>Status</th>
+          <th>Author</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="q : ${result.content}">
+          <td>
+            <a th:if="${editableIds != null and editableIds.contains(q.id)}" th:href="@{/questions/{id}/edit(id=${q.id})}" th:text="${q.code}" style="font-family:monospace; font-weight:700;">CODE</a>
+            <a th:unless="${editableIds != null and editableIds.contains(q.id)}" th:href="@{/questions/{id}(id=${q.id})}" th:text="${q.code}" style="font-family:monospace; font-weight:700;">CODE</a>
+          </td>
+          <td>
+            <span class="badge blue" th:text="${q.competencyCode}">COMP</span>
+            <a th:if="${q.topicNo != null and q.topicNo != ''}" th:href="@{/questions/section/{sec}(sec=${q.topicNo})}" style="font-size:12px; color:var(--brand);" th:text="${q.topicNo}">topic</a>
+          </td>
+          <td style="max-width:340px;">
+            <a th:if="${editableIds != null and editableIds.contains(q.id)}" th:href="@{/questions/{id}/edit(id=${q.id})}" style="color:inherit; text-decoration:none; font-weight:500;" th:text="${@questionSeal.isSealed(q) ? 'Sealed exam item (content hidden)' : #strings.abbreviate(q.stemEn, 90)}">Stem</a>
+            <a th:unless="${editableIds != null and editableIds.contains(q.id)}" th:href="@{/questions/{id}(id=${q.id})}" style="color:inherit; text-decoration:none; font-weight:500;" th:text="${@questionSeal.isSealed(q) ? 'Sealed exam item (content hidden)' : #strings.abbreviate(q.stemEn, 90)}">Stem</a>
+            <div th:if="${q.status == 'CHANGES_REQUESTED' and q.reviewComment != null and q.reviewComment != ''}" style="font-size:11.5px; color:#b45309; margin-top:2px;">
+              SME Comment: <span th:text="${q.reviewComment}">Comment</span>
+            </div>
+          </td>
+          <td th:text="${q.qtype}">single</td>
+          <td>
+            <span class="badge" th:classappend="${q.status == 'APPROVED' ? 'green' : (q.status == 'SUBMITTED' ? 'amber' : (q.status == 'CHANGES_REQUESTED' ? 'amber' : (q.status == 'REJECTED' ? 'red' : 'blue')))}"
+                  th:text="${q.status}">STATUS</span>
+          </td>
+          <td th:text="${q.authorEmpId}">AUTHOR</td>
+          <td style="white-space:nowrap;">
+            <a th:href="@{/questions/{id}(id=${q.id})}" class="btn btn-outline btn-sm">Inspect</a>
+            <a th:if="${editableIds != null and editableIds.contains(q.id)}" th:href="@{/questions/{id}/edit(id=${q.id})}" class="btn btn-primary btn-sm">Edit</a>
+          </td>
+        </tr>
+        <tr th:if="${result.content.isEmpty()}">
+          <td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">No questions match this status filter.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
+    <span style="font-size:13px; color:var(--text-muted);">
+      Page <b th:text="${result.number + 1}">1</b> of <b th:text="${result.totalPages > 0 ? result.totalPages : 1}">1</b>
+    </span>
     <div style="display:flex; gap:8px;">
-      <a th:if="${result.hasPrevious()}" th:href="@{/questions(status=${status},page=${result.number - 1})}" class="btn btn-outline btn-sm">&larr; Previous</a>
-      <a th:if="${result.hasNext()}" th:href="@{/questions(status=${status},page=${result.number + 1})}" class="btn btn-outline btn-sm">Next &rarr;</a>
+      <a th:if="${result.hasPrevious()}" th:href="@{/questions(q=${q},status=${status},topicNo=${topicNo},size=${pageSize},page=${result.number - 1})}" class="btn btn-outline btn-sm">&larr; Previous</a>
+      <a th:if="${result.hasNext()}" th:href="@{/questions(q=${q},status=${status},topicNo=${topicNo},size=${pageSize},page=${result.number + 1})}" class="btn btn-outline btn-sm">Next &rarr;</a>
     </div>
   </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

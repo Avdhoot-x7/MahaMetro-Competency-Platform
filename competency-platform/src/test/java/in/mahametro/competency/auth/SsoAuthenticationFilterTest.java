@@ -38,6 +38,7 @@ class SsoAuthenticationFilterTest {
     @Mock
     private FilterChain filterChain;
 
+    private static final String GATEWAY_SECRET = "gateway-secret-for-tests-0123456789abcdef";
     private SsoAuthenticationFilter filter;
     private Employee testEmployee;
 
@@ -45,6 +46,8 @@ class SsoAuthenticationFilterTest {
     void setUp() {
         SecurityContextHolder.clearContext();
         filter = new SsoAuthenticationFilter(employeeRepository, userDetailsService);
+        filter.setSecretHeaderName("X-SSO-Gateway-Secret");
+        filter.setSharedSecret(GATEWAY_SECRET);
         testEmployee = new Employee("EMP001", "Asha Kulkarni");
     }
 
@@ -72,8 +75,8 @@ class SsoAuthenticationFilterTest {
         filter.setTrustedProxiesConfig("127.0.0.1,::1");
 
         when(request.getHeader("X-Remote-User")).thenReturn("EMP001");
-        when(request.getHeader("X-Forwarded-For")).thenReturn(null);
         when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+        when(request.getHeader("X-SSO-Gateway-Secret")).thenReturn(GATEWAY_SECRET);
 
         when(employeeRepository.findByEmpId("EMP001")).thenReturn(Optional.of(testEmployee));
         User userDetails = new User("EMP001", "secret",
@@ -90,13 +93,14 @@ class SsoAuthenticationFilterTest {
     }
 
     @Test
-    void testSsoRejectsUntrustedProxyIp() throws Exception {
+    void testSsoRejectsUntrustedProxyIpAndIgnoresSpoofedXForwardedFor() throws Exception {
         filter.setHeaderSsoEnabled(true);
         filter.setSsoHeaderName("X-Remote-User");
-        filter.setTrustedProxiesConfig("127.0.0.1,10.0.0.0");
+        filter.setTrustedProxiesConfig("127.0.0.1,10.0.0.0/8");
 
         when(request.getHeader("X-Remote-User")).thenReturn("EMP001");
-        when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.195"); // external untrusted public IP
+        lenient().when(request.getHeader("X-Forwarded-For")).thenReturn("127.0.0.1"); // spoofed header ignored
+        when(request.getRemoteAddr()).thenReturn("203.0.113.195"); // external untrusted remote addr
 
         filter.doFilterInternal(request, response, filterChain);
 
@@ -106,14 +110,35 @@ class SsoAuthenticationFilterTest {
     }
 
     @Test
+    void testSsoMatchesCidrRangeProperly() throws Exception {
+        filter.setHeaderSsoEnabled(true);
+        filter.setSsoHeaderName("X-Remote-User");
+        filter.setTrustedProxiesConfig("10.0.0.0/8");
+
+        when(request.getHeader("X-Remote-User")).thenReturn("EMP001");
+        when(request.getRemoteAddr()).thenReturn("10.42.5.12");
+        when(request.getHeader("X-SSO-Gateway-Secret")).thenReturn(GATEWAY_SECRET);
+
+        when(employeeRepository.findByEmpId("EMP001")).thenReturn(Optional.of(testEmployee));
+        User userDetails = new User("EMP001", "secret",
+                Collections.singletonList(new SimpleGrantedAuthority("ROLE_EMPLOYEE")));
+        when(userDetailsService.loadUserByUsername("EMP001")).thenReturn(userDetails);
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
     void testSsoUnknownEmployeePassesThrough() throws Exception {
         filter.setHeaderSsoEnabled(true);
         filter.setSsoHeaderName("X-Remote-User");
         filter.setTrustedProxiesConfig("127.0.0.1");
 
         when(request.getHeader("X-Remote-User")).thenReturn("UNKNOWN-USER");
-        when(request.getHeader("X-Forwarded-For")).thenReturn(null);
         when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+        when(request.getHeader("X-SSO-Gateway-Secret")).thenReturn(GATEWAY_SECRET);
 
         when(employeeRepository.findByEmpId("UNKNOWN-USER")).thenReturn(Optional.empty());
 
@@ -121,5 +146,47 @@ class SsoAuthenticationFilterTest {
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void testSsoRejectsTrustedAddressWithoutGatewaySecret() throws Exception {
+        filter.setHeaderSsoEnabled(true);
+        filter.setSsoHeaderName("X-Remote-User");
+        filter.setTrustedProxiesConfig("127.0.0.1");
+
+        when(request.getHeader("X-Remote-User")).thenReturn("ADMIN");
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+        when(request.getHeader("X-SSO-Gateway-Secret")).thenReturn("wrong-secret");
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verifyNoInteractions(employeeRepository);
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void testSsoRefusesEverythingWhenNoSecretConfigured() throws Exception {
+        filter.setHeaderSsoEnabled(true);
+        filter.setSsoHeaderName("X-Remote-User");
+        filter.setTrustedProxiesConfig("127.0.0.1");
+        filter.setSharedSecret("");
+
+        when(request.getHeader("X-Remote-User")).thenReturn("ADMIN");
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verifyNoInteractions(employeeRepository);
+    }
+
+    @Test
+    void testNarrowProxyListRule() {
+        assertThat(SsoAuthenticationFilter.isNarrowProxyList("127.0.0.1,::1")).isTrue();
+        assertThat(SsoAuthenticationFilter.isNarrowProxyList("10.1.2.3,10.1.2.8/29")).isTrue();
+        assertThat(SsoAuthenticationFilter.isNarrowProxyList("10.0.0.0/8")).isFalse();
+        assertThat(SsoAuthenticationFilter.isNarrowProxyList("127.0.0.1,192.168.0.0/16")).isFalse();
+        assertThat(SsoAuthenticationFilter.isNarrowProxyList("")).isFalse();
     }
 }

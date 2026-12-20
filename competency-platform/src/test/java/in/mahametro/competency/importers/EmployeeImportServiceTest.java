@@ -81,7 +81,10 @@ class EmployeeImportServiceTest {
         assertEquals("G2", saved.getGradeCode());
         assertEquals("sap_hr", saved.getSource());
         assertTrue(saved.isActive());
-        assertTrue(passwordEncoder.matches(EmployeeImportService.DEFAULT_PASSWORD, saved.getPasswordHash()));
+        // No shared default password: the account cannot sign in until a personal slip is issued.
+        assertTrue(saved.getPasswordHash() == null || saved.getPasswordHash().isBlank());
+        assertTrue(saved.isMustChangePassword());
+        assertFalse(passwordEncoder.matches("Demo@2027", saved.getPasswordHash() == null ? "" : saved.getPasswordHash()));
 
         // Check employee role assigned
         boolean hasEmployeeRole = employeeRoles.findByEmployeeId(saved.getId()).stream()

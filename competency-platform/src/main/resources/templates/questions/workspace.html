@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Concurrent Section Workspace - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('workspace')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+    <div>
+      <span class="workspace-role-chip" style="background:#dbeafe; color:#1e40af;">Concurrent Section Authoring Board</span>
+      <h1 style="margin:4px 0 2px; font-size:21px;">Section Selection &amp; Question Generation Workspace</h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        Pick one operational section at a time. Sections actively held by colleague programmers are hidden until released.
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/questions/studio}" class="btn btn-accent btn-sm">Open AI BYOK Studio</a>
+      <a th:href="@{/questions/upload}" class="btn btn-outline btn-sm">Upload Excel Bank</a>
+      <a th:href="@{/questions/weaknesses}" class="btn btn-outline btn-sm">Weakness Loop</a>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" style="background:#ecfdf5; border:1px solid #16a34a; color:#166534; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${successMsg}"></div>
+  <div th:if="${errorMsg}" style="background:#fef2f2; border:1px solid #dc2626; color:#991b1b; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${errorMsg}"></div>
+
+  <!-- Active Lock Banner + Leave Button -->
+  <div th:if="${myLock != null}" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 16px; border-radius:var(--radius-md); background:#eff6ff; border:1px solid #2563eb; margin-bottom:16px;">
+    <div>
+      <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:#1d4ed8;">Currently Claimed by You (<span th:text="${employee.empId}">PROG</span>)</div>
+      <div style="font-size:16px; font-weight:700;" th:text="${sectionMap.containsKey(myLock.sectionKey) ? sectionMap.get(myLock.sectionKey).titleEn() : myLock.sectionKey}">Section</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/questions/studio(sectionKey=${myLock.sectionKey})}" class="btn btn-accent btn-sm">Generate Questions Here &rarr;</a>
+      <a th:href="@{/questions/section/{sec}(sec=${myLock.sectionKey})}" class="btn btn-primary btn-sm">Open 200-Item List &rarr;</a>
+      <form th:action="@{/questions/workspace/release}" method="post" style="margin:0;">
+        <input type="hidden" name="sectionKey" th:value="${myLock.sectionKey}">
+        <input type="hidden" name="returnTo" value="/questions/workspace">
+        <button type="submit" class="btn btn-outline btn-sm">Leave / Unchoose Section</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Clickable Global Status Strip -->
+  <div class="kpi-grid" style="margin-bottom:16px;">
+    <a th:href="@{/questions(status='APPROVED')}" class="stat-card green" style="text-decoration:none; color:inherit;">
+      <div class="stat-label">Approved</div>
+      <div class="stat-value" th:text="${approvedCount}">0</div>
+    </a>
+    <a th:href="@{/questions(status='SUBMITTED')}" class="stat-card amber" style="text-decoration:none; color:inherit;">
+      <div class="stat-label">Waiting Approval</div>
+      <div class="stat-value" th:text="${submittedCount}">0</div>
+    </a>
+    <a th:href="@{/questions(status='CHANGES_REQUESTED')}" class="stat-card orange" style="text-decoration:none; color:inherit;">
+      <div class="stat-label">Sent Back</div>
+      <div class="stat-value" th:text="${changesRequestedCount}">0</div>
+    </a>
+    <a th:href="@{/questions(status='DRAFT')}" class="stat-card" style="text-decoration:none; color:inherit;">
+      <div class="stat-label">Drafts (Not Sent)</div>
+      <div class="stat-value" th:text="${draftCount}">0</div>
+    </a>
+    <a th:href="@{/questions(status='REJECTED')}" class="stat-card" style="text-decoration:none; color:inherit;">
+      <div class="stat-label">Rejected</div>
+      <div class="stat-value" th:text="${rejectedCount}">0</div>
+    </a>
+  </div>
+
+  <!-- Available Sections (Peer-locked sections are filtered out for programmers!) -->
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+    <h2 style="margin:0; font-size:17px;">Available Sections to Choose (<span th:text="${#lists.size(availableSections)}">0</span>)</h2>
+    <span th:if="${!#lists.isEmpty(lockedByOthers)}" style="font-size:12.5px; color:var(--text-muted);"
+          th:text="${#lists.size(lockedByOthers)} + ' section(s) currently active with colleague programmers and hidden until released.'">Hidden</span>
+  </div>
+
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:14px; margin-bottom:20px;">
+    <div th:each="c : ${availableSections}" style="border:1px solid var(--border); border-radius:var(--radius-md); padding:15px; background:#fff;"
+         th:styleappend="${c.lockedByMe} ? 'border-color:#2563eb; background:#f8fbff;' : ''">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+        <div>
+          <span class="badge blue" th:text="${c.section.defaultCompetency}">C01</span>
+          <span th:if="${c.lockedByMe}" class="badge green">Claimed by You</span>
+          <h3 style="margin:6px 0 2px; font-size:15.5px;" th:text="${c.section.titleEn}">Section</h3>
+          <div style="font-size:12.5px; color:var(--text-muted);" th:text="${c.section.titleMr}">Marathi</div>
+        </div>
+        <span style="font-weight:700; font-size:18px; color:var(--brand);" th:text="${c.total}">0</span>
+      </div>
+
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 12px; font-size:12px;">
+        <span class="badge green" th:text="'Approved: ' + ${c.approved}">0</span>
+        <span class="badge amber" th:text="'Waiting: ' + ${c.submitted}">0</span>
+        <span class="badge" style="background:#fef3c7; color:#b45309;" th:text="'Sent Back: ' + ${c.changesRequested}">0</span>
+        <span class="badge" th:text="'Draft: ' + ${c.drafts}">0</span>
+      </div>
+
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <form th:if="${!c.lockedByMe}" th:action="@{/questions/workspace/claim}" method="post" style="margin:0;">
+          <input type="hidden" name="sectionKey" th:value="${c.section.key}">
+          <input type="hidden" name="next" value="studio">
+          <button type="submit" class="btn btn-primary btn-sm">Choose Section &amp; Generate</button>
+        </form>
+        <a th:if="${c.lockedByMe}" th:href="@{/questions/studio(sectionKey=${c.section.key})}" class="btn btn-accent btn-sm">Open Studio</a>
+        <a th:href="@{/questions/section/{sec}(sec=${c.section.key})}" class="btn btn-outline btn-sm">View 200-Item List</a>
+        <form th:if="${c.lockedByMe}" th:action="@{/questions/workspace/release}" method="post" style="margin:0;">
+          <input type="hidden" name="sectionKey" th:value="${c.section.key}">
+          <input type="hidden" name="returnTo" value="/questions/workspace">
+          <button type="submit" class="btn btn-outline btn-sm">Leave</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin / Cell Peer Lock Override Visibility -->
+  <div th:if="${isCellOrAdmin and !#lists.isEmpty(lockedByOthers)}" style="margin-bottom:20px; padding:14px; border:1px solid #cbd5e1; border-radius:var(--radius-md); background:#f8fafc;">
+    <h3 style="margin:0 0 8px; font-size:15px;">Sections Currently Claimed by Other Programmers (Cell / Admin Visibility)</h3>
+    <div class="table-responsive">
+      <table>
+        <thead><tr><th>Section</th><th>Claimed By</th><th>Since</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr th:each="c : ${lockedByOthers}">
+            <td th:text="${c.section.titleEn}">Section</td>
+            <td><b th:text="${c.activeLock.lockedByName}">Name</b> (<span th:text="${c.activeLock.lockedByEmpId}">ID</span>)</td>
+            <td th:text="${c.activeLock.lockedAt}">Time</td>
+            <td>
+              <form th:action="@{/questions/workspace/release}" method="post" style="margin:0;">
+                <input type="hidden" name="sectionKey" th:value="${c.section.key}">
+                <input type="hidden" name="returnTo" value="/questions/workspace">
+                <button type="submit" class="btn btn-danger btn-sm">Force Release Lock</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Uploaded Resources & 1-Click AI Generation -->
+  <div style="border-top:1px solid var(--border); padding-top:16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+      <h2 style="margin:0; font-size:16px;">Uploaded Resources &amp; 1-Click Question Generation (<span th:text="${#lists.size(resources)}">0</span>)</h2>
+      <a th:href="@{/questions/studio#resource-panel}" class="btn btn-outline btn-sm">+ Upload New PDF / DOCX / XLSX / Text</a>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead><tr><th>Title</th><th>Type</th><th>Section &amp; Dept</th><th>Size</th><th>Direct 1-Click AI Actions</th></tr></thead>
+        <tbody>
+          <tr th:each="r : ${resources}">
+            <td><b th:text="${r.title}">Title</b></td>
+            <td><span class="badge blue" th:text="${r.fileType}">PDF</span></td>
+            <td><span th:text="${r.sectionKey}">train_ops</span> &middot; <span th:text="${r.department}">Ops</span> (<span th:text="${r.competencyCode}">C01</span>)</td>
+            <td th:text="${r.charCount} + ' chars'">0 chars</td>
+            <td style="white-space:nowrap; display:flex; gap:6px;">
+              <form th:action="@{/questions/resources/{id}/quick-generate(id=${r.id})}" method="post" style="margin:0;">
+                <button type="submit" class="btn btn-accent btn-sm">1-Click Generate 5 Drafts</button>
+              </form>
+              <a th:href="@{/questions/studio(resourceId=${r.id},sectionKey=${r.sectionKey},competencyCode=${r.competencyCode})}" class="btn btn-outline btn-sm">Customize in Studio</a>
+            </td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(resources)}">
+            <td colspan="5" style="text-align:center; color:var(--text-muted); padding:16px;">No SOP documents uploaded yet. Open AI Studio to upload PDF, DOCX, XLSX, or TXT resources.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

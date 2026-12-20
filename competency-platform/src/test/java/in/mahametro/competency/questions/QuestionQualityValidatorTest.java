@@ -105,4 +105,53 @@ class QuestionQualityValidatorTest {
         List<QuestionQualityValidator.RuleViolation> violations = validator.validate(q, opts);
         assertTrue(violations.stream().anyMatch(v -> "R10".equals(v.getRuleId()) && v.isBlock()));
     }
+
+    @Test
+    void testR4AllowsTrueFalseAnd3OptionsWithNoteAndValidatesR5MarathiRatioAndPedagogy() {
+        // 1. True/False with 2 options passes R4 without block
+        Question tf = buildValidQuestion();
+        tf.setQtype("truefalse");
+        List<QuestionOption> tfOpts = List.of(
+                new QuestionOption(1L, 1, "True — OCC authorization is mandatory before manual release.", "सत्य — मॅन्युअल सुटकेपूर्वी OCC परवानगी आवश्यक आहे.", true, ""),
+                new QuestionOption(1L, 2, "False — Train Operator may release brakes unilaterally.", "असत्य — ट्रेन ऑपरेटर एकतर्फी ब्रेक मोकळा करू शकतो.", false, "Bypasses OCC clearance")
+        );
+        List<QuestionQualityValidator.RuleViolation> tfViol = validator.validate(tf, tfOpts);
+        assertFalse(tfViol.stream().anyMatch(v -> "R4".equals(v.getRuleId()) && v.isBlock()));
+
+        // 2. 3-option MCQ without note warns/blocks? With note set -> warn only, not block
+        Question q3 = buildValidQuestion();
+        q3.setNote("3 natural options available per SOP section 4.2");
+        List<QuestionOption> opts3 = buildValidOptions().subList(0, 3);
+        List<QuestionQualityValidator.RuleViolation> v3 = validator.validate(q3, opts3);
+        assertTrue(v3.stream().anyMatch(v -> "R4".equals(v.getRuleId()) && !v.isBlock()));
+
+        // 3. R5 blocks excessively long correct option in Marathi
+        Question qMr = buildValidQuestion();
+        List<QuestionOption> mrOpts = buildValidOptions();
+        mrOpts.get(0).setTextMr("OCC कंट्रोलरला तात्काळ कळवा आणि सर्व ट्रॅक स्थिती, सिग्नल इंटरलॉकिंग, ब्रेकिंग प्रेशर आणि प्रवाशांच्या सुरक्षिततेची सविस्तर खात्री करूनच पुढील लेखी परवानगी घ्या.");
+        List<QuestionQualityValidator.RuleViolation> v5 = validator.validate(qMr, mrOpts);
+        assertTrue(v5.stream().anyMatch(v -> "R5".equals(v.getRuleId())));
+
+        // 4. R10 warns on banned Marathi casual phrasing 'मुलांनो' or literal markdown asterisks '**'
+        Question qPed = buildValidQuestion();
+        qPed.setRationaleMr("मुलांनो, **पहिली पायरी** म्हणजे प्रेशर तपासणे होय.");
+        List<QuestionQualityValidator.RuleViolation> v10 = validator.validate(qPed, buildValidOptions());
+        assertTrue(v10.stream().anyMatch(v -> "R10".equals(v.getRuleId()) && !v.isBlock()));
+    }
+
+    @Test
+    void testR7HedgeWordsAndR9AllowedSources() {
+        Question q = buildValidQuestion();
+        List<QuestionOption> opts = buildValidOptions();
+        opts.get(0).setTextEn("Usually inform the OCC controller and confirm status.");
+        List<QuestionQualityValidator.RuleViolation> v7 = validator.validate(q, opts);
+        assertTrue(v7.stream().anyMatch(v -> "R7".equals(v.getRuleId())));
+
+        // R9 allowedSourceRefs check
+        Question qSrc = buildValidQuestion();
+        qSrc.setSourceRef("UNLISTED-DOC-99");
+        List<QuestionQualityValidator.RuleViolation> v9 = validator.validate(
+                qSrc, buildValidOptions(), List.of("SOP-TO-04", "CBTC Manual Sec 3"));
+        assertTrue(v9.stream().anyMatch(v -> "R9".equals(v.getRuleId())));
+    }
 }

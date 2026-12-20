@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Section Questions (200-Item Editor) - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('workspace')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+    <div>
+      <span class="badge blue" th:text="${section.defaultCompetency}">C01</span>
+      <span th:if="${lockedByMe}" class="badge green">Claimed by You</span>
+      <h1 style="margin:4px 0 2px; font-size:21px;" th:text="${section.titleEn}">Section Title</h1>
+      <div style="font-size:13px; color:var(--text-muted);" th:text="${section.titleMr} + ' · Click any row below to open the full Bilingual Question Editor'">Marathi</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:if="${navIsProgrammer or navIsCell or navIsSysAdmin}" th:href="@{/questions/workspace}" class="btn btn-outline btn-sm">&larr; All Sections</a>
+      <a th:if="${navIsSme and !navIsProgrammer}" th:href="@{/questions/review}" class="btn btn-outline btn-sm">&larr; Review Board</a>
+      <a th:if="${navIsSme or navIsCell or navIsSysAdmin}" th:href="@{/questions/review/section/{sec}(sec=${section.key})}" class="btn btn-primary btn-sm">Open SME Review Console</a>
+      <a th:if="${navIsProgrammer or navIsCell or navIsSysAdmin}" th:href="@{/questions/studio(sectionKey=${section.key},competencyCode=${section.defaultCompetency})}" class="btn btn-accent btn-sm">+ Generate in Studio</a>
+      <form th:if="${lockedByMe and (navIsProgrammer or navIsCell or navIsSysAdmin)}" th:action="@{/questions/workspace/release}" method="post" style="margin:0;">
+        <input type="hidden" name="sectionKey" th:value="${section.key}">
+        <input type="hidden" name="returnTo" value="/questions/workspace">
+        <button type="submit" class="btn btn-outline btn-sm">Leave / Unchoose Section</button>
+      </form>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" style="background:#ecfdf5; border:1px solid #16a34a; color:#166534; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${successMsg}"></div>
+  <div th:if="${errorMsg}" style="background:#fef2f2; border:1px solid #dc2626; color:#991b1b; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px;" th:text="${errorMsg}"></div>
+
+  <div th:if="${batchId != null and batchId != ''}" style="background:#eff6ff; border:1px solid #3b82f6; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <div>
+      <strong>Active Batch Highlighted:</strong> <code th:text="${batchId}">GEN</code>
+      &mdash; Items are saved in the bank. Click any row to edit English/Marathi/Options, or select rows below to Save Progress / Discard / Send for SME Approval.
+    </div>
+    <a th:href="@{/questions/section/{sec}(sec=${section.key},status=${status})}" class="btn btn-outline btn-sm">Clear Batch Filter Banner</a>
+  </div>
+
+  <!-- Status Count Tabs -->
+  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+    <a th:href="@{/questions/section/{sec}(sec=${section.key},status='ALL',size=${pageLimit})}" class="btn btn-sm" th:classappend="${status == 'ALL' ? 'btn-primary' : 'btn-outline'}">All (<span th:text="${totalInSection}">0</span>)</a>
+    <a th:href="@{/questions/section/{sec}(sec=${section.key},status='DRAFT',size=${pageLimit})}" class="btn btn-sm" th:classappend="${status == 'DRAFT' ? 'btn-primary' : 'btn-outline'}">Not Sent / Draft (<span th:text="${draftCount}">0</span>)</a>
+    <a th:href="@{/questions/section/{sec}(sec=${section.key},status='CHANGES_REQUESTED',size=${pageLimit})}" class="btn btn-sm" th:classappend="${status == 'CHANGES_REQUESTED' ? 'btn-warning' : 'btn-outline'}">Sent Back w/ Comments (<span th:text="${changesRequestedCount}">0</span>)</a>
+    <a th:href="@{/questions/section/{sec}(sec=${section.key},status='SUBMITTED',size=${pageLimit})}" class="btn btn-sm" th:classappend="${status == 'SUBMITTED' ? 'btn-accent' : 'btn-outline'}">Waiting SME (<span th:text="${submittedCount}">0</span>)</a>
+    <a th:href="@{/questions/section/{sec}(sec=${section.key},status='APPROVED',size=${pageLimit})}" class="btn btn-sm" th:classappend="${status == 'APPROVED' ? 'btn-primary' : 'btn-outline'}">Approved (<span th:text="${approvedCount}">0</span>)</a>
+    <a th:href="@{/questions/section/{sec}(sec=${section.key},status='REJECTED',size=${pageLimit})}" class="btn btn-sm" th:classappend="${status == 'REJECTED' ? 'btn-danger' : 'btn-outline'}">Rejected (<span th:text="${rejectedCount}">0</span>)</a>
+  </div>
+
+  <!-- Filter & Search -->
+  <form method="get" th:action="@{/questions/section/{sec}(sec=${section.key})}" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+    <input type="hidden" name="status" th:value="${status}">
+    <input type="text" name="q" th:value="${keyword}" placeholder="Search code, competency, department, stem, batch ID..." style="max-width:340px; margin:0;">
+    <select name="size" style="max-width:160px; margin:0;">
+      <option value="50" th:selected="${pageLimit == 50}">Show 50 rows</option>
+      <option value="100" th:selected="${pageLimit == 100}">Show 100 rows</option>
+      <option value="200" th:selected="${pageLimit == 200}">Show 200 rows</option>
+    </select>
+    <button type="submit" class="btn btn-outline btn-sm">Filter Rows</button>
+  </form>
+
+  <!-- Bulk Action Form for Up to 200 Rows -->
+  <form th:action="@{/questions/batch-action}" method="post">
+    <input type="hidden" name="sectionKey" th:value="${section.key}">
+    <input type="hidden" name="statusFilter" th:value="${status}">
+    <th:block th:each="it : ${items}">
+      <input type="hidden" name="visibleIds" th:value="${it.id}">
+    </th:block>
+
+    <div th:if="${canBatchEditSection}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:var(--radius-md); margin-bottom:12px;">
+      <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:600; cursor:pointer;">
+        <input type="checkbox" id="chkAllSec" style="width:auto;" data-check-all=".sec-q-chk">
+        Select All (<span th:text="${#lists.size(items)}">0</span>)
+      </label>
+      <button type="submit" name="action" value="SAVE_PROGRESS" class="btn btn-outline btn-sm">Save Checked Progress</button>
+      <button type="submit" name="action" value="SUBMIT_SELECTED" class="btn btn-accent btn-sm">Send Selected to Approval</button>
+      <button type="submit" name="action" value="SUBMIT_ALL_DRAFTS" class="btn btn-primary btn-sm">Submit All Section Drafts</button>
+      <button type="submit" name="action" value="DISCARD_SELECTED" class="btn btn-danger btn-sm"
+              data-confirm="Permanently unsave / discard all checked DRAFT or SENT-BACK questions?">Unsave / Discard Selected</button>
+    </div>
+    <div th:if="${lockedByOtherProg and !isCellOrAdmin}" style="background:#fff7ed; border:1px solid #fdba74; color:#9a3412; padding:10px 14px; border-radius:var(--radius-md); margin-bottom:12px; font-size:13px;">
+      Read-only view: Section currently claimed by <b th:text="${sectionLock != null ? sectionLock.lockedByName : 'another programmer'}">Colleague</b>.
+    </div>
+
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th th:if="${canBatchEditSection}" style="width:36px;">Sel</th>
+            <th>#</th>
+            <th>Code &amp; Batch</th>
+            <th>Comp &middot; DoD &middot; Time</th>
+            <th>Question Stem</th>
+            <th>Status &amp; SME Comment</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="q, st : ${items}"
+              th:styleappend="${batchId != null and batchId != '' and q.genBatchId == batchId} ? 'background:#eff6ff;' : ''">
+            <td th:if="${canBatchEditSection}">
+              <input type="checkbox" class="sec-q-chk" name="questionIds" th:value="${q.id}" th:checked="${q.draftChecked}" style="width:auto;">
+            </td>
+            <td th:text="${st.count}">1</td>
+            <td>
+              <a th:if="${editableIds != null and editableIds.contains(q.id)}" th:href="@{/questions/{id}/edit(id=${q.id})}" th:text="${q.code}" style="font-family:monospace; font-weight:700;">CODE</a>
+              <a th:unless="${editableIds != null and editableIds.contains(q.id)}" th:href="@{/questions/{id}(id=${q.id})}" th:text="${q.code}" style="font-family:monospace; font-weight:700;">CODE</a>
+              <div th:if="${q.genBatchId != null and q.genBatchId != ''}" style="font-size:11px; color:var(--text-muted);" th:text="${q.genBatchId}">BATCH</div>
+            </td>
+            <td style="white-space:nowrap;">
+              <span class="badge blue" th:text="${q.competencyCode}">C01</span>
+              <span style="font-size:12px;" th:text="'DoD ' + ${q.targetLevel} + ' · ' + ${q.timeSeconds} + 's'">DoD</span>
+              <div style="font-size:11px; color:var(--text-muted);" th:text="${q.qtype} + ' · ' + ${q.department}">single</div>
+            </td>
+            <td style="max-width:420px;">
+              <a th:href="@{${(editableIds != null and editableIds.contains(q.id)) ? '/questions/' + q.id + '/edit' : '/questions/' + q.id}}" style="color:inherit; text-decoration:none; display:block;">
+                <div style="font-weight:600; font-size:13.5px;" th:text="${@questionSeal.isSealed(q) ? 'Sealed exam item (content hidden)' : #strings.abbreviate(q.stemEn, 130)}">English stem</div>
+                <div th:if="${!@questionSeal.isSealed(q) and q.stemMr != null and q.stemMr != ''}" style="font-size:12px; color:var(--text-muted); margin-top:2px;" th:text="${#strings.abbreviate(q.stemMr, 110)}">Marathi stem</div>
+              </a>
+            </td>
+            <td>
+              <span class="badge"
+                    th:classappend="${q.status == 'APPROVED' ? 'green' : (q.status == 'SUBMITTED' ? 'amber' : (q.status == 'CHANGES_REQUESTED' ? 'amber' : (q.status == 'REJECTED' ? 'red' : 'blue')))}"
+                    th:text="${q.status}">STATUS</span>
+              <div th:if="${q.reviewComment != null and q.reviewComment != ''}" style="font-size:11.5px; color:#b45309; margin-top:4px;" th:text="${q.reviewComment}">Comment</div>
+            </td>
+            <td style="white-space:nowrap;">
+              <a th:if="${editableIds != null and editableIds.contains(q.id)}" th:href="@{/questions/{id}/edit(id=${q.id})}" class="btn btn-primary btn-sm">Edit Entry</a>
+              <a th:unless="${editableIds != null and editableIds.contains(q.id)}" th:href="@{/questions/{id}(id=${q.id})}" class="btn btn-outline btn-sm">Inspect</a>
+            </td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(items)}">
+            <td th:colspan="${canBatchEditSection ? 7 : 6}" style="text-align:center; color:var(--text-muted); padding:24px;">No questions found in this section for this filter.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </form>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

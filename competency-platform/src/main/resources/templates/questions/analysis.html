@@ -6,8 +6,8 @@
   <title>Item Analysis & Psychometrics - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
-    .kpi-row { display:flex; gap:16px; margin:20px 0; }
-    .kpi-card { flex:1; background:#f9f9f9; border:1px solid #ddd; padding:16px; border-radius:6px; }
+    .kpi-row { display:flex; gap:16px; margin:20px 0; flex-wrap:wrap; }
+    .kpi-card { flex:1 1 200px; background:#f9f9f9; border:1px solid #ddd; padding:16px; border-radius:6px; min-width:0; }
     .kpi-card h3 { margin:0 0 6px 0; font-size:14px; color:#555; text-transform:uppercase; }
     .kpi-card .val { font-size:26px; font-weight:bold; }
     .badge-flag { background:#ffebee; color:#c62828; border:1px solid #ffcdd2; padding:3px 8px; border-radius:4px; font-size:12px; font-weight:bold; display:inline-block; margin:2px; }
@@ -23,27 +23,7 @@
 </head>
 <body>
 
-<header class="top-nav">
-  <a th:href="@{/}" class="top-nav-brand">
-    <div class="brand-icon">M</div>
-    <div>
-      <div class="brand-title">MAHA METRO</div>
-      <div class="brand-subtitle">Psychometric Intelligence &middot; Section 9</div>
-    </div>
-  </a>
-
-  <nav class="top-nav-links">
-    <a th:href="@{/}" class="top-nav-link">Home</a>
-    <a th:href="@{/questions}" class="top-nav-link">Question Bank</a>
-    <a th:href="@{/questions/generate}" class="top-nav-link">AI Studio</a>
-    <a th:href="@{/questions/analysis}" class="top-nav-link active">Item Analysis</a>
-    <a th:href="@{/results}" class="top-nav-link">Staff Results</a>
-  </nav>
-
-  <div class="top-nav-user">
-    <a th:href="@{/questions}" class="btn btn-outline btn-sm">&larr; Back to Question Bank</a>
-  </div>
-</header>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
 
 <main class="card wide">
 
@@ -83,6 +63,7 @@
     </div>
   </div>
 
+  <div class="table-responsive">
   <table>
     <thead>
       <tr>
@@ -131,8 +112,8 @@
           <div th:each="d : ${r.distractors}">
             <span class="opt-chip" th:classappend="${!#strings.isEmpty(d.flag) ? 'opt-alert' : ''}">
               <b th:text="${d.label}">A</b>: <span th:text="${#numbers.formatPercent(d.chooseShare, 1, 0)}">25%</span>
-              <span th:if="${d.correct}">&#x2714;</span>
-              <span th:if="${!#strings.isEmpty(d.flag)}" th:title="${d.flag}">&#x26A0;</span>
+              <span th:if="${d.correct}">[Correct]</span>
+              <span th:if="${!#strings.isEmpty(d.flag)}" th:title="${d.flag}">[Alert]</span>
             </span>
           </div>
         </td>
@@ -143,7 +124,7 @@
           <span th:if="${#lists.isEmpty(r.flags)}" class="badge-ok">Healthy</span>
         </td>
         <td>
-          <span th:if="${r.negativeDiscrimination}" class="badge-alert">&#x26A0; REMOVE AT ONCE</span>
+          <span th:if="${r.negativeDiscrimination}" class="badge-alert">REMOVE AT ONCE</span>
           <span th:text="${r.action}" style="font-size:13px; font-weight:bold;">Action</span>
         </td>
       </tr>
@@ -154,6 +135,9 @@
       </tr>
     </tbody>
   </table>
+  </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

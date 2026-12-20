@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Verify a Certificate - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<main class="card" style="max-width:640px; margin:40px auto;">
+  <h1 style="margin:0 0 4px;">Verify a certificate</h1>
+  <p style="margin:0 0 16px; color:var(--text-muted); font-size:14px;">
+    Type the 12-character code printed at the bottom of a Maha Metro Certificate of Assessment.
+  </p>
+  <form th:action="@{/verify}" method="get" style="display:flex; gap:8px; margin-bottom:16px;">
+    <input type="text" name="code" th:value="${code}" placeholder="XXXX-XXXX-XXXX" maxlength="20" style="margin:0;" required>
+    <button type="submit" class="btn btn-primary">Check</button>
+  </form>
+
+  <div th:if="${result != null and !result.found()}" style="padding:14px 16px; border-radius:8px; background:#fdecec; border:1px solid #dc3c3d;">
+    <b>&#9888; Not found.</b> <span th:text="${result.reason()}">reason</span> Check the code and try again.
+  </div>
+
+  <div th:if="${result != null and result.found()}">
+    <div th:if="${result.valid()}" style="padding:14px 16px; border-radius:8px; background:#e8f7eb; border:1px solid #0aac23;">
+      <b>&#10003; Valid.</b> <span th:text="${result.reason()}">reason</span>
+    </div>
+    <div th:unless="${result.valid()}" style="padding:14px 16px; border-radius:8px; background:#fdecec; border:1px solid #dc3c3d;">
+      <b>&#9888; Not valid.</b> <span th:text="${result.reason()}">reason</span>
+    </div>
+    <table style="margin-top:16px;">
+      <tr><th>Code</th><td th:text="${result.code()}">code</td></tr>
+      <tr><th>Name</th><td th:text="${result.name()}">name</td></tr>
+      <tr><th>Employee ID</th><td th:text="${result.empId()}">id</td></tr>
+      <tr><th>Assessment</th><td th:text="${result.testTitle() + (result.level() != null and !result.level().isEmpty() ? ' (' + result.level() + ')' : '')}">test</td></tr>
+      <tr th:if="${result.valid()}"><th>Score</th><td th:text="${result.percent()}">%</td></tr>
+      <tr><th>Taken on</th><td th:text="${result.takenAt() != null ? #temporals.format(result.takenAt(), 'd MMM yyyy') : ''}">date</td></tr>
+      <tr><th>Issued on</th><td th:text="${#temporals.format(result.issuedAt(), 'd MMM yyyy')}">date</td></tr>
+    </table>
+  </div>
+</main>
+</body>
+</html>

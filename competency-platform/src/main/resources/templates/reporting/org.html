@@ -3,107 +3,219 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Organisation Scorecard - Maha Metro Competency Assessment</title>
+  <title>Organisation Competency Scorecard - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .org-hero {
+      background: #0f2c59;
+      color: #ffffff;
+      padding: 24px 28px;
+      border-radius: var(--radius-lg);
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      box-shadow: var(--shadow-md);
+      border-bottom: 3.5px solid var(--accent);
+    }
+  </style>
 </head>
 <body>
-<main class="card wide">
-  <p><a th:href="@{/}">Home</a> &gt; <span>Organisation Scorecard</span></p>
 
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-    <div>
-      <h1 style="margin: 0;">Organisation Competency Scorecard</h1>
-      <p class="meta" style="color: #555; margin-top: 4px;">
-        Macro workforce readiness, departmental health, and safety gate analysis for Executive Management.
-      </p>
-    </div>
-    <div>
-      <a th:href="@{/results/export}"
-         style="display: inline-block; padding: 6px 12px; background: #1f3a5f; color: #fff; border-radius: 4px; text-decoration: none; font-size: 14px;">
+<header th:replace="~{fragments/navbar :: navbar('org')}"></header>
+
+<main class="card wide">
+  <!-- Breadcrumb & Export -->
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+    <p style="margin:0;"><a th:href="@{/}">&larr; Home</a> &gt; <span style="font-weight:600;">Organisation Scorecard</span></p>
+    <div style="display:flex; gap:10px;">
+      <a th:href="@{/results/export}" class="btn btn-outline btn-sm">
         Export Organisation Excel (.xlsx)
+      </a>
+      <a th:href="@{/results}" class="btn btn-primary btn-sm"
+         th:text="'Staff Directory (' + ${summary.totalPeople} + ' Staff)'">
+        Staff Directory (0 Staff)
       </a>
     </div>
   </div>
 
-  <!-- Metric Tiles -->
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0;">
-    <div style="background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px; padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #666;">Total Workforce</div>
-      <div style="font-size: 24px; font-weight: bold; color: #1f3a5f;" th:text="${summary.totalPeople}">0</div>
+  <!-- Executive Hero -->
+  <div class="org-hero">
+    <div>
+      <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:#cbd5e1;">
+        Level 4 &middot; Executive Governance &amp; Enterprise Analytics
+      </div>
+      <h1 style="color:#ffffff; margin:4px 0 6px; font-size:22px;">
+        Organisation Competency Scorecard &middot; Maha Metro
+      </h1>
+      <p style="color:#e2e8f0; margin:0; font-size:13.5px;">
+        Macro workforce readiness, departmental benchmark health, and safety gate analysis for Executive Leadership.
+      </p>
     </div>
-    <div style="background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px; padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #666;">Assessed (Coverage)</div>
-      <div style="font-size: 24px; font-weight: bold; color: #1f3a5f;">
-        <span th:text="${summary.assessedPeople}">0</span> (<span th:text="${summary.coveragePct} + '%'">0%</span>)
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <a th:if="${navIsProctor or navIsSysAdmin}" th:href="@{/proctor/flags}" class="btn btn-danger btn-sm" style="font-weight:700;">
+        Proctoring Audit
+      </a>
+      <a th:if="${navIsSme or navIsProgrammer or navIsCell or navIsSysAdmin}" th:href="@{/questions}" class="btn btn-ai btn-sm" style="font-weight:700;">
+        Question Bank
+      </a>
+    </div>
+  </div>
+
+  <!-- Metric Scorecard Tiles -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px;">
+    <div class="card" style="margin:0; border-top:4px solid var(--primary); padding:18px; text-align:center;">
+      <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Total Workforce</div>
+      <div style="font-size: 28px; font-weight: 800; color: var(--primary);" th:text="${summary.totalPeople}">0</div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top:2px;">All Metro Personnel</div>
+    </div>
+    <div class="card" style="margin:0; border-top:4px solid #0284c7; padding:18px; text-align:center;">
+      <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Assessment Coverage</div>
+      <div style="font-size: 28px; font-weight: 800; color: #0284c7;">
+        <span th:text="${summary.assessedPeople}">0</span> <small style="font-size:16px;" th:text="'(' + ${summary.coveragePct} + '%)'">0%</small>
+      </div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top:2px;">Evaluated in Matrix</div>
+    </div>
+    <div class="card" style="margin:0; border-top:4px solid #16a34a; padding:18px; text-align:center;">
+      <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Avg Competency Met</div>
+      <div style="font-size: 28px; font-weight: 800; color: #16a34a;"
+           th:text="${summary.averageIndexPct != null} ? ${summary.averageIndexPct} + '%' : '-'">-</div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top:2px;">Enterprise Readiness Index</div>
+    </div>
+    <div class="card" style="margin:0; border-top:4px solid #dc2626; padding:18px; text-align:center;">
+      <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Total Safety Gates</div>
+      <div style="font-size: 28px; font-weight: 800; color: #dc2626;" th:text="${summary.safetyGates}">0</div>
+      <div style="font-size: 12px; color: #dc2626; margin-top:2px; font-weight:600;">Active Gate Violations</div>
+    </div>
+  </div>
+
+  <!-- Readiness Distribution Bar -->
+  <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:14px 18px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div style="display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; flex-wrap:wrap;">
+      <span>Readiness Health:</span>
+      <span><b class="badge red" th:text="${summary.redCount}">0</b> Red (Safety Critical / &lt;70% Met)</span>
+      <span><b class="badge amber" th:text="${summary.amberCount}">0</b> Amber (Developing)</span>
+      <span><b class="badge green" th:text="${summary.greenCount}">0</b> Green (Proficient)</span>
+      <span><b class="badge" th:text="${summary.notAssessedCount}">0</b> Not Assessed</span>
+      <span th:if="${summary.blockedSafetyDutyCount > 0}"><b class="badge red" th:text="${summary.blockedSafetyDutyCount}">0</b> Safety Refresher Required</span>
+    </div>
+  </div>
+
+  <!-- Steering Committee 7 KPI Compliance Matrix -->
+  <section style="background:#ffffff; border:1px solid var(--border); border-radius:var(--radius-md); padding:18px; margin-bottom:24px;">
+    <h2 style="margin:0 0 12px; font-size:17px;">Steering Committee Benchmark KPIs (7 Targets)</h2>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:12px;">
+      <div style="border:1px solid var(--border); border-radius:8px; padding:12px; background:#f8fafc;">
+        <div style="font-size:11.5px; color:var(--text-muted); font-weight:700;">1. Assessment Coverage (&ge;95%)</div>
+        <div style="font-size:20px; font-weight:800; margin:4px 0;" th:text="${summary.coveragePct} + '%'">0%</div>
+        <span class="badge" th:classappend="${summary.kpiCoveragePass ? 'green' : 'red'}" th:text="${summary.kpiCoveragePass ? 'PASS' : 'AT RISK'}">AT RISK</span>
+      </div>
+      <div style="border:1px solid var(--border); border-radius:8px; padding:12px; background:#f8fafc;">
+        <div style="font-size:11.5px; color:var(--text-muted); font-weight:700;">2. Mean Readiness Index (&ge;75%)</div>
+        <div style="font-size:20px; font-weight:800; margin:4px 0;" th:text="${summary.averageIndexPct != null ? summary.averageIndexPct + '%' : '-'}">-</div>
+        <span class="badge" th:classappend="${summary.kpiIndexPass ? 'green' : 'red'}" th:text="${summary.kpiIndexPass ? 'PASS' : 'AT RISK'}">AT RISK</span>
+      </div>
+      <div style="border:1px solid var(--border); border-radius:8px; padding:12px; background:#f8fafc;">
+        <div style="font-size:11.5px; color:var(--text-muted); font-weight:700;">3. Red Staff Share (&le;2%)</div>
+        <div style="font-size:20px; font-weight:800; margin:4px 0;" th:text="${summary.redSharePct} + '%'">0%</div>
+        <span class="badge" th:classappend="${summary.kpiRedPass ? 'green' : 'red'}" th:text="${summary.kpiRedPass ? 'PASS' : 'AT RISK'}">AT RISK</span>
+      </div>
+      <div style="border:1px solid var(--border); border-radius:8px; padding:12px; background:#f8fafc;">
+        <div style="font-size:11.5px; color:var(--text-muted); font-weight:700;">4. Green Staff Share (&ge;70%)</div>
+        <div style="font-size:20px; font-weight:800; margin:4px 0;" th:text="${summary.greenSharePct} + '%'">0%</div>
+        <span class="badge" th:classappend="${summary.kpiGreenPass ? 'green' : 'red'}" th:text="${summary.kpiGreenPass ? 'PASS' : 'AT RISK'}">AT RISK</span>
+      </div>
+      <div style="border:1px solid var(--border); border-radius:8px; padding:12px; background:#f8fafc;">
+        <div style="font-size:11.5px; color:var(--text-muted); font-weight:700;">5. Safety Gates &gt;30d Open (=0)</div>
+        <div style="font-size:20px; font-weight:800; margin:4px 0;" th:text="${summary.openSafetyGatesOver30Days}">0</div>
+        <span class="badge" th:classappend="${summary.kpiSafetyOver30Pass ? 'green' : 'red'}" th:text="${summary.kpiSafetyOver30Pass ? 'PASS' : 'AT RISK'}">PASS</span>
+      </div>
+      <div style="border:1px solid var(--border); border-radius:8px; padding:12px; background:#f8fafc;">
+        <div style="font-size:11.5px; color:var(--text-muted); font-weight:700;">6. Gap Closure Rate (&ge;80%)</div>
+        <div style="font-size:20px; font-weight:800; margin:4px 0;" th:text="${summary.gapClosureRatePct} + '%'">0%</div>
+        <span class="badge" th:classappend="${summary.kpiGapClosurePass ? 'green' : 'red'}" th:text="${summary.kpiGapClosurePass ? 'PASS' : 'AT RISK'}">AT RISK</span>
+      </div>
+      <div style="border:1px solid var(--border); border-radius:8px; padding:12px; background:#f8fafc;">
+        <div style="font-size:11.5px; color:var(--text-muted); font-weight:700;">7. Assessor Consistency (&ge;85%)</div>
+        <div style="font-size:20px; font-weight:800; margin:4px 0;" th:text="${summary.assessorConsistencyPct != null ? summary.assessorConsistencyPct + '%' : 'N/A'}">-</div>
+        <span class="badge" th:classappend="${summary.kpiAssessorConsistencyPass ? 'green' : 'red'}" th:text="${summary.kpiAssessorConsistencyPass ? 'PASS' : 'AT RISK'}">PASS</span>
       </div>
     </div>
-    <div style="background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px; padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #666;">Avg Competency Met</div>
-      <div style="font-size: 24px; font-weight: bold; color: #2e8b57;"
-           th:text="${summary.averageIndexPct != null} ? ${summary.averageIndexPct} + '%' : '-'">-</div>
+  </section>
+
+  <!-- Departmental Readiness Comparison -->
+  <div th:if="${summary.breakdowns != null and !summary.breakdowns.isEmpty()}" style="margin-bottom: 28px;">
+    <h2 style="font-size:18px; color:var(--text-main); margin-bottom:12px;">Departmental Readiness Comparison</h2>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Department</th>
+            <th>Total Staff</th>
+            <th>Assessed</th>
+            <th>Critical (Red)</th>
+            <th>Developing (Amber)</th>
+            <th>Proficient (Green)</th>
+            <th>Avg Met %</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="b : ${summary.breakdowns}">
+            <td><b style="color:var(--primary); font-size:14.5px;" th:text="${b.key}">Operations</b></td>
+            <td th:text="${b.total}">0</td>
+            <td th:text="${b.assessed}">0</td>
+            <td><span class="badge red" th:text="${b.red}">0</span></td>
+            <td><span class="badge amber" th:text="${b.amber}">0</span></td>
+            <td><span class="badge green" th:text="${b.green}">0</span></td>
+            <td><b th:text="${b.avgIndex != null} ? ${b.avgIndex} + '%' : '-'">-</b></td>
+            <td>
+              <a th:href="@{/dashboards/department(dept=${b.key})}" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:12px;">
+                View Department &rarr;
+              </a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
-    <div style="background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px; padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #666;">Total Safety Gates</div>
-      <div style="font-size: 24px; font-weight: bold; color: #c0392b;" th:text="${summary.safetyGates}">0</div>
+  </div>
+
+  <!-- Organisation Top Priority Competency Gaps -->
+  <div th:if="${summary.topGaps != null and !summary.topGaps.isEmpty()}" style="margin-bottom: 28px;">
+    <h2 style="font-size:18px; color:var(--text-main); margin-bottom:12px;">Organisation Top Priority Competency Gaps</h2>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Category</th>
+            <th>Safety Critical</th>
+            <th>Personnel Requiring Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="g : ${summary.topGaps}">
+            <td th:text="${g.nameEn}">Competency Name</td>
+            <td th:text="${g.category}">Category</td>
+            <td>
+              <span th:if="${g.safetyCritical}" class="badge red">Safety Gate</span>
+              <span th:if="${!g.safetyCritical}" style="color:var(--text-muted);">Standard</span>
+            </td>
+            <td><b th:text="${g.gapCount}" style="color: #dc2626;">0</b> personnel</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
-  <div class="row" style="margin-bottom: 20px;">
-    <span><b class="badge red" th:text="${summary.redCount}">0</b> Red (Safety Critical / &lt;70% Met)</span>
-    <span style="margin-left: 12px;"><b class="badge amber" th:text="${summary.amberCount}">0</b> Amber</span>
-    <span style="margin-left: 12px;"><b class="badge green" th:text="${summary.greenCount}">0</b> Green</span>
-    <span style="margin-left: 12px;"><b class="badge" th:text="${summary.notAssessedCount}">0</b> Not Assessed</span>
+  <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <a th:href="@{/results}" class="btn btn-primary">Browse &amp; Filter All Staff Assessment Profiles &rarr;</a>
+    <a th:if="${navIsSysAdmin or navIsCell}" th:href="@{/admin/employees}" class="btn btn-outline">Employee Master Registry &rarr;</a>
   </div>
-
-  <!-- Breakdown by Department -->
-  <div th:if="${!summary.breakdowns.isEmpty()}" style="margin-bottom: 24px;">
-    <h2>Departmental Readiness Comparison</h2>
-    <table>
-      <thead>
-        <tr><th>Department</th><th>Total Staff</th><th>Assessed</th><th>Red</th><th>Amber</th><th>Green</th><th>Avg Met %</th><th>Action</th></tr>
-      </thead>
-      <tbody>
-        <tr th:each="b : ${summary.breakdowns}">
-          <td><b th:text="${b.key}">Operations</b></td>
-          <td th:text="${b.total}">0</td>
-          <td th:text="${b.assessed}">0</td>
-          <td><span class="badge red" th:text="${b.red}">0</span></td>
-          <td><span class="badge amber" th:text="${b.amber}">0</span></td>
-          <td><span class="badge green" th:text="${b.green}">0</span></td>
-          <td th:text="${b.avgIndex != null} ? ${b.avgIndex} + '%' : '-'">-</td>
-          <td>
-            <a th:href="@{/dashboards/department(dept=${b.key})}">View Department</a>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- Top Priority Gaps across Maha Metro -->
-  <div th:if="${!summary.topGaps.isEmpty()}" style="margin-bottom: 24px;">
-    <h2>Organisation Top Priority Competency Gaps</h2>
-    <table>
-      <thead>
-        <tr><th>Competency</th><th>Name</th><th>Category</th><th>Safety Critical</th><th>Staff Requiring Action</th></tr>
-      </thead>
-      <tbody>
-        <tr th:each="g : ${summary.topGaps}">
-          <td><b th:text="${g.code}">C01</b></td>
-          <td th:text="${g.nameEn}">Competency Name</td>
-          <td th:text="${g.category}">Category</td>
-          <td>
-            <span th:if="${g.safetyCritical}" class="badge red">Yes (Gate)</span>
-            <span th:if="${!g.safetyCritical}">No</span>
-          </td>
-          <td><b th:text="${g.gapCount}" style="color: #c0392b;">0</b> personnel</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <p>
-    <a th:href="@{/results}">Browse and filter all staff assessment profiles</a>
-  </p>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

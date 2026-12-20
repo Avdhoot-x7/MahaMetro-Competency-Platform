@@ -17,6 +17,12 @@ public class DashboardSummary {
     private int notAssessedCount;
     private int safetyGates;
     private Double averageIndexPct;
+    private double redSharePct;
+    private double greenSharePct;
+    private int openSafetyGatesOver30Days;
+    private int blockedSafetyDutyCount;
+    private double gapClosureRatePct;
+    private Double assessorConsistencyPct;
     private List<TopGapDTO> topGaps = new ArrayList<>();
     private List<BreakdownRow> breakdowns = new ArrayList<>();
 
@@ -108,4 +114,31 @@ public class DashboardSummary {
 
     public List<BreakdownRow> getBreakdowns() { return breakdowns; }
     public void setBreakdowns(List<BreakdownRow> breakdowns) { this.breakdowns = breakdowns; }
+
+    public int getHeadcount() { return totalPeople; }
+    public int getReadyCount() { return greenCount; }
+    public int getActionRequiredCount() { return redCount + amberCount; }
+    public Double getIndexPct() { return averageIndexPct; }
+
+    public double getRedSharePct() { return redSharePct; }
+    public void setRedSharePct(double redSharePct) { this.redSharePct = redSharePct; }
+    public double getGreenSharePct() { return greenSharePct; }
+    public void setGreenSharePct(double greenSharePct) { this.greenSharePct = greenSharePct; }
+    public int getOpenSafetyGatesOver30Days() { return openSafetyGatesOver30Days; }
+    public void setOpenSafetyGatesOver30Days(int openSafetyGatesOver30Days) { this.openSafetyGatesOver30Days = openSafetyGatesOver30Days; }
+    public int getBlockedSafetyDutyCount() { return blockedSafetyDutyCount; }
+    public void setBlockedSafetyDutyCount(int blockedSafetyDutyCount) { this.blockedSafetyDutyCount = blockedSafetyDutyCount; }
+    public double getGapClosureRatePct() { return gapClosureRatePct; }
+    public void setGapClosureRatePct(double gapClosureRatePct) { this.gapClosureRatePct = gapClosureRatePct; }
+    public Double getAssessorConsistencyPct() { return assessorConsistencyPct; }
+    public void setAssessorConsistencyPct(Double assessorConsistencyPct) { this.assessorConsistencyPct = assessorConsistencyPct; }
+
+    // Steering Committee 7 KPI compliance checks (Framework §9)
+    public boolean isKpiCoveragePass() { return coveragePct >= 95.0; }
+    public boolean isKpiIndexPass() { return averageIndexPct != null && averageIndexPct >= 75.0; }
+    public boolean isKpiRedPass() { return redSharePct <= 2.0; }
+    public boolean isKpiGreenPass() { return greenSharePct >= 70.0; }
+    public boolean isKpiSafetyOver30Pass() { return openSafetyGatesOver30Days == 0; }
+    public boolean isKpiGapClosurePass() { return gapClosureRatePct >= 80.0; }
+    public boolean isKpiAssessorConsistencyPass() { return assessorConsistencyPct == null || assessorConsistencyPct >= 85.0; }
 }

@@ -3,103 +3,284 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Team Dashboard - Maha Metro Competency Assessment</title>
+  <title>Supervisor Team Dashboard - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .supervisor-hero {
+      background: #0f2c59;
+      color: #ffffff;
+      padding: 24px 28px;
+      border-radius: var(--radius-lg);
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      box-shadow: var(--shadow-md);
+      border-bottom: 3.5px solid var(--accent);
+    }
+    .roster-toolbar {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .sort-btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .sort-pill {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .sort-pill:hover, .sort-pill.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .score-bar-wrapper {
+      width: 100%;
+      max-width: 110px;
+      background: #e2e8f0;
+      border-radius: 9999px;
+      height: 7px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 9999px;
+    }
+  </style>
 </head>
 <body>
-<main class="card wide">
-  <p><a th:href="@{/}">Home</a> &gt; <span>Team Dashboard</span></p>
 
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+<header th:replace="~{fragments/navbar :: navbar('team')}"></header>
+
+<main class="card wide">
+  <!-- Breadcrumb & Back -->
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+    <p style="margin:0;"><a th:href="@{/}">&larr; Home</a> &gt; <span style="font-weight:600;">Supervisor Team Dashboard</span></p>
+    <a th:href="@{/results/export(reportingOfficer=${user.empId})}" class="btn btn-outline btn-sm">
+      Export Team Excel (.xlsx)
+    </a>
+  </div>
+
+  <!-- Supervisor Hero -->
+  <div class="supervisor-hero">
     <div>
-      <h1 style="margin: 0;">Supervisor Team Dashboard</h1>
-      <p class="meta" style="color: #555; margin-top: 4px;">
-        Direct reports of <b th:text="${user.nameEn}">Supervisor Name</b> (<span th:text="${user.empId}">ID</span>)
+      <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:#cbd5e1;">
+        Level 2 &middot; Supervisory Command &amp; Field Analytics
+      </div>
+      <h1 style="color:#ffffff; margin:4px 0 6px; font-size:22px;">
+        Team Competency Dashboard: <span th:text="${user.nameEn}">Supervisor Name</span>
+      </h1>
+      <p style="color:#e2e8f0; margin:0; font-size:13.5px;">
+        Reporting Unit: <b th:text="${user.designation != null ? user.designation : 'Section In-Charge'}">Station Manager</b> &middot;
+        Department: <span th:text="${user.department}">Operations</span> &middot; ID: <span th:text="${user.empId}">ID</span>
       </p>
     </div>
-    <div>
-      <a th:href="@{/results/export(reportingOfficer=${user.empId})}"
-         style="display: inline-block; padding: 6px 12px; background: #1f3a5f; color: #fff; border-radius: 4px; text-decoration: none; font-size: 14px;">
-        Export Team Excel (.xlsx)
+    <div style="display:flex; gap:10px; align-items:center;">
+      <a th:href="@{/results(reportingOfficer=${user.empId})}" class="btn btn-primary btn-sm" style="background:#ffffff; color:var(--primary); font-weight:700;">
+        Filter Staff Directory
       </a>
     </div>
   </div>
 
-  <!-- Metric Tiles -->
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0;">
-    <div style="background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px; padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #666;">Team Size</div>
-      <div style="font-size: 24px; font-weight: bold; color: #1f3a5f;" th:text="${summary.totalPeople}">0</div>
+  <!-- Metric Scorecard Tiles -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px;">
+    <div class="card" style="margin:0; border-top:4px solid var(--primary); padding:18px; text-align:center;">
+      <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Team Size</div>
+      <div style="font-size: 28px; font-weight: 800; color: var(--primary);" th:text="${summary.totalPeople}">0</div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top:2px;">Assigned Personnel</div>
     </div>
-    <div style="background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px; padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #666;">Assessed (Coverage)</div>
-      <div style="font-size: 24px; font-weight: bold; color: #1f3a5f;">
-        <span th:text="${summary.assessedPeople}">0</span> (<span th:text="${summary.coveragePct} + '%'">0%</span>)
+    <div class="card" style="margin:0; border-top:4px solid #0284c7; padding:18px; text-align:center;">
+      <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Assessment Coverage</div>
+      <div style="font-size: 28px; font-weight: 800; color: #0284c7;">
+        <span th:text="${summary.assessedPeople}">0</span> <small style="font-size:16px;" th:text="'(' + ${summary.coveragePct} + '%)'">0%</small>
+      </div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top:2px;">Tested Against Framework</div>
+    </div>
+    <div class="card" style="margin:0; border-top:4px solid #16a34a; padding:18px; text-align:center;">
+      <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Avg Competency Met</div>
+      <div style="font-size: 28px; font-weight: 800; color: #16a34a;"
+           th:text="${summary.averageIndexPct != null} ? ${summary.averageIndexPct} + '%' : '-'">-</div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top:2px;">Team Proficiency Index</div>
+    </div>
+    <div class="card" style="margin:0; border-top:4px solid #dc2626; padding:18px; text-align:center;">
+      <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Safety Gate Alerts</div>
+      <div style="font-size: 28px; font-weight: 800; color: #dc2626;" th:text="${summary.safetyGates}">0</div>
+      <div style="font-size: 12px; color: #dc2626; margin-top:2px; font-weight:600;">Critical Gate Deficits</div>
+    </div>
+  </div>
+
+  <!-- Readiness Distribution Bar -->
+  <div th:if="${summary.blockedSafetyDutyCount > 0}"
+       style="background:#fff7ed; border:1px solid #f59e0b; border-left:5px solid #ea580c; border-radius:var(--radius-md); padding:12px 16px; margin-bottom:18px; color:#9a3412; font-size:13.5px;">
+    <b>Safety Training Notice:</b> <b th:text="${summary.blockedSafetyDutyCount}">1</b> member(s) in your team currently require safety refresher completion and follow-up closure before resuming independent safety duty.
+  </div>
+
+  <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:14px 18px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div style="display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600;">
+      <span>Readiness Slices:</span>
+      <span><b class="badge red" th:text="${summary.redCount}">0</b> Critical Gap (Red)</span>
+      <span><b class="badge amber" th:text="${summary.amberCount}">0</b> Moderate Gap (Amber)</span>
+      <span><b class="badge green" th:text="${summary.greenCount}">0</b> Proficient (Green)</span>
+      <span><b class="badge" th:text="${summary.notAssessedCount}">0</b> Not Assessed</span>
+    </div>
+  </div>
+
+  <!-- Priority Gaps in Team -->
+  <div th:if="${summary.topGaps != null and !summary.topGaps.isEmpty()}" style="margin-bottom: 28px;">
+    <h2 style="font-size:18px; color:var(--text-main); margin-bottom:12px;">Team Priority Competency Gaps</h2>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Category</th>
+            <th>Safety Critical</th>
+            <th>Affected Team Members</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="g : ${summary.topGaps}">
+            <td th:text="${g.nameEn}">Competency Name</td>
+            <td th:text="${g.category}">Category</td>
+            <td>
+              <span th:if="${g.safetyCritical}" class="badge red">Safety Gate</span>
+              <span th:if="${!g.safetyCritical}" style="color:var(--text-muted);">Standard</span>
+            </td>
+            <td><b th:text="${g.gapCount}" style="color: #dc2626;">0</b> personnel</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Team Members Competency Roster (Sortable by Score) -->
+  <div style="margin-top:28px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div>
+        <h2 style="font-size:19px; color:var(--text-main); margin:0;">
+          Team Member Competency Roster (<span th:text="${staffRows != null ? staffRows.size() : 0}">0</span>)
+        </h2>
+        <p style="font-size:13px; color:var(--text-muted); margin:3px 0 0;">
+          Direct reports score breakdown, competency attainment percentages, and developmental action plans.
+        </p>
       </div>
     </div>
-    <div style="background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px; padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #666;">Avg Competency Met</div>
-      <div style="font-size: 24px; font-weight: bold; color: #2e8b57;"
-           th:text="${summary.averageIndexPct != null} ? ${summary.averageIndexPct} + '%' : '-'">-</div>
+
+    <!-- Interactive Search and Sort Controls -->
+    <div class="roster-toolbar">
+      <div style="display:flex; align-items:center; gap:8px; flex:1 1 220px; min-width:0;">
+        <input type="text" id="rosterSearch" placeholder="Search employee name, ID, or designation..."
+               style="width:100%; max-width:340px; padding:7px 12px; font-size:13px;">
+      </div>
+
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:12.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Sort By:</span>
+        <div class="sort-btn-group">
+          <a th:href="@{/team(sort='score_desc')}" class="sort-pill" th:classappend="${filter.sort == 'score_desc' or filter.sort == '' ? 'active' : ''}">
+            Score: High &rarr; Low
+          </a>
+          <a th:href="@{/team(sort='score_asc')}" class="sort-pill" th:classappend="${filter.sort == 'score_asc' ? 'active' : ''}">
+            Score: Low &rarr; High
+          </a>
+          <a th:href="@{/team(sort='gaps_desc')}" class="sort-pill" th:classappend="${filter.sort == 'gaps_desc' ? 'active' : ''}">
+            Most Gaps
+          </a>
+          <a th:href="@{/team(sort='name_asc')}" class="sort-pill" th:classappend="${filter.sort == 'name_asc' ? 'active' : ''}">
+            Name (A-Z)
+          </a>
+        </div>
+      </div>
     </div>
-    <div style="background: #f8fafc; border: 1px solid #c9d2de; border-radius: 6px; padding: 14px; text-align: center;">
-      <div style="font-size: 13px; color: #666;">Safety Gate Alerts</div>
-      <div style="font-size: 24px; font-weight: bold; color: #c0392b;" th:text="${summary.safetyGates}">0</div>
+
+    <!-- Table Roster -->
+    <div class="table-responsive">
+      <table id="rosterTable">
+        <thead>
+          <tr>
+            <th data-sort-col="0" style="cursor:pointer;" title="Click to sort">Employee ID ⬍</th>
+            <th data-sort-col="1" style="cursor:pointer;" title="Click to sort">Name &amp; Role ⬍</th>
+            <th>Role Family</th>
+            <th>Grade</th>
+            <th>Readiness</th>
+            <th data-sort-col="5" data-sort-num="true" style="cursor:pointer;" title="Click to sort">Overall Score % ⬍</th>
+            <th data-sort-col="6" data-sort-num="true" style="cursor:pointer;" title="Click to sort">Gaps ⬍</th>
+            <th>Safety Gates</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="r : ${staffRows}">
+            <td>
+              <b th:text="${r.empId}">ID</b>
+            </td>
+            <td>
+              <div style="font-weight:700; color:var(--text-main);" th:text="${r.nameEn}">Employee Name</div>
+              <div style="font-size:12px; color:var(--text-muted);" th:text="${r.designation}">Designation</div>
+            </td>
+            <td><span class="badge" style="background:#f1f5f9; color:#334155;" th:text="${r.roleFamilyCode != null ? (roleFamilyNames[r.roleFamilyCode] ?: r.roleFamilyCode) : '-'}">SC</span></td>
+            <td th:text="${r.gradeCode}">G1</td>
+            <td>
+              <span class="badge" th:classappend="${#strings.toLowerCase(r.readiness)}" th:text="${r.readiness}">Green</span>
+            </td>
+            <td>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <b style="font-size:14px; min-width:44px;"
+                   th:text="${r.indexPct != null} ? ${#numbers.formatDecimal(r.indexPct, 1, 1)} + '%' : '-'">-</b>
+                <div class="score-bar-wrapper" th:if="${r.indexPct != null}">
+                  <div class="score-bar-fill"
+                       th:style="'width:' + ${r.indexPct} + '%; background:' + (${r.indexPct >= 80} ? '#16a34a' : (${r.indexPct >= 65} ? '#d97706' : '#dc2626')) + ';'"></div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <b th:text="${r.gapsCount}" th:style="${r.gapsCount > 0 ? 'color:#dc2626;' : 'color:#16a34a;'}">0</b>
+            </td>
+            <td>
+              <span th:if="${r.safetyGates > 0}" class="badge red" th:text="${r.safetyGates}">0</span>
+              <span th:if="${r.safetyGates == 0}" style="color:var(--text-muted);">0</span>
+            </td>
+            <td style="white-space:nowrap;">
+              <a th:href="@{/results/{id}(id=${r.id})}" class="btn btn-outline btn-sm" style="padding:3px 9px; font-size:12px;">Profile</a>
+              <a th:href="@{/team/rate/{id}(id=${r.id})}" class="btn btn-primary btn-sm" style="padding:3px 9px; font-size:12px;">Rate Practical</a>
+              <a th:href="@{/results/{id}(id=${r.id})} + '#idp-section'" class="btn btn-outline btn-sm" style="padding:3px 9px; font-size:12px;">IDP</a>
+            </td>
+          </tr>
+          <tr th:if="${staffRows == null or staffRows.isEmpty()}">
+            <td colspan="9" style="text-align: center; color: #777; padding: 28px;">
+              No direct reports found assigned to your supervisor account.
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
-
-  <div class="row" style="margin-bottom: 20px;">
-    <span><b class="badge red" th:text="${summary.redCount}">0</b> Red (Critical Gap / Safety Gate)</span>
-    <span style="margin-left: 12px;"><b class="badge amber" th:text="${summary.amberCount}">0</b> Amber (Moderate Gap)</span>
-    <span style="margin-left: 12px;"><b class="badge green" th:text="${summary.greenCount}">0</b> Green (Proficient)</span>
-    <span style="margin-left: 12px;"><b class="badge" th:text="${summary.notAssessedCount}">0</b> Not Assessed</span>
-  </div>
-
-  <!-- Top Gaps -->
-  <div th:if="${!summary.topGaps.isEmpty()}" style="margin-bottom: 24px;">
-    <h2>Priority Gaps in Team</h2>
-    <table>
-      <thead>
-        <tr><th>Competency</th><th>Name</th><th>Category</th><th>Safety Critical</th><th>Team Members Affected</th></tr>
-      </thead>
-      <tbody>
-        <tr th:each="g : ${summary.topGaps}">
-          <td><b th:text="${g.code}">C01</b></td>
-          <td th:text="${g.nameEn}">Competency Name</td>
-          <td th:text="${g.category}">Category</td>
-          <td>
-            <span th:if="${g.safetyCritical}" class="badge red">Yes (Gate)</span>
-            <span th:if="${!g.safetyCritical}">No</span>
-          </td>
-          <td><b th:text="${g.gapCount}" style="color: #c0392b;">0</b> member(s)</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- Team Members Table -->
-  <h2>Team Members (<span th:text="${members.size()}">0</span>)</h2>
-  <table>
-    <thead>
-      <tr><th>Employee ID</th><th>Name</th><th>Designation</th><th>Role Family</th><th>Grade</th><th>Actions</th></tr>
-    </thead>
-    <tbody>
-      <tr th:each="m : ${members}">
-        <td><b th:text="${m.empId}">ID</b></td>
-        <td th:text="${m.nameEn}">Name</td>
-        <td th:text="${m.designation}">Designation</td>
-        <td th:text="${m.roleFamilyCode}">Role family</td>
-        <td th:text="${m.gradeCode}">Grade</td>
-        <td>
-          <a th:href="@{/results/{id}(id=${m.id})}">View Profile</a> ·
-          <a th:href="@{/plans}">IDP</a>
-        </td>
-      </tr>
-      <tr th:if="${members.isEmpty()}">
-        <td colspan="6" style="text-align: center; color: #777; padding: 20px;">No direct reports found assigned to you.</td>
-      </tr>
-    </tbody>
-  </table>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/dashboards.js}" defer></script>
 </body>
 </html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Score my team - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('scoring')}"></header>
+
+<main class="card wide">
+  <div class="page-head">
+    <div>
+      <h1 style="margin-bottom:4px;">Score my team</h1>
+      <p class="muted">Give each person a work score out of 10 and a short remark. When you're done, send the scores to your HoD. People you haven't scored yet don't hold up the others.</p>
+    </div>
+    <form th:action="@{/team/scoring/submit}" method="post">
+      <button type="submit" class="btn btn-primary" th:disabled="${toSend == 0}">
+        Send <span th:text="${toSend}">0</span> score(s) to HoD
+      </button>
+    </form>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg ok" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg err" th:text="${errorMsg}">Error</div>
+
+  <div class="table-responsive">
+    <table class="score-table">
+      <thead><tr><th>Name</th><th>Test result</th><th>Status</th><th style="min-width:340px;">Work score (1–10) and remark</th></tr></thead>
+      <tbody>
+        <tr th:each="r : ${rows}">
+          <td>
+            <b th:text="${r.employee.nameEn}">Name</b>
+            <small class="muted block" th:text="${r.employee.designation}">Designation</small>
+          </td>
+          <td>
+            <b th:if="${r.testScore != null}" th:text="${r.testScore + '%'}">72%</b>
+            <span th:if="${r.testScore == null}" class="muted" th:text="${r.hasNewResult ? 'Pending' : 'No new result'}">-</span>
+          </td>
+          <td>
+            <span class="badge" th:classappend="${r.rating == null ? '' : (r.rating.status == 'SUBMITTED' ? 'blue' : (r.rating.status == 'SENT_BACK' ? 'red' : 'amber'))}" th:text="${r.state()}">To score</span>
+            <div th:if="${r.rating != null and r.rating.status == 'SENT_BACK'}" class="hod-note">
+              HoD: <span th:text="${r.rating.hodComment}">comment</span>
+            </div>
+          </td>
+          <td>
+            <div th:if="${r.rating != null and r.rating.status == 'SUBMITTED'}">
+              <b th:text="${r.rating.workScore + '/10'}">8/10</b>
+              <span class="muted" th:text="${r.rating.remark}">remark</span>
+            </div>
+            <form th:unless="${r.rating != null and r.rating.status == 'SUBMITTED'}"
+                  th:action="@{/team/scoring/{id}(id=${r.employee.id})}" method="post" class="score-form">
+              <select name="workScore" required aria-label="Work score">
+                <option value="">Score</option>
+                <option th:each="n : ${#numbers.sequence(10, 1, -1)}" th:value="${n}" th:text="${n}"
+                        th:selected="${r.rating != null and r.rating.workScore == n}">10</option>
+              </select>
+              <input type="text" name="remark" maxlength="1000" placeholder="Remark about their work"
+                     th:value="${r.rating != null ? r.rating.remark : ''}">
+              <button type="submit" class="btn btn-outline btn-sm">Save</button>
+            </form>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(rows)}"><td colspan="4" class="muted" style="text-align:center; padding:20px;">No one reports to you yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

@@ -30,8 +30,10 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-flyway</artifactId></dependency>
     <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-mysql</artifactId></dependency>
     <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId><scope>runtime</scope></dependency>
-    <!-- Reading and writing Excel files -->
+    <!-- Reading and writing Excel & Word files -->
     <dependency><groupId>org.apache.poi</groupId><artifactId>poi-ooxml</artifactId><version>5.4.1</version></dependency>
+    <!-- Extracting text from uploaded PDF SOP manuals -->
+    <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.4</version></dependency>
     <!-- Provided by the external Apache Tomcat 11 when deployed as a WAR -->
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-tomcat-runtime</artifactId><scope>provided</scope></dependency>
     <!-- Tests -->

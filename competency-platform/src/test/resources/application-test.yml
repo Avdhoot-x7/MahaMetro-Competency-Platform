@@ -6,3 +6,14 @@ spring:
   jpa:
     hibernate:
       ddl-auto: none
+  task:
+    scheduling:
+      enabled: false
+app:
+  content-key: 2VNMYON0C2ald90LJ6K+4aq1I4j05K5COOMtExHEIZU=
+  paper:
+    enforce-variant-depth: false   # VariantDepthGateTest switches it on
+  scheduling:
+    enabled: false
+  review:
+    multi-stage: false   # older tests approve in one step; ReviewPipelinePhase3Test switches routes on

@@ -3,117 +3,169 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in - Maha Metro Competency Assessment</title>
+  <title>Sign in - Maha Metro Competency Portal</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
-    body {
-      background: radial-gradient(circle at 15% 15%, #eff6ff 0%, #f1f5f9 100%);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .login-container {
-      width: 100%;
-      max-width: 480px;
-      margin: 0 auto;
-    }
-    .brand-header {
-      text-align: center;
-      margin-bottom: 24px;
-    }
-    .brand-logo-large {
-      width: 56px;
-      height: 56px;
-      background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
-      color: #fff;
-      border-radius: 14px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 28px;
-      font-weight: 800;
-      box-shadow: 0 8px 16px rgba(30, 64, 175, 0.25);
-      margin-bottom: 12px;
-    }
-    .login-card {
-      background: #ffffff;
-      padding: 36px 32px;
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow-lg);
+    body { margin:0; min-height:100vh; background:#eef2f7; }
+    .auth { min-height:100vh; display:grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+    .auth-hero { position:relative; overflow:hidden; color:#fff; padding:48px 56px; display:flex; flex-direction:column; justify-content:space-between;
+      background: radial-gradient(1200px 600px at -10% -20%, #24569e 0%, transparent 60%), linear-gradient(160deg, #0f2c59 0%, #0a1f40 70%, #081833 100%); }
+    .auth-hero .brand { display:flex; align-items:center; gap:14px; }
+    .auth-hero .brand img { width:56px; height:56px; }
+    .auth-hero .brand b { display:block; font-size:20px; letter-spacing:.06em; }
+    .auth-hero .brand small { display:block; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:#cbd5e1; }
+    .auth-hero h1 { color:#fff; font-size:34px; line-height:1.2; margin:40px 0 12px; max-width:460px; }
+    .auth-hero p.lead { color:#cbd5e1; font-size:15px; max-width:440px; margin:0 0 26px; }
+    .auth-points { list-style:none; padding:0; margin:0; display:grid; gap:10px; max-width:440px; }
+    .auth-points li { display:flex; gap:10px; align-items:flex-start; font-size:14px; color:#e2e8f0; }
+    .auth-points li::before { content:""; width:8px; height:8px; margin-top:7px; border-radius:50%; background:#f59e0b; box-shadow:0 0 0 4px rgba(245,158,11,.18); flex-shrink:0; }
+    .metro-line { position:absolute; left:0; right:0; bottom:70px; height:90px; pointer-events:none; opacity:.9; }
+    .metro-line .track { position:absolute; left:-5%; right:-5%; top:44px; height:4px; background:linear-gradient(90deg, #f59e0b, #f97316 50%, #38bdf8); border-radius:4px; }
+    .metro-line .stop { position:absolute; top:37px; width:18px; height:18px; border-radius:50%; background:#0a1f40; border:4px solid #fff; }
+    .metro-line .train { position:absolute; top:24px; left:-140px; width:120px; height:30px; border-radius:16px 16px 6px 6px; background:#fff; box-shadow:0 6px 18px rgba(0,0,0,.35); animation: ride 9s linear infinite; }
+    .metro-line .train::before { content:""; position:absolute; left:10px; right:10px; top:6px; height:10px; border-radius:4px; background:repeating-linear-gradient(90deg, #7dd3fc 0 16px, transparent 16px 22px); }
+    .metro-line .train::after { content:""; position:absolute; left:0; right:0; bottom:4px; height:4px; background:#f97316; }
+    @keyframes ride { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 160px)); } }
+    @media (prefers-reduced-motion: reduce) { .metro-line .train { animation:none; left:30%; } }
+    .auth-hero .foot { font-size:12px; color:#94a3b8; position:relative; }
+    .auth-main { display:flex; align-items:center; justify-content:center; padding:40px 24px; }
+    .login-card { width:100%; max-width:430px; background:#fff; border:1px solid var(--border); border-radius:14px; padding:32px; box-shadow:0 10px 30px rgba(15,23,42,.08); }
+    .login-card h2 { margin:0 0 4px; font-size:22px; }
+    .login-card .sub { margin:0 0 20px; color:var(--text-muted); font-size:13.5px; }
+    .login-card label { font-size:13px; font-weight:600; }
+    .login-card input[type=text], .login-card input[type=password] { height:44px; font-size:15px; }
+    .login-card .btn-primary { height:46px; font-size:15px; border-radius:10px; }
+    .demo-pill-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap:6px; margin-top:8px; }
+    .demo-pill { font-size:12px; padding:7px 8px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:var(--primary); font-weight:600; cursor:pointer; min-height:auto; text-align:center; }
+    .demo-pill:hover { background:var(--primary-light); border-color:var(--primary); }
+    @media (max-width: 900px) {
+      .auth { grid-template-columns: 1fr; }
+      .auth-hero { padding:22px 20px 70px; min-height:auto; }
+      .auth-hero h1 { font-size:22px; margin:18px 0 6px; }
+      .auth-hero p.lead, .auth-points { display:none; }
+      .auth-hero .foot { display:none; }
+      .metro-line { bottom:4px; transform:scale(.8); transform-origin:left bottom; }
+      .auth-main { padding:0 14px 32px; margin-top:-46px; position:relative; z-index:2; }
+      .login-card { padding:22px 18px; border-radius:12px; }
+      .req-form-grid { grid-template-columns: 1fr !important; }
     }
   </style>
 </head>
 <body>
-<div class="login-container">
-  <div class="brand-header">
-    <div class="brand-logo-large">M</div>
-    <h1 style="margin: 0; font-size: 22px; color: var(--primary);">MAHA METRO</h1>
-    <div style="font-size: 13px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.5px;">Competency Assessment Platform</div>
-  </div>
+<div class="auth">
+  <section class="auth-hero" aria-label="About the portal">
+    <div>
+      <div class="brand">
+        <img th:src="@{/images/logo.svg}" alt="Maha Metro logo">
+        <div><b>MAHA METRO</b><small>Competency &amp; Evaluation Portal</small></div>
+      </div>
+      <h1>Know your skills. Grow with every journey.</h1>
+      <p class="lead">One place for assessments, practice, results and development plans across every Maha Metro department.</p>
+      <ul class="auth-points">
+        <li>Take the tests your role needs, with time left shown clearly</li>
+        <li>Practise any competency at your own pace</li>
+        <li>See your results and what to improve next</li>
+      </ul>
+    </div>
+    <div class="metro-line" aria-hidden="true">
+      <div class="track"></div>
+      <span class="stop" style="left:12%"></span><span class="stop" style="left:38%"></span>
+      <span class="stop" style="left:64%"></span><span class="stop" style="left:88%"></span>
+      <div class="train"></div>
+    </div>
+    <div class="foot">Maharashtra Metro Rail Corporation Limited</div>
+  </section>
 
-  <main class="login-card">
-    <h2 style="margin: 0 0 16px; font-size: 18px; color: var(--text-main);">Sign In to Portal</h2>
+  <main class="auth-main">
+  <div class="login-card">
+    <h2>Sign in</h2>
+    <p class="sub">Use your Staff / Employee ID and password.</p>
 
-    <p class="msg error" th:if="${param.error}">Invalid Employee ID or password. Accounts lock for 15 minutes after 5 consecutive failed attempts.</p>
-    <p class="msg" th:if="${param.logout}">You have been signed out safely.</p>
+    <div th:if="${param.error}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;">
+      Invalid Staff ID or password, or account temporarily locked after repeated failures. Use the Request Support section below if locked out.
+    </div>
+    <div th:if="${param.rateLimited}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;">
+      Too many sign-in attempts from your address or ID. Please wait 15 minutes before retrying.
+    </div>
+    <div th:if="${param.logout}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;">
+      You have been signed out safely.
+    </div>
+    <div th:if="${param.reqSubmitted}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;">
+      Your access / unlock / password reset request has been submitted to the System Administrator for approval.
+    </div>
+    <div th:if="${reqError}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${reqError}">Request error</div>
 
     <form th:action="@{/login}" method="post">
-      <label for="username">Employee ID / SAP Personnel No.</label>
-      <input id="username" name="username" type="text" autocomplete="username" placeholder="e.g. DEMO-CELL" required autofocus>
+      <label for="username">Staff / Employee ID</label>
+      <input id="username" name="username" type="text" required autofocus autocomplete="username" placeholder="e.g. EMP-001 or DEMO-EMP1">
 
       <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password">
 
-      <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 20px; padding: 11px;">Sign In</button>
+      <button type="submit" class="btn btn-primary" style="width:100%; margin-top:18px;">Sign In to Portal</button>
     </form>
 
-    <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border);">
-      <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
-        Demo Reviewer Quick-Fill
-      </div>
-      <p style="font-size: 12px; color: var(--text-muted); margin: 4px 0 10px;">Click any role to autofill login credentials:</p>
-      
-      <div class="quick-login-grid">
-        <button type="button" class="quick-login-pill" onclick="fillCreds('ADMIN', 'Admin@12345')">
-          <span style="display:block; font-weight:700; color:var(--primary);">ADMIN</span>
-          <span style="font-size:10.5px; color:#64748b;">Administrator</span>
-        </button>
-        <button type="button" class="quick-login-pill" onclick="fillCreds('DEMO-CELL', 'Demo@2027')">
-          <span style="display:block; font-weight:700; color:var(--ai-purple);">DEMO-CELL</span>
-          <span style="font-size:10.5px; color:#64748b;">Assessment Cell</span>
-        </button>
-        <button type="button" class="quick-login-pill" onclick="fillCreds('DEMO-EMP1', 'Demo@2027')">
-          <span style="display:block; font-weight:700; color:var(--success);">DEMO-EMP1</span>
-          <span style="font-size:10.5px; color:#64748b;">Candidate</span>
-        </button>
-        <button type="button" class="quick-login-pill" onclick="fillCreds('DEMO-SME', 'Demo@2027')">
-          <span style="display:block; font-weight:700; color:var(--warning);">DEMO-SME</span>
-          <span style="font-size:10.5px; color:#64748b;">Subject Expert</span>
-        </button>
-        <button type="button" class="quick-login-pill" onclick="fillCreds('DEMO-PROC', 'Demo@2027')">
-          <span style="display:block; font-weight:700; color:var(--danger);">DEMO-PROC</span>
-          <span style="font-size:10.5px; color:#64748b;">Proctor</span>
-        </button>
-        <button type="button" class="quick-login-pill" onclick="fillCreds('DEMO-PROG', 'Demo@2027')">
-          <span style="display:block; font-weight:700; color:#3b82f6;">DEMO-PROG</span>
-          <span style="font-size:10.5px; color:#64748b;">Coordinator</span>
-        </button>
+    <!-- Development Quick-Fill Accounts (shown strictly when app.demo-data=true) -->
+    <div th:if="${demoDataEnabled}" style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border);">
+      <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Verification / Role Quick-Fill (Dev Sandbox)</div>
+      <div class="demo-pill-grid">
+        <button type="button" class="demo-pill" data-demo-emp="DEMO-EMP1" data-demo-pass="Demo@2027">L1 Candidate (SC)</button>
+        <button type="button" class="demo-pill" data-demo-emp="DEMO-EMP2" data-demo-pass="Demo@2027">L1 Candidate (TO)</button>
+        <button type="button" class="demo-pill" data-demo-emp="DEMO-SUP" data-demo-pass="Demo@2027">L2 Supervisor</button>
+        <button type="button" class="demo-pill" data-demo-emp="DEMO-HOD" data-demo-pass="Demo@2027">L3 Dept HOD</button>
+        <button type="button" class="demo-pill" data-demo-emp="DEMO-MGT" data-demo-pass="Demo@2027">L4 Executive</button>
+        <button type="button" class="demo-pill" data-demo-emp="DEMO-CELL" data-demo-pass="Demo@2027">Assessment Cell</button>
+        <button type="button" class="demo-pill" data-demo-emp="DEMO-PROG" data-demo-pass="Demo@2027">Q-Programmer</button>
+        <button type="button" class="demo-pill" data-demo-emp="DEMO-PROC" data-demo-pass="Demo@2027">Proctor</button>
+        <button type="button" class="demo-pill" data-demo-emp="DEMO-SME" data-demo-pass="Demo@2027">Subject Expert</button>
+        <button type="button" class="demo-pill" style="background:#eef2ff; border-color:#c7d2fe; color:#312e81;" data-demo-emp="ADMIN" data-demo-pass="Admin@12345">System Admin</button>
+        <button type="button" class="demo-pill" style="background:#0f172a; border-color:#0f172a; color:#fde68a;" data-demo-emp="DEMO-SUPER" data-demo-pass="Demo@2027">Super Admin</button>
       </div>
     </div>
+
+    <!-- Self-Service Access / Unlock / Password Reset Drawer -->
+    <details class="collapsible-drawer" style="margin-top:18px;">
+      <summary>
+        <span>Need New Access, Account Unlock, or Password Reset?</span>
+        <span style="font-size:12px; color:var(--text-muted);">&darr; Open Form</span>
+      </summary>
+      <div class="collapsible-body">
+        <form th:action="@{/access-requests/submit}" method="post">
+          <label for="reqType" style="margin-top:0;">Request Category</label>
+          <select id="reqType" name="requestType" required>
+            <option value="UNLOCK_ACCOUNT">Unlock Locked Account</option>
+            <option value="PASSWORD_RESET">Forgot Password / Reset Request</option>
+            <option value="NEW_ACCOUNT">New Staff Portal Onboarding Request</option>
+          </select>
+
+          <label for="reqEmpId">SAP / Staff Employee ID</label>
+          <input id="reqEmpId" name="empId" type="text" required placeholder="e.g. EMP-042">
+
+          <label for="reqName">Full Name</label>
+          <input id="reqName" name="requesterName" type="text" required placeholder="Full official name">
+
+          <div class="req-form-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div>
+              <label for="reqDept">Department</label>
+              <input id="reqDept" name="department" type="text" placeholder="e.g. Operations">
+            </div>
+            <div>
+              <label for="reqEmail">Official Email / Phone</label>
+              <input id="reqEmail" name="email" type="text" placeholder="email@mahametro.org">
+            </div>
+          </div>
+
+          <label for="reqReason">Details / Justification</label>
+          <textarea id="reqReason" name="reason" rows="2" required placeholder="Explain account lockout, password issue, or onboarding role..."></textarea>
+
+          <button type="submit" class="btn btn-accent btn-sm" style="margin-top:12px; width:100%;">Submit Request to Administrator</button>
+        </form>
+      </div>
+    </details>
+  </div>
   </main>
 </div>
 
-<script>
-  function fillCreds(username, password) {
-    document.getElementById('username').value = username;
-    document.getElementById('password').value = password;
-    const btn = document.querySelector('button[type="submit"]');
-    btn.style.boxShadow = '0 0 0 3px rgba(30, 64, 175, 0.4)';
-    setTimeout(() => { btn.style.boxShadow = ''; }, 600);
-  }
-</script>
+<script th:src="@{/js/login.js}" defer></script>
 </body>
 </html>

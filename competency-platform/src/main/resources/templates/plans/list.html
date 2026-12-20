@@ -3,109 +3,225 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Individual Development Plans - Maha Metro</title>
+  <title>Individual Development Plan (IDP) - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .idp-select-box {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin: 16px 0 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .idp-topic-panel {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-top: 4px solid var(--primary);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .idp-stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .idp-stat-tile {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      text-align: center;
+    }
+  </style>
 </head>
 <body>
-
-<!-- Global Top Navigation Header -->
-<header class="top-nav">
-  <a th:href="@{/}" class="top-nav-brand">
-    <div class="brand-icon">M</div>
-    <div>
-      <div class="brand-title">MAHA METRO</div>
-      <div class="brand-subtitle">Competency Assessment Platform</div>
-    </div>
-  </a>
-
-  <nav class="top-nav-links">
-    <a th:href="@{/}" class="top-nav-link">Home</a>
-    <a th:href="@{/practice}" class="top-nav-link">Practice Drills</a>
-    <a th:href="@{/delivery}" class="top-nav-link">Assessments</a>
-    <a th:href="@{/me}" class="top-nav-link">My Heat Map</a>
-    <a th:href="@{/plans}" class="top-nav-link active">My IDP</a>
-    <a th:href="@{/profile}" class="top-nav-link">My Profile</a>
-  </nav>
-
-  <div class="top-nav-user" th:if="${(currentUser != null ? currentUser : employee) != null}">
-    <a th:href="@{/}" class="btn btn-outline btn-sm" style="text-decoration:none; margin-right:8px;">&larr; Back to Candidate Hub</a>
-    <a th:href="@{/profile}" class="user-pill" style="text-decoration:none; color:inherit; cursor:pointer;" title="Click to view &amp; edit profile">
-      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
-      <b th:text="${(currentUser != null ? currentUser : employee).nameEn}">User Name</b>
-      <span style="color:#64748b;" th:text="'(' + ${(currentUser != null ? currentUser : employee).empId} + ')'">ID</span>
-    </a>
-    <form th:action="@{/logout}" method="post" style="margin: 0;">
-      <button type="submit" class="btn btn-outline btn-sm">Sign out</button>
-    </form>
-  </div>
-</header>
+<header th:replace="~{fragments/navbar :: navbar('plans')}"></header>
 
 <main class="card wide">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-    <p style="margin:0;"><a th:href="@{/}">&larr; Home / Candidate Hub</a> &middot; <a th:href="@{/me}">My Result Heat Map</a></p>
-    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Candidate Hub</a>
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+    <div>
+      <h1 style="margin:0 0 4px;">Individual Development Plan (IDP)</h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);"
+         th:text="${candidateMode ? 'Select a topic needing improvement to inspect scores, study materials, and missed questions.' : 'Manage employee development plans across operational teams.'}">IDP Overview</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/me}" th:if="${candidateMode}" class="btn btn-outline btn-sm">Your Result</a>
+      <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+    </div>
   </div>
 
-  <h1>🎯 Individual Development Plans (IDP)</h1>
-  <p>Targeted training interventions prescribed automatically from assessed competency gaps.</p>
+  <!-- CANDIDATE VIEW: Red / Gap Topic Dropdown + Score Card + Link to Topic Study Plan -->
+  <th:block th:if="${candidateMode == true}">
+    <div th:if="${#lists.isEmpty(gapItems)}" style="margin-top:20px; padding:26px; text-align:center; background:#f0fdf4; border:1.5px solid #86efac; border-radius:var(--radius-md);">
+      <h2 style="margin:0 0 6px; font-size:18px; color:#166534;">All Topics Meet Operational Standards</h2>
+      <p style="margin:0 0 14px; font-size:13.5px; color:#15803d;">No pending development gaps were found in your current assessment profile.</p>
+      <a th:href="@{/plans/{id}(id=${activePlan.id})}" class="btn btn-primary btn-sm">View Full Plan Record</a>
+    </div>
 
-  <p class="row">
-    <span>Filter by status:</span>
-    <a th:href="@{/plans(status='all')}" th:style="${selectedStatus == 'all' ? 'font-weight:bold;text-decoration:underline;' : ''}">All</a> &middot;
-    <a th:href="@{/plans(status='proposed')}" th:style="${selectedStatus == 'proposed' ? 'font-weight:bold;text-decoration:underline;' : ''}">Proposed (awaiting confirmation)</a> &middot;
-    <a th:href="@{/plans(status='confirmed')}" th:style="${selectedStatus == 'confirmed' ? 'font-weight:bold;text-decoration:underline;' : ''}">Confirmed</a>
-  </p>
+    <th:block th:if="${!#lists.isEmpty(gapItems)}">
+      <div class="idp-select-box">
+        <div>
+          <b style="font-size:15px; color:var(--text-main);">Select Topic to Improve</b>
+          <div style="font-size:12.5px; color:var(--text-muted);">Choose any topic below to view its score, study guides, links, and wrong answers</div>
+        </div>
+        <div style="flex:1 1 260px; max-width:100%;">
+          <select id="idpTopicSelect" class="form-control" style="width:100%; font-weight:600; padding:9px 12px; margin:0;">
+            <option th:each="it : ${gapItems}"
+                    th:value="${it.competencyCode}"
+                    th:selected="${it.competencyCode == initialComp}"
+                    th:text="${it.competencyCode + ' - ' + (competencies.containsKey(it.competencyCode) ? competencies.get(it.competencyCode).nameEn : it.competencyCode) + ' (' + it.score + '%)'}">
+              C01 - Safety Culture (50%)
+            </option>
+          </select>
+        </div>
+      </div>
 
-  <p th:if="${#lists.isEmpty(plans)}">No development plans found for this filter.</p>
+      <div id="idpTopicCards">
+        <div th:each="it : ${gapItems}"
+             class="idp-topic-panel"
+             th:attr="data-comp-code=${it.competencyCode}"
+             th:style="${it.competencyCode == initialComp ? 'display:block;' : 'display:none;'}">
 
-  <table th:if="${!#lists.isEmpty(plans)}">
-    <thead>
-      <tr>
-        <th>Staff</th>
-        <th>Department</th>
-        <th>Cycle</th>
-        <th>Readiness</th>
-        <th>Items</th>
-        <th>Safety Gates</th>
-        <th>Status</th>
-        <th>Created</th>
-        <th>Action</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr th:each="p : ${plans}">
-        <td>
-          <b th:text="${employees.get(p.id).nameEn}">Name</b>
-          <div class="meta" style="font-size:12px;color:#666;" th:text="${employees.get(p.id).empId}">ID</div>
-        </td>
-        <td>
-          <span th:text="${employees.get(p.id).department}">Dept</span>
-          <div class="meta" style="font-size:12px;color:#666;" th:text="${employees.get(p.id).designation}">Desig</div>
-        </td>
-        <td th:text="${p.cycle}">baseline</td>
-        <td>
-          <span class="badge" th:classappend="${#strings.toLowerCase(p.readiness)}" th:text="${p.readiness}">Red</span>
-        </td>
-        <td th:text="${totalItemMap.get(p.id)}">0</td>
-        <td>
-          <span th:if="${safetyGateMap.get(p.id) > 0}" class="badge safety-gate" th:text="${safetyGateMap.get(p.id)}">1</span>
-          <span th:if="${safetyGateMap.get(p.id) == 0}">0</span>
-        </td>
-        <td>
-          <span class="badge" th:classappend="${p.status == 'confirmed' ? 'green' : 'amber'}" th:text="${#strings.toUpperCase(p.status)}">PROPOSED</span>
-        </td>
-        <td th:text="${#temporals.format(p.createdAt, 'yyyy-MM-dd')}">2026-11-17</td>
-        <td>
-          <a th:href="@{/plans/{id}(id=${p.id})}" class="btn btn-outline btn-sm">View Plan &rarr;</a>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+            <div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+                <span class="badge blue" th:text="${it.competencyCode}">C01</span>
+                <span class="badge"
+                      th:classappend="${it.gapType == 'safety' ? 'red' : (it.gapType == 'major' ? 'amber' : 'blue')}"
+                      th:text="${it.gapType == 'safety' ? 'Safety Priority (30 Days)' : (it.gapType == 'major' ? 'High Priority (60 Days)' : (it.gapType == 'behavioural' ? 'Behavioral Focus (90 Days)' : 'Development Topic (90 Days)'))}">Priority</span>
+                <span class="badge" th:text="${activePlan.status == 'confirmed' ? 'Approved Plan' : 'Active Study Plan'}">Active Study Plan</span>
+              </div>
+              <h2 style="margin:0; font-size:19px; color:var(--primary);"
+                  th:text="${competencies.containsKey(it.competencyCode) ? competencies.get(it.competencyCode).nameEn : it.competencyCode}">
+                Topic Name
+              </h2>
+              <div th:if="${competencies.containsKey(it.competencyCode) and !#strings.isEmpty(competencies.get(it.competencyCode).nameMr)}"
+                   style="font-size:14px; color:#1e293b; font-weight:700; margin-top:4px;"
+                   th:text="${competencies.get(it.competencyCode).nameMr}">
+                Marathi Name
+              </div>
+            </div>
+            <div th:if="${it.targetDate != null}" style="font-size:12.5px; color:var(--text-muted);">
+              Target Completion: <b style="color:var(--text-main);" th:text="${#temporals.format(it.targetDate, 'yyyy-MM-dd')}">Date</b>
+            </div>
+          </div>
+
+          <div class="idp-stat-row">
+            <div class="idp-stat-tile">
+              <div style="font-size:12px; color:#475569; font-weight:600;">Topic Score</div>
+              <div style="font-size:22px; font-weight:800; color:#0f172a; margin-top:4px;" th:text="${it.score} + '%'">50%</div>
+            </div>
+            <div class="idp-stat-tile">
+              <div style="font-size:12px; color:#475569; font-weight:600;">Current vs Required</div>
+              <div style="font-size:20px; font-weight:800; color:#0f172a; margin-top:4px;"
+                   th:text="'L' + ${it.attainedLevel} + ' / L' + ${it.requiredLevel}">L1 / L3</div>
+            </div>
+            <div class="idp-stat-tile">
+              <div style="font-size:12px; color:#475569; font-weight:600;">Missed Questions</div>
+              <div style="font-size:22px; font-weight:800; color:#0f172a; margin-top:4px;"
+                   th:text="${wrongCounts.getOrDefault(it.competencyCode, 0)}">0</div>
+            </div>
+            <div class="idp-stat-tile">
+              <div style="font-size:12px; color:#475569; font-weight:600;">Study Materials</div>
+              <div style="font-size:22px; font-weight:800; color:#0f172a; margin-top:4px;"
+                   th:text="${resourceCounts.getOrDefault(it.competencyCode, 0)}">1</div>
+            </div>
+          </div>
+
+          <div th:if="${interventions != null and it.interventionId != null and interventions.containsKey(it.interventionId)}"
+               style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:var(--radius-md); padding:12px 14px; margin-bottom:16px;">
+            <div style="font-size:12px; font-weight:700; color:var(--primary); text-transform:uppercase;">Recommended Training Module</div>
+            <div style="font-size:14.5px; font-weight:700; color:#0f172a; margin-top:4px;"
+                 th:text="${interventions.get(it.interventionId).titleEn}">Course Title</div>
+            <div th:if="${!#strings.isEmpty(interventions.get(it.interventionId).titleMr)}"
+                 style="font-size:13px; color:#1e293b; font-weight:700; margin-top:3px;"
+                 th:text="${interventions.get(it.interventionId).titleMr}">Marathi</div>
+            <div style="font-size:12.5px; color:var(--text-muted); margin-top:4px;">
+              Provider: <b th:text="${interventions.get(it.interventionId).provider}">CoE</b> &middot;
+              Mode: <b th:text="${interventions.get(it.interventionId).mode}">Classroom</b> &middot;
+              Duration: <b th:text="${interventions.get(it.interventionId).durationHours}">8</b> hours
+            </div>
+          </div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <a th:href="@{/plans/{id}(id=${activePlan.id}, comp=${it.competencyCode})}" class="btn btn-primary">
+              Open Study Materials, Links &amp; Wrong Questions &rarr;
+            </a>
+            <a th:href="@{/plans/{id}(id=${activePlan.id})}" class="btn btn-outline">
+              View All Topics in Plan
+            </a>
+          </div>
+        </div>
+      </div>
+    </th:block>
+  </th:block>
+
+  <!-- SUPERVISOR / HOD / CELL TABLE VIEW -->
+  <th:block th:if="${candidateMode != true}">
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0;">
+      <a th:href="@{/plans(status='all')}" class="btn btn-sm" th:classappend="${selectedStatus == 'all' ? 'btn-primary' : 'btn-outline'}">All Plans</a>
+      <a th:href="@{/plans(status='proposed')}" class="btn btn-sm" th:classappend="${selectedStatus == 'proposed' ? 'btn-primary' : 'btn-outline'}">Proposed</a>
+      <a th:href="@{/plans(status='confirmed')}" class="btn btn-sm" th:classappend="${selectedStatus == 'confirmed' ? 'btn-primary' : 'btn-outline'}">Confirmed</a>
+      <a th:href="@{/plans(status='closed')}" class="btn btn-sm" th:classappend="${selectedStatus == 'closed' ? 'btn-primary' : 'btn-outline'}">Closed</a>
+    </div>
+
+    <div th:if="${#lists.isEmpty(plans)}" style="padding: 24px; background: #f8fafc; border-radius: var(--radius-md); text-align: center; color: #64748b; border: 1px solid var(--border);">
+      No Individual Development Plans found matching your filter.
+    </div>
+
+    <div class="table-responsive" th:if="${!#lists.isEmpty(plans)}">
+      <table>
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Department</th>
+            <th>Readiness</th>
+            <th>Score Index</th>
+            <th>Items</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="p : ${plans}">
+            <td>
+              <b th:text="${employees.get(p.id).nameEn}">Employee</b>
+              <div style="font-size: 12px; color: #64748b;">
+                <span th:text="${employees.get(p.id).empId}">EMP</span> &middot;
+                <span th:text="${employees.get(p.id).designation}">Role</span>
+              </div>
+            </td>
+            <td th:text="${employees.get(p.id).department}">Ops</td>
+            <td>
+              <span class="badge" th:classappend="${#strings.toLowerCase(p.readiness)}" th:text="${p.readiness}">Red</span>
+            </td>
+            <td><b th:text="${p.competencyIndex} + '%'">72%</b></td>
+            <td>
+              <span th:text="${totalItemMap.getOrDefault(p.id, 0)} + ' topics'">5 topics</span>
+              <span th:if="${safetyGateMap.getOrDefault(p.id, 0) > 0}" class="badge red" style="margin-left: 4px; font-size: 11px;"
+                    th:text="${safetyGateMap.get(p.id)} + ' safety'">1 safety</span>
+            </td>
+            <td>
+              <span class="badge" th:classappend="${p.status == 'confirmed' ? 'green' : 'amber'}" th:text="${p.status}">proposed</span>
+            </td>
+            <td>
+              <a th:href="@{/plans/{id}(id=${p.id})}" class="btn btn-primary btn-sm">Open Plan &rarr;</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
 </main>
 
-<footer style="text-align:center; padding:24px; color:var(--text-muted); font-size:12.5px;">
-  &copy; 2026 Maharashtra Metro Rail Corporation Limited (Maha Metro) &middot; Competency Assessment &amp; Learning Platform
-</footer>
-
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/idp.js}" defer></script>
 </body>
 </html>

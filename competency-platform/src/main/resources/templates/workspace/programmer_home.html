@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Programmer Authoring Console - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('home')}"></header>
+
+<main class="card wide">
+  <div class="workspace-banner sme">
+    <div>
+      <span class="workspace-role-chip" style="background:#e0e7ff; color:#1e40af;">Question Authoring &amp; AI BYOK Workbench</span>
+      <h1 style="margin:0 0 4px; font-size:21px;">Welcome, <span th:text="${employee.nameEn}">Question Programmer</span></h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        <span th:text="${employee.designation}">Programmer</span> &middot; ID: <b th:text="${employee.empId}">DEMO-PROG</b>
+        &middot; Concurrent Section Lock, Resource Ingestion, Weakness Loop &amp; SME Return Loop
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/questions/workspace}" class="btn btn-primary btn-sm">Choose / Manage Section</a>
+      <a th:href="@{/questions/studio}" class="btn btn-accent btn-sm">Open AI BYOK Studio</a>
+      <a th:href="@{/questions/upload}" class="btn btn-outline btn-sm">Upload Excel (.xlsx)</a>
+      <a th:href="@{/questions/weaknesses}" class="btn btn-outline btn-sm">Weakness Loop (<span th:text="${weaknessCount}">0</span>)</a>
+    </div>
+  </div>
+
+  <!-- Active Claimed Section Callout -->
+  <div th:if="${myLock != null}" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 16px; border-radius:var(--radius-md); background:#f0f9ff; border:1px solid #0284c7; margin-bottom:16px;">
+    <div>
+      <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:#0369a1;">Your Currently Claimed Section (Exclusive Lock Active)</div>
+      <div style="font-size:16px; font-weight:700; margin-top:2px;" th:text="${sectionMap.containsKey(myLock.sectionKey) ? sectionMap.get(myLock.sectionKey).titleEn() : myLock.sectionKey}">Section</div>
+      <div style="font-size:12.5px; color:var(--text-muted);">Hidden from peer programmers while you edit &amp; generate items. Release when moving to another section.</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/questions/studio(sectionKey=${myLock.sectionKey})}" class="btn btn-accent btn-sm">Generate in BYOK Studio &rarr;</a>
+      <a th:href="@{/questions/section/{sec}(sec=${myLock.sectionKey})}" class="btn btn-primary btn-sm">Open 200-Item Section Bank</a>
+      <form th:action="@{/questions/workspace/release}" method="post" style="margin:0;">
+        <input type="hidden" name="sectionKey" th:value="${myLock.sectionKey}">
+        <input type="hidden" name="returnTo" value="/questions/workspace">
+        <button type="submit" class="btn btn-outline btn-sm">Leave / Release Section</button>
+      </form>
+    </div>
+  </div>
+
+  <div th:if="${myLock == null}" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 16px; border-radius:var(--radius-md); background:#fffbeb; border:1px solid #f59e0b; margin-bottom:16px;">
+    <div>
+      <strong style="color:#92400e;">No Active Section Claimed Yet</strong>
+      <div style="font-size:13px; color:#78350f;">Choose an available operational section to start authoring concurrently without colliding with peer programmers.</div>
+    </div>
+    <a th:href="@{/questions/workspace}" class="btn btn-primary btn-sm">Pick Available Section &rarr;</a>
+  </div>
+
+  <!-- Clickable Status Numbers (clicking opens filtered Question Bank immediately) -->
+  <h2 style="margin:6px 0 8px; font-size:16px;">Question Status Summary (Click Any Metric to Open Filtered Bank)</h2>
+  <div class="kpi-grid">
+    <a th:href="@{/questions(status='APPROVED')}" class="stat-card green" style="text-decoration:none; color:inherit;">
+      <div class="stat-label">Approved Questions</div>
+      <div class="stat-value" th:text="${approvedCount}">0</div>
+      <div class="stat-desc">Mine: <b th:text="${myApprovedCount}">0</b> &middot; Click to view approved bank &rarr;</div>
+    </a>
+    <a th:href="@{/questions(status='SUBMITTED')}" class="stat-card amber" style="text-decoration:none; color:inherit;">
+      <div class="stat-label">Pending for Approval</div>
+      <div class="stat-value" th:text="${submittedCount}">0</div>
+      <div class="stat-desc">Mine: <b th:text="${mySubmittedCount}">0</b> &middot; Waiting SME validation &rarr;</div>
+    </a>
+    <a th:href="@{/questions(status='CHANGES_REQUESTED')}" class="stat-card orange" style="text-decoration:none; color:inherit;">
+      <div class="stat-label">Sent Back with Comments</div>
+      <div class="stat-value" style="color:#b45309;" th:text="${changesRequestedCount}">0</div>
+      <div class="stat-desc">Mine: <b th:text="${myChangesRequestedCount}">0</b> &middot; Click to edit &amp; resubmit &rarr;</div>
+    </a>
+    <a th:href="@{/questions(status='DRAFT')}" class="stat-card" style="text-decoration:none; color:inherit;">
+      <div class="stat-label">Drafts (Not Sent for Approval)</div>
+      <div class="stat-value" th:text="${draftCount}">0</div>
+      <div class="stat-desc">Mine: <b th:text="${myDraftCount}">0</b> &middot; Saved AI/manual drafts &rarr;</div>
+    </a>
+    <a th:href="@{/questions(status='REJECTED')}" class="stat-card" style="text-decoration:none; color:inherit; border-left-color:var(--danger);">
+      <div class="stat-label">Completely Rejected</div>
+      <div class="stat-value" style="color:var(--danger);" th:text="${rejectedCount}">0</div>
+      <div class="stat-desc">Click to inspect SME rejection reasons &rarr;</div>
+    </a>
+  </div>
+
+  <!-- Quick Links for Resources & Weakness Loop -->
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin:16px 0;">
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:14px;">
+      <h3 style="margin:0 0 4px; font-size:15px;">SOP Resource Library (<span th:text="${resourceCount}">0</span> Files)</h3>
+      <p style="margin:0 0 10px; font-size:13px; color:var(--text-muted);">Upload PDF, DOCX, XLSX, or TXT SOP manuals and generate questions in 1 click or custom Studio preview.</p>
+      <a th:href="@{/questions/studio#resource-panel}" class="btn btn-outline btn-sm">Upload / Generate from Resources &rarr;</a>
+    </div>
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:14px;">
+      <h3 style="margin:0 0 4px; font-size:15px;">Wrong-Answer Weakness Loop (<span th:text="${weaknessCount}">0</span> Patterns)</h3>
+      <p style="margin:0 0 10px; font-size:13px; color:var(--text-muted);">Inspect employee recurring wrong options and synthesize harder, trap-aware near-miss questions automatically.</p>
+      <a th:href="@{/questions/weaknesses}" class="btn btn-outline btn-sm">Inspect Weakness Loop &rarr;</a>
+    </div>
+  </div>
+
+  <!-- Returned / Sent Back Items Requiring Programmer Edits -->
+  <div style="margin-top:16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <h2 style="margin:0; font-size:16px;">Items Sent Back by SME (Edit &amp; Resubmit Queue)</h2>
+      <a th:href="@{/questions(status='CHANGES_REQUESTED')}" class="btn btn-outline btn-sm">Open Full Sent-Back Queue &rarr;</a>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr><th>Code</th><th>Section</th><th>Comp</th><th>Question Stem</th><th>SME Revision Comment</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="q : ${recentReturned}">
+            <td><b th:text="${q.code}" style="font-family:monospace;">CODE</b></td>
+            <td th:text="${q.topicNo}">section</td>
+            <td><span class="badge blue" th:text="${q.competencyCode}">C01</span></td>
+            <td th:text="${@questionSeal.isSealed(q) ? 'Sealed exam item' : #strings.abbreviate(q.stemEn, 70)}">Stem</td>
+            <td style="color:#b45309; font-weight:500;" th:text="${q.reviewComment}">Comment</td>
+            <td><a th:href="@{/questions/{id}/edit(id=${q.id})}" class="btn btn-primary btn-sm">Edit &amp; Resubmit</a></td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(recentReturned)}">
+            <td colspan="6" style="text-align:center; color:var(--text-muted); padding:16px;">No items currently sent back by SME for changes.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

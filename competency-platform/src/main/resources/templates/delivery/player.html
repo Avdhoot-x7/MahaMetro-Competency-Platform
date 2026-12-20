@@ -2,229 +2,573 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Assessment Test Player - Maha Metro</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+  <meta name="_csrf" th:content="${_csrf != null ? _csrf.token : ''}">
+  <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
+  <title>Assessment Exam Player - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
-    .player-header { display:flex; justify-content:space-between; align-items:center; background:#0d47a1; color:#fff; padding:12px 20px; border-radius:6px; margin-bottom:16px; }
-    .timer-badge { font-size:18px; font-weight:bold; background:#d32f2f; padding:6px 14px; border-radius:20px; }
-    .palette { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
-    .palette-btn { width:36px; height:36px; border:1px solid #ccc; border-radius:4px; display:flex; align-items:center; justify-content:center; text-decoration:none; font-weight:bold; color:#333; background:#f0f0f0; }
-    .palette-btn.current { border:2px solid #0d47a1; background:#bbdefb; }
-    .palette-btn.answered { background:#2e7d32; color:#fff; border-color:#1b5e20; }
-    .option-row { margin:10px 0; padding:10px 14px; border:1px solid #ddd; border-radius:4px; display:flex; align-items:center; cursor:pointer; }
-    .option-row:hover { background:#f5f5f5; }
-    .option-row input { margin-right:12px; cursor:pointer; }
+    body { background: #f1f5f9; }
+    .exam-shell { max-width: 1080px; margin: 16px auto; padding: 0 12px 48px; }
+    .exam-top-bar {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .exam-timer {
+      font-size: 20px;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 6px;
+      background: #f0f4f8;
+      color: var(--primary);
+      border: 1px solid #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+    .exam-timer.urgent { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
+    .palette-bar {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .pal-btn {
+      min-width: 36px;
+      height: 36px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text-main);
+      font-weight: 600;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .pal-btn.answered { background: #f0fdf4; border-color: #16a34a; color: #166534; }
+    .pal-btn.marked-review { background: #fffbeb; border-color: #d97706; color: #b45309; box-shadow: inset 0 0 0 1px #f59e0b; }
+    .pal-btn.current { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+    .question-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .opt-card {
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 12px;
+      padding: 12px 16px;
+      margin: 10px 0;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      background: #ffffff;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .opt-card:hover { background: var(--primary-light); border-color: #94a3b8; }
+    .opt-card.selected, .opt-card:has(input:checked) {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .opt-card input[type="radio"], .opt-card input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 3px 0 0 0;
+      flex-shrink: 0;
+      accent-color: var(--primary);
+    }
+    .opt-card-text {
+      flex: 1 1 auto;
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text-main);
+      word-break: break-word;
+    }
+    .seq-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: #ffffff;
+      margin-bottom: 8px;
+    }
+    .cam-hud {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 6px;
+      z-index: 500;
+      box-shadow: var(--shadow-md);
+      font-size: 11px;
+      text-align: center;
+    }
+    .cam-hud video { width: 120px; height: 90px; border-radius: 4px; display: block; object-fit: cover; }
+    .exam-content-wrap { transition: filter 0.15s ease, opacity 0.15s ease; }
+    .exam-content-wrap.exam-masked {
+      filter: blur(18px);
+      opacity: 0.05;
+      pointer-events: none;
+      user-select: none;
+    }
+    .match-target-col { min-width: 200px; flex: 1; }
+    .exam-action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    @media (max-width: 640px) {
+      .exam-shell { margin: 8px auto; padding: 0 8px 40px; }
+      .exam-top-bar { padding: 10px 12px; gap: 8px; margin-bottom: 10px; }
+      .exam-timer { font-size: 15px; padding: 4px 10px; }
+      .palette-bar {
+        padding: 8px 10px;
+        margin-bottom: 10px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .pal-btn { min-width: 30px; height: 30px; font-size: 12px; flex-shrink: 0; }
+      .question-box { padding: 14px 12px; }
+      .opt-card { padding: 10px 11px; margin: 7px 0; gap: 10px; }
+      .opt-card-text { font-size: 14px; }
+      .seq-row { flex-wrap: wrap; gap: 8px; padding: 9px 10px; }
+      .match-target-col { min-width: 0; width: 100%; flex: 1 1 100%; }
+      .cam-hud { bottom: 8px; right: 8px; padding: 4px; }
+      .cam-hud video { width: 76px; height: 57px; }
+      .exam-action-bar { flex-direction: column; align-items: stretch; margin-top: 16px; padding-top: 12px; }
+      .exam-action-bar > div { width: 100%; display: flex; gap: 8px; }
+      .exam-action-bar > div .btn { flex: 1; }
+      #btnOpenSubmitModal { width: 100%; }
+    }
+    /* Phase 5: exam-hall layout */
+    .exam-top-bar { position: sticky; top: 0; z-index: 40; }
+    .cand-id { display:flex; gap:12px; align-items:center; }
+    .cand-photo { width:52px; height:52px; border-radius:8px; object-fit:cover; border:2px solid var(--primary); background:#e2e8f0; }
+    .cand-photo-empty { width:52px; height:52px; border-radius:8px; border:2px dashed #94a3b8; display:flex; align-items:center; justify-content:center; font-size:10px; color:#64748b; text-align:center; }
+    .cand-name { font-size:15px; font-weight:800; color:#0f172a; }
+    .exam-timer.warn { background:#fffbeb; color:#b45309; border-color:#fde68a; }
+    .pal-btn.visited { background:#fef2f2; border-color:#fca5a5; color:#b91c1c; }
+    .pal-btn.answered.marked-review { background:#ecfdf5; border-color:#d97706; color:#166534; box-shadow: inset 0 0 0 2px #f59e0b; }
+    .pal-legend { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--text-muted); margin-top:8px; width:100%; }
+    .pal-legend i { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:4px; border:1px solid #cbd5e1; }
+    .lang-tools { display:flex; gap:4px; align-items:center; }
+    .lang-tools button.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .exam-shell.lang-en .stem-mr, .exam-shell.lang-en .opt-mr-text { display:none !important; }
+    .exam-shell.lang-mr .stem-en-wrap, .exam-shell.lang-mr .opt-en-text { display:none !important; }
+    .exam-shell.lang-mr .stem-mr { font-size:17px; }
+    @media (min-width: 900px) {
+      .exam-shell.lang-both .stem-pair { display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
+      .exam-shell.lang-both .stem-pair .stem-mr { border-left:2px solid #e2e8f0; padding-left:16px; margin-top:0; }
+    }
+    .exam-shell.font-lg .question-box { font-size:118%; }
+    .exam-shell.font-xl .question-box { font-size:135%; }
+    .question-box { position: relative; overflow: hidden; }
+    .exam-shell.official .question-box { -webkit-user-select:none; user-select:none; }
+    .exam-shell.official .question-box textarea, .exam-shell.official .question-box input { -webkit-user-select:text; user-select:text; }
+    .watermark { position:absolute; inset:0; pointer-events:none; z-index:0; display:flex; flex-wrap:wrap; align-content:space-around; justify-content:space-around; transform: rotate(-24deg) scale(1.4); opacity:0.07; font-weight:800; font-size:15px; color:#0f172a; }
+    .watermark span { padding:22px 28px; white-space:nowrap; }
+    .question-box > *:not(.watermark) { position: relative; z-index: 1; }
+    .kbd-hint { font-size:11.5px; color:var(--text-muted); margin-top:10px; }
+    .kbd-hint kbd { border:1px solid #cbd5e1; border-bottom-width:2px; border-radius:4px; padding:0 5px; font-size:11px; background:#f8fafc; }
+    .review-list { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 12px; }
   </style>
 </head>
 <body>
-<main class="card wide">
-  <div id="tab-warning" style="display:none; background:#ffebee; border:1px solid #ef5350; color:#c62828; padding:10px 14px; margin-bottom:12px; border-radius:4px; font-weight:bold;">
-    &#x26A0; Warning: Tab switch detected! Your test session is proctored and tab switches are strictly recorded.
-  </div>
-  <div class="player-header">
-    <div>
-      <h2 th:text="${test.titleEn}" style="margin:0; font-size:20px;">Test Title</h2>
-      <small>Attempt #<span th:text="${attempt.id}"></span> &middot; Competency <span th:text="${currentItem.competencyCode}"></span></small>
+
+<div id="examContentWrap" class="exam-content-wrap">
+<div class="exam-shell" id="examShell"
+     th:classappend="${(isPracticeTest ? '' : 'official ') + (attempt.displayLang == 'MR' ? 'lang-mr' : (attempt.displayLang == 'BOTH' ? 'lang-both' : 'lang-en'))}"
+     th:attr="data-attempt-id=${attempt.id},
+              data-current-pos=${currentPos},
+              data-total-items=${totalItems},
+              data-question-id=${currentItem.attemptItem.questionId},
+              data-render-mode=${currentItem.renderMode},
+              data-saved-selected=${currentItem.attemptItem.selectedOptions},
+              data-saved-text=${currentItem.attemptItem.answeredText},
+              data-response-media-id=${currentItem.attemptItem.responseMediaId},
+              data-is-practice=${isPracticeTest},
+              data-require-fs=${requireFullscreen},
+              data-require-cam=${requireCamera},
+              data-needs-start-photo=${needsStartPhoto},
+              data-paused-seconds=${pausedSeconds},
+              data-allow-back=${allowBack},
+              data-remaining-seconds=${remainingSeconds},
+              data-answered-count=${answeredCount},
+              data-display-lang=${attempt.displayLang}">
+  <!-- Exam Control Header -->
+  <div class="exam-top-bar">
+    <div class="cand-id">
+      <img th:if="${attempt.startPhotoMediaId != null}" class="cand-photo" alt="Your photo"
+           th:src="@{/media/{id}(id=${attempt.startPhotoMediaId})}">
+      <div th:if="${attempt.startPhotoMediaId == null}" class="cand-photo-empty" th:text="${requireCamera ? 'Photo pending' : 'No photo'}">No photo</div>
+      <div>
+        <div class="cand-name" th:text="${employee.nameEn}">Candidate Name</div>
+        <div style="font-size:12px; color:var(--text-muted); font-weight:600;">
+          ID <b th:text="${employee.empId}">EMP</b>
+          &middot; <span th:text="${test != null ? test.displayCode + ' ' + test.titleEn : 'Official Competency Assessment'}">Assessment</span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:4px;">
+          <span class="badge blue" th:text="'Question ' + ${currentPos} + ' of ' + ${totalItems}">Question 1 of 20</span>
+          <span class="badge" id="answeredBadge" th:text="'Answered: ' + ${answeredCount} + '/' + ${totalItems}">Answered</span>
+          <span th:if="${!isPracticeTest}" id="proctorCounterBadge"
+                class="badge" th:classappend="${attempt.tabSwitches >= maxTabSwitches} ? ' red' : (${attempt.tabSwitches > 0} ? ' amber' : '')"
+                th:text="'Alerts: ' + ${attempt.tabSwitches} + ' of ' + ${maxTabSwitches}">Alerts: 0 of 3</span>
+        </div>
+      </div>
     </div>
-    <div class="timer-badge">
-      &#x23F1; Time Left: <span id="time-display">--:--</span>
+
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <div class="lang-tools" role="group" aria-label="Question language">
+        <button type="button" class="btn btn-outline btn-sm" data-lang-choice="EN">English</button>
+        <button type="button" class="btn btn-outline btn-sm" data-lang-choice="MR">मराठी</button>
+        <button type="button" class="btn btn-outline btn-sm" data-lang-choice="BOTH">Both</button>
+      </div>
+      <div class="lang-tools" role="group" aria-label="Text size">
+        <button type="button" class="btn btn-outline btn-sm" data-font-step="-1" title="Smaller text">A&minus;</button>
+        <button type="button" class="btn btn-outline btn-sm" data-font-step="1" title="Larger text">A+</button>
+      </div>
+      <button type="button" id="btnFullscreen" class="btn btn-outline btn-sm"
+              th:if="${requireFullscreen}">Fullscreen</button>
+      <div id="examTimer" class="exam-timer" aria-live="polite" title="Time left">--:--</div>
     </div>
   </div>
 
-  <!-- Palette navigation -->
-  <div class="palette">
-    <a th:each="it : ${items}"
-       th:href="@{/delivery/attempts/{id}(id=${attempt.id}, pos=${it.position})}"
-       th:text="${it.position}"
-       class="palette-btn"
-       th:id="'pal-' + ${it.position}"
-       th:classappend="(${it.position == currentPos} ? ' current ' : '') + (${!#strings.isEmpty(it.selectedOptions) || !#strings.isEmpty(it.answeredText)} ? ' answered' : '')">
-      1
-    </a>
+  <!-- Status Ribbon (Non-blocking autosave feedback) -->
+  <div id="statusToast" style="display:none; padding:8px 14px; margin-bottom:10px; border-radius:6px; font-size:13px; font-weight:600;"></div>
+
+  <!-- Question Palette -->
+  <div class="palette-bar" aria-label="Question Navigation Palette">
+    <span style="font-size:12px; font-weight:700; color:var(--text-muted); margin-right:6px;">Questions:</span>
+    <th:block th:each="it : ${items}">
+      <a th:if="${allowBack or it.position >= currentPos}"
+         href="#"
+         th:data-target-pos="${it.position}"
+         class="pal-btn"
+         th:classappend="${it.position == currentPos} ? ' current' : (${answeredPositions.contains(it.position)} ? ' answered' : (${it.position <= attempt.furthestPos} ? ' visited' : ''))"
+         th:title="${answeredPositions.contains(it.position) ? 'Answered' : (it.position <= attempt.furthestPos ? 'Seen, not answered' : 'Not seen yet')}"
+         th:text="${it.position}">1</a>
+      <span th:if="${!allowBack and it.position < currentPos}"
+            class="pal-btn"
+            th:classappend="${answeredPositions.contains(it.position)} ? ' answered' : ' visited'"
+            style="opacity:0.55; cursor:not-allowed;"
+            title="This test does not allow going back"
+            th:text="${it.position}">1</span>
+    </th:block>
+    <div class="pal-legend">
+      <span><i style="background:var(--primary); border-color:var(--primary);"></i>Current</span>
+      <span><i style="background:#f0fdf4; border-color:#16a34a;"></i>Answered</span>
+      <span><i style="background:#fef2f2; border-color:#fca5a5;"></i>Seen, not answered</span>
+      <span><i style="background:#fff;"></i>Not seen yet</span>
+      <span><i style="background:#fffbeb; border-color:#d97706;"></i>Marked for review</span>
+    </div>
   </div>
 
-  <!-- Current Question -->
-  <div class="question" style="background:#fff; border:1px solid #e0e0e0; padding:20px; border-radius:6px;">
-    <p class="meta">
-      <b>Question <span th:text="${currentPos}"></span> of <span th:text="${totalItems}"></span></b> &middot;
-      Competency: <span th:text="${currentItem.competencyCode}"></span> &middot;
-      Marks: <span th:text="${currentItem.marks}"></span>
+  <!-- Linked Passage Context Panel (when item belongs to a passage/caselet group) -->
+  <div th:if="${passageId != null and !passageId.isEmpty()}"
+       style="background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid var(--primary); border-radius:var(--radius-md); padding:12px 16px; margin-bottom:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div>
+        <span class="badge blue" th:text="'Caselet / Passage: ' + ${passageId}">Passage</span>
+        <span style="font-size:13px; color:#1e3a8a; margin-left:6px;">Linked Scenario Question Set</span>
+      </div>
+      <div th:if="${passageItems != null and !#lists.isEmpty(passageItems)}" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <span style="font-size:12px; color:#1e40af;">Jump in passage:</span>
+        <a th:each="pi : ${passageItems}" href="#" th:data-target-pos="${pi.position}"
+           class="pal-btn" style="min-width:30px; height:28px; font-size:12px;"
+           th:classappend="${pi.position == currentPos} ? ' current' : ''"
+           th:text="'Q' + ${pi.position}">Q1</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Question Card -->
+  <div class="question-box question">
+    <div class="watermark" aria-hidden="true" th:if="${!isPracticeTest}">
+      <span th:each="i : ${#numbers.sequence(1, 24)}" th:text="${employee.empId + ' · ' + employee.nameEn}">EMP</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; border-bottom:1px solid var(--border); padding-bottom:10px;">
+      <div>
+        <span class="badge" th:text="${currentItem.attemptItem.competencyCode}">COMP</span>
+        <span class="badge blue" th:text="${currentItem.renderMode}">RADIO</span>
+        <span style="font-size:12px; color:var(--text-muted); margin-left:6px;" th:text="${currentItem.attemptItem.marks} + ' mark(s)'">1 mark</span>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button type="button" id="btnMarkReview" class="btn btn-outline btn-sm">Mark for Review</button>
+        <div id="saveStateLabel" style="font-size:12px; color:var(--success); font-weight:600;">Ready</div>
+      </div>
+    </div>
+
+    <div class="stem-pair">
+      <!-- Stem English (with sanitized inline SVG support) -->
+      <div class="stem-en-wrap"><div class="stem" th:utext="${currentItem.html}">Question stem English</div></div>
+
+      <!-- Stem Marathi -->
+      <div class="stem-mr" lang="mr" th:if="${currentItem.stemMr != null and !currentItem.stemMr.isEmpty()}"
+           th:text="${currentItem.stemMr}">Marathi stem</div>
+    </div>
+
+    <!-- Optional Media Directly Below Stem -->
+    <div class="question-media-container" th:if="${currentItem.mediaUrl != null and !currentItem.mediaUrl.isEmpty()}">
+      <img th:if="${currentItem.mediaKind == 'image'}" th:src="@{${currentItem.mediaUrl}}"
+           alt="Question Diagram" style="max-height:360px;"
+           data-hide-on-error="true"
+           data-error-text="Diagram asset unavailable offline. Refer to stem description."/>
+      <audio th:if="${currentItem.mediaKind == 'audio'}" controls style="width:100%; max-width:480px;">
+        <source th:src="@{${currentItem.mediaUrl}}">
+      </audio>
+      <video th:if="${currentItem.mediaKind == 'video'}" controls style="width:100%; max-width:560px;">
+        <source th:src="@{${currentItem.mediaUrl}}">
+      </video>
+    </div>
+
+    <!-- Unified Response Area Based on renderMode -->
+    <div id="responseArea" style="margin-top:16px;">
+
+      <!-- 1. RADIO (single / truefalse / sjt / mcq-fallback) -->
+      <div th:if="${currentItem.renderMode == 'RADIO'}">
+        <label th:each="opt : ${currentItem.options}" class="opt-card">
+          <input type="radio" name="optRadio" th:value="${opt.id}"
+                 th:checked="${currentItem.attemptItem.selectedOptions != null and #arrays.contains(#strings.arraySplit(currentItem.attemptItem.selectedOptions, ','), opt.id.toString())}">
+          <span class="opt-card-text">
+            <span class="opt-en-text" th:text="${opt.textEn}">Option EN</span>
+            <span th:if="${opt.textMr != null and !opt.textMr.isEmpty()}"
+                  class="opt-mr-text"
+                  th:text="${opt.textMr}">Option MR</span>
+          </span>
+        </label>
+      </div>
+
+      <!-- 2. MULTI (multiple checkboxes) -->
+      <div th:if="${currentItem.renderMode == 'MULTI'}">
+        <p style="font-size:13px; color:var(--text-muted); margin-top:0;">Select all options that apply:</p>
+        <label th:each="opt : ${currentItem.options}" class="opt-card">
+          <input type="checkbox" name="optCheck" th:value="${opt.id}"
+                 th:checked="${currentItem.attemptItem.selectedOptions != null and #arrays.contains(#strings.arraySplit(currentItem.attemptItem.selectedOptions, ','), opt.id.toString())}">
+          <span class="opt-card-text">
+            <span class="opt-en-text" th:text="${opt.textEn}">Option EN</span>
+            <span th:if="${opt.textMr != null and !opt.textMr.isEmpty()}"
+                  class="opt-mr-text"
+                  th:text="${opt.textMr}">Option MR</span>
+          </span>
+        </label>
+      </div>
+
+      <!-- 3. SEQUENCE (touch-friendly step ordering) -->
+      <div th:if="${currentItem.renderMode == 'SEQUENCE'}" id="sequenceContainer">
+        <p style="font-size:13px; color:var(--text-muted); margin-top:0;">Arrange these steps in the correct operational order (Step 1 at top):</p>
+        <div th:each="opt, idx : ${currentItem.options}" class="seq-row" th:data-opt-id="${opt.id}">
+          <div style="display:flex; align-items:flex-start; gap:10px; flex:1;">
+            <span class="badge blue seq-num" th:text="${idx.count}">1</span>
+            <div>
+              <div style="font-size:14.5px; font-weight:600;" th:text="${opt.textEn}">Step EN</div>
+              <div th:if="${opt.textMr != null and !opt.textMr.isEmpty()}" class="opt-mr-text" style="font-size:13px; color:var(--text-muted);" th:text="${opt.textMr}">Step MR</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:4px; flex-shrink:0;">
+            <button type="button" class="btn btn-outline btn-sm" data-seq-dir="-1" title="Move Up">&uarr;</button>
+            <button type="button" class="btn btn-outline btn-sm" data-seq-dir="1" title="Move Down">&darr;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. MATCH (premise to target dropdown mapping) -->
+      <div th:if="${currentItem.renderMode == 'MATCH'}" id="matchContainer">
+        <p style="font-size:13px; color:var(--text-muted); margin-top:0;">Match each operational condition on the left with its correct response on the right:</p>
+        <div th:each="opt : ${currentItem.options}" class="seq-row match-row" th:data-opt-id="${opt.id}">
+          <div style="flex:1; font-size:14px;">
+            <b th:text="${opt.textEn}">Premise EN</b>
+            <div th:if="${opt.textMr != null and !opt.textMr.isEmpty()}" class="opt-mr-text" style="color:var(--text-muted); font-size:12.5px;" th:text="${opt.textMr}">Premise MR</div>
+          </div>
+          <div class="match-target-col">
+            <select class="match-select">
+              <option value="">-- Select Matching Action --</option>
+              <option th:each="tgt : ${currentItem.matchTargets}" th:value="${tgt}" th:text="${tgt}">Target</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. NUMERIC -->
+      <div th:if="${currentItem.renderMode == 'NUMERIC'}">
+        <label for="answeredTextInput">Enter exact numeric value:</label>
+        <input type="number" step="any" inputmode="decimal" id="answeredTextInput"
+               th:value="${currentItem.attemptItem.answeredText}"
+               placeholder="Type numeric value...">
+      </div>
+
+      <!-- 6. AUDIO / 7. TEXT -->
+      <div th:if="${currentItem.renderMode == 'TEXT' or currentItem.renderMode == 'AUDIO'}">
+        <div th:if="${currentItem.renderMode == 'AUDIO'}"
+             style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:14px; margin-bottom:12px;">
+          <b style="font-size:13.5px; color:var(--primary);">Oral Audio Recording / Upload</b>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+            <button type="button" id="btnAudioRecord" class="btn btn-primary btn-sm">Start Microphone Recording</button>
+            <button type="button" id="btnAudioStop" class="btn btn-danger btn-sm" disabled="disabled">Stop &amp; Save Audio</button>
+            <label style="margin:0; font-size:12.5px; max-width:100%;">Or upload audio file:
+              <input type="file" id="audioFileInput" accept="audio/*" style="max-width:100%; margin-top:4px;">
+            </label>
+          </div>
+          <div id="audioUploadStatus" style="font-size:12.5px; color:var(--text-muted); margin-top:6px;">
+            <span th:if="${currentItem.attemptItem.responseMediaId != null}">Audio recording attached to this item.</span>
+          </div>
+          <audio id="audioResponsePlayer" controls style="width:100%; max-width:460px; margin-top:8px;"
+                 th:style="${currentItem.attemptItem.responseMediaId != null} ? 'width:100%; max-width:460px; margin-top:8px; display:block;' : 'width:100%; max-width:460px; margin-top:8px; display:none;'"
+                 th:src="${currentItem.attemptItem.responseMediaId != null} ? @{/media/{mid}(mid=${currentItem.attemptItem.responseMediaId})} : ''"></audio>
+        </div>
+
+        <label for="answeredTextInput" th:text="${currentItem.renderMode == 'AUDIO' ? 'Transcript / Summary Notes (Optional alongside Audio):' : 'Your Answer:'}">Your Answer:</label>
+        <textarea id="answeredTextInput" rows="4" maxlength="2000"
+                  th:text="${currentItem.attemptItem.answeredText}"
+                  placeholder="Enter your answer concisely using standard terminology..."></textarea>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="exam-action-bar">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline" th:if="${currentPos > 1 and allowBack}"
+                th:data-target-pos="${currentPos - 1}">
+          &larr; Previous
+        </button>
+        <button type="button" class="btn btn-primary" th:if="${currentPos < totalItems}"
+                th:data-target-pos="${currentPos + 1}">
+          Save &amp; Next &rarr;
+        </button>
+      </div>
+
+      <button type="button" id="btnOpenSubmitModal" class="btn btn-accent">
+        Review &amp; Submit Exam
+      </button>
+    </div>
+    <div class="kbd-hint">
+      Keyboard: <kbd>1</kbd>&ndash;<kbd>9</kbd> choose an option &middot; <kbd>N</kbd> next
+      <span th:if="${allowBack}">&middot; <kbd>P</kbd> previous</span> &middot; <kbd>M</kbd> mark for review
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- Camera Proctoring HUD -->
+<div th:if="${requireCamera}" class="cam-hud" id="camHud">
+  <video id="proctorVideo" autoplay muted playsinline></video>
+  <span id="camStateText">Camera Initializing</span>
+</div>
+
+<!-- Fullscreen & Focus Lock Gate (Android / Desktop Shield) -->
+<div class="psu-modal-backdrop" id="fsGateModal">
+  <div class="psu-modal-box info">
+    <h2 id="fsGateTitle" style="margin-top:0; color:var(--primary);">Fullscreen Proctored Mode Required</h2>
+    <p id="fsGateMsg" style="font-size:14px; line-height:1.55;">
+      Tap the button below to lock this assessment in Fullscreen Mode. Moving between apps, opening floating windows, or entering split-screen hides questions and logs an integrity warning.
     </p>
-
-    <div class="stem" th:utext="${currentView.html}" style="font-size:17px; line-height:1.6; margin-bottom:14px;">Question text</div>
-    <div th:if="${currentView.stemMr != null and !currentView.stemMr.isEmpty()}" class="stem" style="font-size:15px; color:#4b5563; font-style:italic; margin-bottom:14px;" th:text="${currentView.stemMr}">Marathi question text</div>
-
-    <!-- Media display -->
-    <div th:if="${currentView.mediaUrl != null}" style="margin: 12px 0;">
-      <img th:if="${currentView.mediaKind == 'image'}" th:src="@{${currentView.mediaUrl}}" alt="Question media" style="max-width:100%; max-height:400px; border-radius:4px;">
-      <audio th:if="${currentView.mediaKind == 'audio'}" controls th:src="@{${currentView.mediaUrl}}" style="width:100%; max-width:400px;"></audio>
-      <video th:if="${currentView.mediaKind == 'video'}" controls th:src="@{${currentView.mediaUrl}}" style="max-width:100%; max-height:400px; border-radius:4px;"></video>
-    </div>
-
-    <!-- Answer Choices -->
-    <form id="answer-form">
-      <!-- Single choice or SJT -->
-      <div th:if="${currentItem.qtype == 'single' or currentItem.qtype == 'truefalse' or currentItem.qtype == 'sjt'}">
-        <div th:each="opt : ${currentView.options}" class="option-row" th:onclick="'selectRadio(' + ${opt.id} + ')'">
-          <input type="radio" name="optChoice" th:value="${opt.id}" th:id="'opt-' + ${opt.id}"
-                 th:checked="${selectedSet.contains(#strings.toString(opt.id))}"
-                 onchange="saveAnswer()">
-          <label th:for="'opt-' + ${opt.id}" style="cursor:pointer; flex:1;">
-            <span th:text="${opt.textEn}">Option text</span>
-            <span th:if="${opt.textMr != null and !opt.textMr.isEmpty()}" style="color:#4b5563; font-size:14px;"> / <span th:text="${opt.textMr}"></span></span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Multiple selection or Sequence -->
-      <div th:if="${currentItem.qtype == 'multi' or currentItem.qtype == 'sequence'}">
-        <div th:each="opt : ${currentView.options}" class="option-row">
-          <input type="checkbox" name="optChoice" th:value="${opt.id}" th:id="'opt-' + ${opt.id}"
-                 th:checked="${selectedSet.contains(#strings.toString(opt.id))}"
-                 onchange="saveAnswer()">
-          <label th:for="'opt-' + ${opt.id}" style="cursor:pointer; flex:1;">
-            <span th:text="${opt.textEn}">Option text</span>
-            <span th:if="${opt.textMr != null and !opt.textMr.isEmpty()}" style="color:#4b5563; font-size:14px;"> / <span th:text="${opt.textMr}"></span></span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Numeric calculation or Fill in the Blank -->
-      <div th:if="${currentItem.qtype == 'numeric' or currentItem.qtype == 'fill_blank' or currentItem.qtype == 'short_text'}" style="margin-top:12px;">
-        <label for="answeredText" style="display:block; font-weight:bold; margin-bottom:6px;">Your Answer:</label>
-        <input type="text" id="answeredText" name="answeredText" th:value="${currentItem.answeredText}"
-               placeholder="Type your answer here..."
-               style="width:100%; max-width:400px; padding:10px; font-size:16px; border:1px solid #ccc; border-radius:4px;"
-               oninput="saveAnswer()">
-      </div>
-    </form>
-  </div>
-
-  <!-- Bottom navigation and submission -->
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px;">
-    <div>
-      <a th:if="${test.allowBack && currentPos > 1}"
-         th:href="@{/delivery/attempts/{id}(id=${attempt.id}, pos=${currentPos - 1})}"
-         class="btn" style="padding:10px 18px; background:#555; color:#fff; text-decoration:none; border-radius:4px;">&larr; Previous</a>
-    </div>
-
-    <div>
-      <a th:if="${currentPos < totalItems}"
-         th:href="@{/delivery/attempts/{id}(id=${attempt.id}, pos=${currentPos + 1})}"
-         class="btn" style="padding:10px 18px; background:#1976d2; color:#fff; text-decoration:none; border-radius:4px;">Next &rarr;</a>
-    </div>
-
-    <div>
-      <form th:action="@{/delivery/attempts/{id}/submit(id=${attempt.id})}" method="post" id="submit-form"
-            onsubmit="return confirm('Are you sure you want to finish and submit your test?');">
-        <button type="submit" style="background:#2e7d32; color:#fff; padding:10px 22px; font-size:16px; font-weight:bold; cursor:pointer; border-radius:4px;">Submit Test</button>
-      </form>
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+      <button type="button" id="btnEnterFsGate" class="btn btn-primary" style="width:100%;">
+        &#128274; Lock Fullscreen &amp; Continue Exam
+      </button>
     </div>
   </div>
-</main>
+</div>
 
-<script th:inline="javascript">
-  /*<![CDATA[*/
-  let attemptId = /*[[${attempt.id}]]*/ 0;
-  let currentPos = /*[[${currentPos}]]*/ 1;
-  let remainingSeconds = /*[[${remainingSeconds}]]*/ 0;
-  let csrfToken = /*[[${_csrf.token}]]*/ '';
-  /*]]>*/
+<!-- Camera gate: on tests that need a camera, questions stay hidden until the camera works -->
+<div class="psu-modal-backdrop" id="cameraGateModal">
+  <div class="psu-modal-box info">
+    <h2 id="cameraGateTitle" style="margin-top:0; color:var(--primary);">Camera check</h2>
+    <p id="cameraGateMsg" style="font-size:14px; line-height:1.55;">
+      Starting your camera. Allow camera access when the browser asks. Questions appear once your opening photo is taken.
+    </p>
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+      <button type="button" id="btnRetryCamera" class="btn btn-primary" style="width:100%;">Try the camera again</button>
+    </div>
+  </div>
+</div>
 
-  function updateTimer() {
-    if (remainingSeconds <= 0) {
-      document.getElementById("time-display").innerText = "00:00";
-      alert("Time is up! Your test will now be submitted.");
-      document.getElementById("submit-form").submit();
-      return;
-    }
-    let m = Math.floor(remainingSeconds / 60);
-    let s = remainingSeconds % 60;
-    document.getElementById("time-display").innerText = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
-    remainingSeconds--;
-    setTimeout(updateTimer, 1000);
-  }
-  updateTimer();
+<!-- Pause lock: shown after reaching the alert limit; the server refuses answers until it ends -->
+<div class="psu-modal-backdrop" id="pauseModal">
+  <div class="psu-modal-box">
+    <h2 style="margin-top:0; color:var(--danger);">Paper locked</h2>
+    <p id="pauseMsg" style="font-size:14.5px; line-height:1.5;">Too many alerts. Your paper is locked for a short time. The clock keeps running.</p>
+    <p style="font-size:28px; font-weight:800; text-align:center; margin:10px 0;" id="pauseCountdown">60</p>
+    <p style="font-size:13px; color:var(--text-muted);">Stay on this screen. One more alert will submit your paper automatically.</p>
+  </div>
+</div>
 
-  function selectRadio(id) {
-    let r = document.getElementById("opt-" + id);
-    if (r && !r.checked) {
-      r.checked = true;
-      saveAnswer();
-    }
-  }
+<!-- In-Page Modals (Zero native browser alert/confirm loops) -->
+<div class="psu-modal-backdrop" id="proctorWarningModal">
+  <div class="psu-modal-box">
+    <h2 style="margin-top:0; color:var(--danger);">Proctoring Warning</h2>
+    <p id="proctorWarningText" style="font-size:14.5px; line-height:1.5;">Please remain inside the assessment window.</p>
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+      <button type="button" id="btnDismissProctorModal" class="btn btn-primary btn-sm">Return to Fullscreen &amp; Continue</button>
+    </div>
+  </div>
+</div>
 
-  let questionStartTime = Date.now();
+<div class="psu-modal-backdrop" id="autoSubmitModal">
+  <div class="psu-modal-box">
+    <h2 style="margin-top:0; color:var(--danger);" id="autoSubmitTitle">Exam Submitted</h2>
+    <p id="autoSubmitMsg" style="font-size:14.5px; line-height:1.5;">Submitting your responses and redirecting to summary...</p>
+    <div style="margin-top:14px;">
+      <a id="autoSubmitLink" th:href="@{/delivery/attempts/{id}/summary(id=${attempt.id})}" class="btn btn-primary btn-sm">Open Summary Now &rarr;</a>
+    </div>
+  </div>
+</div>
 
-  function saveAnswer() {
-    let selected = [];
-    document.querySelectorAll("input[name='optChoice']:checked").forEach(cb => selected.push(cb.value));
-    let val = selected.join(",");
+<div class="psu-modal-backdrop" id="confirmSubmitModal">
+  <div class="psu-modal-box info">
+    <h2 style="margin-top:0;">Submit Official Assessment?</h2>
+    <p style="font-size:14px;">
+      You have answered <b id="modalAnsweredCount" th:text="${answeredCount}">0</b> of <b th:text="${totalItems}">0</b> questions.
+      Once submitted, answers are locked for scoring.
+    </p>
+    <div id="reviewUnansweredWrap" style="display:none;">
+      <b style="font-size:13px; color:var(--danger);">Not answered:</b>
+      <div class="review-list" id="reviewUnansweredList"></div>
+    </div>
+    <div id="reviewMarkedWrap" style="display:none;">
+      <b style="font-size:13px; color:#b45309;">Marked for review:</b>
+      <div class="review-list" id="reviewMarkedList"></div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+      <button type="button" class="btn btn-outline btn-sm" data-close-modal="confirmSubmitModal">Continue Editing</button>
+      <button type="button" id="btnConfirmFinalSubmit" class="btn btn-accent btn-sm">Confirm &amp; Submit Exam</button>
+    </div>
+  </div>
+</div>
 
-    let pal = document.getElementById("pal-" + currentPos);
-    if (pal) {
-      if (val.length > 0) {
-        pal.classList.add("answered");
-      } else {
-        pal.classList.remove("answered");
-      }
-    }
-
-    let spent = Math.max(1, Math.round((Date.now() - questionStartTime) / 1000));
-    let formData = new URLSearchParams();
-    formData.append("position", currentPos);
-    formData.append("selectedOptions", val);
-    formData.append("timeSpentSeconds", spent);
-    formData.append("_csrf", csrfToken);
-
-    fetch("/delivery/attempts/" + attemptId + "/answer", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: formData.toString()
-    });
-  }
-
-  function logEvent(kind, detail) {
-    let fd = new URLSearchParams();
-    fd.append("kind", kind);
-    fd.append("detail", detail || "");
-    fd.append("_csrf", csrfToken);
-    fetch("/delivery/attempts/" + attemptId + "/event", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: fd.toString()
-    });
-  }
-
-  document.addEventListener("visibilitychange", function() {
-    if (document.hidden) {
-      logEvent("tab_hidden", "Window or tab was hidden");
-      let warn = document.getElementById("tab-warning");
-      if (warn) warn.style.display = "block";
-    } else {
-      logEvent("tab_visible", "Window or tab became visible again");
-    }
-  });
-
-  window.addEventListener("blur", function() {
-    logEvent("blur", "Window lost focus");
-  });
-
-  document.addEventListener("copy", function(e) {
-    e.preventDefault();
-    logEvent("copy", "Copy attempt prevented");
-  });
-
-  document.addEventListener("paste", function(e) {
-    e.preventDefault();
-    logEvent("paste", "Paste attempt prevented");
-  });
-
-  document.addEventListener("contextmenu", function(e) {
-    e.preventDefault();
-    logEvent("context_menu", "Right click prevented");
-  });
-</script>
+<script th:src="@{/js/common.js}" defer></script>
+<script th:src="@{/js/player.js}" defer></script>
 </body>
 </html>

@@ -10,12 +10,18 @@ public class QuestionView {
     private final String html;
     private final String solutionHtml;
     private final List<QuestionOption> options;
+    private final String mediaKindOverride;
 
     public QuestionView(Question question, List<QuestionOption> options) {
+        this(question, options, null);
+    }
+
+    public QuestionView(Question question, List<QuestionOption> options, String mediaKindOverride) {
         this.question = question;
         this.html = QuestionTextRenderer.toHtml(question.getStemEn());
         this.solutionHtml = QuestionTextRenderer.toHtml(question.getSolutionText());
         this.options = options;
+        this.mediaKindOverride = mediaKindOverride;
     }
 
     public Question getQuestion() {
@@ -39,6 +45,9 @@ public class QuestionView {
     }
 
     public String getMediaKind() {
+        if (mediaKindOverride != null && !mediaKindOverride.isBlank()) {
+            return mediaKindOverride;
+        }
         return resolveMediaKind(question.getMediaRef(), question.getQuestionType());
     }
 
@@ -55,11 +64,16 @@ public class QuestionView {
             return null;
         }
         String trimmed = ref.trim();
-        if (trimmed.startsWith("/") || trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-            return trimmed;
-        }
         if (trimmed.matches("^\\d+$")) {
             return "/media/" + trimmed;
+        }
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("javascript:") || lower.startsWith("data:") || lower.startsWith("vbscript:")
+                || trimmed.startsWith("//") || trimmed.startsWith("/\\") || trimmed.startsWith("\\")) {
+            return null;
+        }
+        if (trimmed.contains(":")) {
+            return (lower.startsWith("http://") || lower.startsWith("https://")) ? trimmed : null;
         }
         return trimmed;
     }

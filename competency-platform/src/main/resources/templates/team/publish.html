@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Publish results - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('moderation')}"></header>
+
+<main class="card wide">
+  <div class="page-head">
+    <div>
+      <h1 style="margin-bottom:4px;">Publish results</h1>
+      <p class="muted">Each supervisor scores their team and sends the scores to you. Read them, send back any you disagree with (with a comment), and publish the rest. People who aren't scored yet stay pending; everyone else's result is published and their profile updates.</p>
+    </div>
+    <form method="get" th:action="@{/results-release}" th:if="${departments.size() > 1}">
+      <select name="dept" onchange="this.form.submit()" aria-label="Department">
+        <option value="">All departments</option>
+        <option th:each="d : ${departments}" th:value="${d}" th:text="${d}" th:selected="${d == selectedDept}">Operations</option>
+      </select>
+    </form>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg ok" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg err" th:text="${errorMsg}">Error</div>
+
+  <details class="sup-card" th:each="g : ${groups}" th:open="${g.submitted() > 0}">
+    <summary>
+      <div>
+        <b th:text="${g.supervisorName}">Supervisor</b>
+        <small class="muted" th:text="${g.designation}">Station Manager</small>
+      </div>
+      <div class="sup-meta">
+        <span class="badge" th:classappend="${g.submitted() > 0 ? 'blue' : ''}"
+              th:text="${'Scored ' + g.submitted() + ' of ' + g.total()}">Scored 9 of 10</span>
+        <span th:if="${g.sentBack() > 0}" class="badge red" th:text="${g.sentBack() + ' sent back'}">1 sent back</span>
+      </div>
+    </summary>
+
+    <div class="table-responsive">
+      <table>
+        <thead><tr><th>Name</th><th>Test result</th><th>Work score</th><th>Supervisor's remark</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <tr th:each="m : ${g.members}">
+            <td><b th:text="${m.employee.nameEn}">Name</b><small class="muted block" th:text="${m.employee.designation}"></small></td>
+            <td th:text="${m.testScore != null ? m.testScore + '%' : (m.hasNewResult ? 'Pending' : '-')}">72%</td>
+            <td><b th:text="${m.rating != null ? m.rating.workScore + '/10' : '-'}">8/10</b></td>
+            <td class="muted" th:text="${m.rating != null ? m.rating.remark : ''}"></td>
+            <td>
+              <span class="badge" th:classappend="${m.rating == null ? '' : (m.rating.status == 'SUBMITTED' ? 'blue' : (m.rating.status == 'SENT_BACK' ? 'red' : 'amber'))}"
+                    th:text="${m.rating != null and m.rating.status == 'SCORED' ? 'With supervisor' : m.state()}">With HoD</span>
+              <div th:if="${m.rating != null and m.rating.status == 'SENT_BACK'}" class="hod-note" th:text="${'You: ' + m.rating.hodComment}"></div>
+            </td>
+            <td style="white-space:nowrap;">
+              <th:block th:if="${m.rating != null and m.rating.status == 'SUBMITTED'}">
+                <form th:action="@{/results-release/publish}" method="post" style="display:inline;">
+                  <input type="hidden" name="ratingId" th:value="${m.rating.id}">
+                  <input type="hidden" name="dept" th:value="${selectedDept}">
+                  <button type="submit" class="btn btn-success btn-sm">Publish</button>
+                </form>
+                <details class="inline-pop">
+                  <summary class="btn btn-outline btn-sm">Send back</summary>
+                  <form th:action="@{/results-release/send-back/{id}(id=${m.rating.id})}" method="post">
+                    <input type="hidden" name="dept" th:value="${selectedDept}">
+                    <textarea name="comment" required maxlength="1000" rows="2" placeholder="What should the supervisor change?"></textarea>
+                    <button type="submit" class="btn btn-danger btn-sm">Send back</button>
+                  </form>
+                </details>
+              </th:block>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <form th:if="${g.submitted() > 0}" th:action="@{/results-release/publish}" method="post" class="publish-bar">
+      <input type="hidden" name="supervisor" th:value="${g.supervisorEmpId}">
+      <input type="hidden" name="dept" th:value="${selectedDept}">
+      <input type="text" name="comment" maxlength="1000" placeholder="Optional comment for this team">
+      <button type="submit" class="btn btn-primary btn-sm"
+              th:text="${'Approve and publish ' + g.submitted() + ' result(s)'}">Approve and publish</button>
+    </form>
+  </details>
+
+  <p th:if="${#lists.isEmpty(groups)}" class="muted" style="text-align:center; padding:24px;">No staff found in this department.</p>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

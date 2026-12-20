@@ -7,11 +7,16 @@
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
 <main class="card wide">
   <p><a th:href="@{/questions}">Back to the question bank</a></p>
   <h1>Upload questions from Excel</h1>
   <p>Fill in the <a th:href="@{/questions/template.xlsx}">Excel template</a>, one question per row, then upload it here.
      To show a drawing, type the SVG code inside the question text at the place where it should appear.</p>
+  <p style="font-size:13.5px; color:var(--text-muted);">For one sub-competency, use its <b>unit template</b>
+     (Framework &rarr; Sub-competencies &rarr; Template). It has drop-downs for format, DoD and content category,
+     room for 5 wrong answers, and a hidden unit code; the rows are tagged to that unit and get structured item codes.
+     Rows that duplicate a bank item are refused. Accepted rows go to review only.</p>
   <div th:if="${report != null}">
     <p class="msg"><b th:text="${report.created}">0</b> question(s) added. They are now waiting for a subject expert.</p>
     <div class="msg error" th:if="${!#lists.isEmpty(report.errors)}">
@@ -26,10 +31,17 @@
       <option th:each="c : ${competencies}" th:value="${c.code}" th:selected="${c.code == chosen}"
               th:text="${c.code + ' - ' + c.nameEn}">C01 - Name</option>
     </select>
+    <label for="pool">These questions are for</label>
+    <select id="pool" name="pool">
+      <option value="exam" selected>Official exams (sealed after approval; nobody can read them again)</option>
+      <option value="practice">Practice drills only (answers shown to candidates; never used in exams)</option>
+    </select>
     <label for="file">Excel file (.xlsx)</label>
     <input id="file" name="file" type="file" accept=".xlsx" required>
     <button type="submit">Upload</button>
   </form>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

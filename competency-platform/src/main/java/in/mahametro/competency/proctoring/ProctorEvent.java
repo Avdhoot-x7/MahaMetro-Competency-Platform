@@ -24,6 +24,18 @@ public class ProctorEvent {
     public static final String KIND_CONTEXT_MENU = "context_menu";
     public static final String KIND_BLUR = "blur";
     public static final String KIND_SNAPSHOT = "snapshot";
+    /** The page stopped checking in with the server (closed, offline or frozen). Recorded by the server. */
+    public static final String KIND_HEARTBEAT_GAP = "heartbeat_gap";
+    /** A test that needs a camera received no photo for too long. Recorded by the server. */
+    public static final String KIND_CAMERA_MISSING = "camera_missing";
+    /** The camera was switched off or unplugged during the test. */
+    public static final String KIND_CAMERA_OFF = "camera_off";
+    /** The camera picture was almost completely dark or blank (covered lens). */
+    public static final String KIND_CAMERA_BLOCKED = "camera_blocked";
+    /** The page checked in from outside the test's approved office networks. Recorded by the server. */
+    public static final String KIND_NETWORK_OUTSIDE = "network_outside";
+    /** The paper was locked for a short time after reaching the alert limit. Recorded by the server. */
+    public static final String KIND_PAUSED = "paused";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

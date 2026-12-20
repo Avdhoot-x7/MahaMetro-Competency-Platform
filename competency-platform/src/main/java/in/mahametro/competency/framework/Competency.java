@@ -4,7 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** One of the 44 competencies. category is Core, Behavioural or Domain. */
+/** One of the 44 approved competencies, or a proposed one (D32 to D39). category is Core, Behavioural or Domain. */
 @Entity
 @Table(name = "competency")
 public class Competency {
@@ -22,6 +22,7 @@ public class Competency {
     private String descriptionEn = "";
     private String descriptionMr = "";
     private String methods = "";
+    private String status = "APPROVED";
 
     protected Competency() {
     }
@@ -35,10 +36,19 @@ public class Competency {
 
     public String getCode() { return code; }
     public String getNameEn() { return nameEn; }
+    public void setNameEn(String nameEn) { this.nameEn = nameEn; }
     public String getNameMr() { return nameMr; }
+    public void setNameMr(String nameMr) { this.nameMr = nameMr != null ? nameMr : ""; }
     public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
     public boolean isSafetyCritical() { return safetyCritical; }
+    public void setSafetyCritical(boolean safetyCritical) { this.safetyCritical = safetyCritical; }
     public String getDescriptionEn() { return descriptionEn; }
+    public void setDescriptionEn(String descriptionEn) { this.descriptionEn = descriptionEn != null ? descriptionEn : ""; }
     public String getDescriptionMr() { return descriptionMr; }
+    public void setDescriptionMr(String descriptionMr) { this.descriptionMr = descriptionMr != null ? descriptionMr : ""; }
     public String getMethods() { return methods; }
+    public String getStatus() { return status; }
+    /** Proposed competencies (D32 to D39) wait for Maha Metro approval before items are generated. */
+    public boolean isProposed() { return "PROPOSED".equals(status); }
 }

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Role marking - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('framework')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+      <h1 style="margin:0 0 4px;">Role marking of sub-competencies</h1>
+      <p style="margin:0; color:var(--text-muted); font-size:14px;">Required level (0 = not required, 1 to 5) for each role family in each sub-competency. Imported levels wait for HoD approval before they are used (MD-07).</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/admin/framework/sub-competencies}" class="btn btn-outline btn-sm">Sub-competencies</a>
+      <a th:href="@{/admin/framework}" class="btn btn-outline btn-sm">&larr; Framework</a>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <section th:if="${report != null}" class="card" style="margin:0 0 18px; padding:16px;">
+    <h2 style="font-size:17px; margin:0 0 8px;">
+      Import report <span th:text="${report.batch}">RM-…</span>
+      <span th:if="${report.dryRun}" class="badge blue">Check only: nothing saved</span>
+    </h2>
+    <p style="margin:0 0 10px;">Sub-competency rows read: <b th:text="${report.subRowsRead}">260</b> &middot; cells marked: <b th:text="${report.totalMarked}">0</b> &middot; new or changed: <b th:text="${report.totalChanged}">0</b></p>
+    <div class="table-responsive" th:if="${!report.families.isEmpty()}">
+      <table>
+        <thead><tr><th>Role family</th><th>Marked</th><th>Required (level &ge; 1)</th><th>New or changed</th><th>Unchanged</th><th>Above max DoD</th></tr></thead>
+        <tbody>
+          <tr th:each="e : ${report.families}">
+            <td><b th:text="${e.key}">IT</b></td>
+            <td th:text="${e.value.marked}">260</td>
+            <td th:text="${e.value.required}">207</td>
+            <td th:text="${e.value.changed}">260</td>
+            <td th:text="${e.value.unchanged}">0</td>
+            <td th:text="${e.value.overMaxDod}">36</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul th:if="${!report.warnings.isEmpty()}" style="color:#92400e;"><li th:each="w : ${report.warnings}" th:text="${w}">warning</li></ul>
+    <ul th:if="${!report.errors.isEmpty()}" style="color:var(--danger);"><li th:each="er : ${report.errors}" th:text="${er}">error</li></ul>
+  </section>
+
+  <form th:action="@{/admin/framework/role-marking/import}" method="post" enctype="multipart/form-data"
+        style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:20px;">
+    <div>
+      <label for="file">Role-marking workbook (.xlsx, sheet "Role marking")</label>
+      <input id="file" type="file" name="file" accept=".xlsx" required>
+    </div>
+    <label style="display:flex; gap:6px; align-items:center; margin:0 0 8px;">
+      <input type="checkbox" name="dryRun" value="true"> Check only (don't save)
+    </label>
+    <button type="submit" class="btn btn-primary">Upload</button>
+  </form>
+
+  <h2 style="font-size:18px;">Progress by role family</h2>
+  <p style="color:var(--text-muted); font-size:13px; margin-top:0;"><span th:text="${pendingTotal}">0</span> levels are waiting for HoD approval. A role family is complete when all <span th:text="${subTotal}">260</span> sub-competencies are marked.</p>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Role family</th><th>Marked</th><th>Required</th><th>Pending HoD</th><th></th></tr></thead>
+      <tbody>
+        <tr th:each="f : ${families}" th:with="st=${familyStats[f.code]}">
+          <td>
+            <a th:href="@{/admin/framework/role-marking(family=${f.code})}"><b th:text="${f.code}">IT</b></a>
+            <span th:text="${f.nameEn}">IT &amp; Digital</span>
+            <span th:if="${f.proposed}" class="badge amber">Proposed</span>
+          </td>
+          <td>
+            <span th:text="${st[0]}">0</span> / <span th:text="${subTotal}">260</span>
+            <span th:if="${st[0] == 0}" class="badge">Not started</span>
+            <span th:if="${st[0] > 0 and st[0] < subTotal}" class="badge amber">Partial</span>
+            <span th:if="${st[0] >= subTotal}" class="badge green">Complete</span>
+          </td>
+          <td th:text="${st[1]}">0</td>
+          <td th:text="${st[2]}">0</td>
+          <td>
+            <form th:if="${st[2] > 0 and navCanApproveProfiles}" th:action="@{/admin/framework/role-marking/approve}" method="post" style="margin:0;">
+              <input type="hidden" name="family" th:value="${f.code}">
+              <button type="submit" class="btn btn-success btn-sm" th:text="${'Approve ' + st[2]}">Approve</button>
+            </form>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div th:if="${selectedFamily != null}">
+    <h2 style="font-size:18px; margin-top:26px;">Marking for <span th:text="${selectedFamily}">IT</span></h2>
+    <div class="table-responsive">
+      <table>
+        <thead><tr><th>Code</th><th>Sub-competency</th><th>Max DoD</th><th>Required level</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr th:each="s : ${subs}" th:with="m=${markMap[s.code]}">
+            <td><a th:href="@{/admin/framework/sub-competencies/{c}(c=${s.code})}" th:text="${s.code}">B01.1</a></td>
+            <td><span th:text="${s.nameEn}">name</span> <span th:if="${s.safetyCritical}" class="badge red">Safety</span></td>
+            <td th:text="${s.maxDod}">3</td>
+            <td>
+              <span th:if="${m == null}" style="color:var(--text-muted);">Not marked</span>
+              <b th:if="${m != null}" th:text="${m.requiredLevel == 0 ? '0 (not required)' : 'L' + m.requiredLevel}">L4</b>
+              <span th:if="${m != null and m.requiredLevel > s.maxDod}" class="badge amber">Above max DoD</span>
+            </td>
+            <td>
+              <span th:if="${m != null and m.pending}" class="badge amber">Pending HoD</span>
+              <span th:if="${m != null and !m.pending}" class="badge green">Approved</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

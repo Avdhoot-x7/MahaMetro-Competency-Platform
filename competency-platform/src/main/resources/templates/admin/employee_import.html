@@ -7,6 +7,7 @@
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('employees')}"></header>
 <main class="card wide">
   <p><a th:href="@{/}">Home</a> &gt; <a th:href="@{/admin/employees}">Staff</a> &gt; <span>Employee Import</span></p>
 
@@ -80,6 +81,7 @@
   <details style="margin-top: 20px;">
     <summary style="cursor: pointer; font-weight: bold; color: #1f3a5f;">Supported Column Headers &amp; Aliases</summary>
     <div style="padding: 12px; font-size: 13px; line-height: 1.6; color: #444;">
+      <div class="table-responsive">
       <table style="font-size: 13px;">
         <thead><tr><th>Field</th><th>Required</th><th>Recognised Column Names</th></tr></thead>
         <tbody>
@@ -98,8 +100,11 @@
           <tr><td><b>Active</b></td><td>No</td><td>Active, Status, Employment Status (Y/N, 1/0)</td></tr>
         </tbody>
       </table>
+      </div>
     </div>
   </details>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

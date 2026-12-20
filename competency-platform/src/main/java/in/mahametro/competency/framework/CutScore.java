@@ -31,5 +31,7 @@ public class CutScore {
     public BigDecimal getMinScore() { return minScore; }
     public void setMinScore(BigDecimal minScore) { this.minScore = minScore; }
     public String getLabelEn() { return labelEn; }
+    public void setLabelEn(String labelEn) { this.labelEn = labelEn; }
     public String getLabelMr() { return labelMr; }
+    public void setLabelMr(String labelMr) { this.labelMr = labelMr != null ? labelMr : ""; }
 }

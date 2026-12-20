@@ -3,83 +3,208 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Proctoring & Flagged Attempts - Maha Metro</title>
+  <title>Proctoring &amp; Exam Integrity Console - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .proctor-hero {
+      background: #0f2c59;
+      color: #ffffff;
+      padding: 24px 28px;
+      border-radius: var(--radius-lg);
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      box-shadow: var(--shadow-md);
+    }
+    .flag-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .flag-table th {
+      background: #f8fafc;
+      padding: 12px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      border-bottom: 2px solid var(--border);
+      text-align: left;
+    }
+    .flag-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
+      color: var(--text-main);
+      vertical-align: middle;
+    }
+    .flag-table tr:last-child td {
+      border-bottom: none;
+    }
+    .flag-table tr.flagged-row {
+      background: #fef2f2;
+    }
+    .flag-table tr.flagged-row:hover {
+      background: #fee2e2;
+    }
+    .flag-table tr:hover {
+      background: #f8fafc;
+    }
+  </style>
 </head>
 <body>
+
+<header th:replace="~{fragments/navbar :: navbar('proctor')}"></header>
+
 <main class="card wide">
-  <p><a th:href="@{/}">Home</a> &middot; <a th:href="@{/admin/tests}">Tests Management</a></p>
-  <h1>Proctoring & Flagged Attempts</h1>
 
-  <p class="msg ok" th:if="${message != null}" th:text="${message}"></p>
-  <p class="msg error" th:if="${error != null}" th:text="${error}"></p>
+  <!-- Header Banner -->
+  <div class="proctor-hero">
+    <div>
+      <div style="font-size:11.5px; text-transform:uppercase; font-weight:800; letter-spacing:1px; color:#fca5a5; margin-bottom:4px;">
+        Assessment Security &middot; Section 7 Behavioural Oversight
+      </div>
+      <h1 style="color:#ffffff; margin:0 0 4px; font-size:22px;">
+        Proctoring &amp; Exam Integrity Review Console
+      </h1>
+      <div style="font-size:13px; color:#fecaca;">
+        Real-time telemetry oversight: Review tab focus loss, rapid guessing anomalies, and adjudicate candidate integrity flags.
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <a th:if="${navIsCell or navIsSysAdmin}" th:href="@{/admin/tests}" class="btn btn-outline" style="border-color:rgba(255,255,255,0.4); color:#fff;">
+        Tests Management
+      </a>
+      <a th:href="@{/proctor/live}" class="btn btn-primary" style="background:#fde68a; color:#0f2c59; font-weight:800;">
+        Live exam watch
+      </a>
+      <a th:href="@{/}" class="btn btn-primary" style="background:#ffffff; color:#0f2c59; font-weight:800;">
+        &larr; Return to Home
+      </a>
+    </div>
+  </div>
 
-  <h2>Flagged Attempts Requiring Review (<span th:text="${#lists.size(flagged)}">0</span>)</h2>
-  <p th:if="${#lists.isEmpty(flagged)}" class="muted">No flagged attempts currently awaiting review.</p>
+  <div class="msg ok" th:if="${message != null}" th:text="${message}"></div>
+  <div class="msg error" th:if="${error != null}" th:text="${error}"></div>
 
-  <table th:if="${!#lists.isEmpty(flagged)}" style="width:100%; border-collapse:collapse; margin-bottom:30px;">
+  <!-- Flagged Attempts Requiring Review -->
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <div>
+      <h2 style="margin:0; font-size:18px; color:var(--danger); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        Flagged Attempts Requiring Adjudication
+        <span class="badge red" th:text="${#lists.size(flagged)} + ' Pending'">0 Pending</span>
+      </h2>
+      <p style="margin:3px 0 0; font-size:13px; color:var(--text-muted);">
+        Attempts with threshold violations (e.g., &gt;3 tab switches, rapid pattern anomaly) awaiting Proctor sign-off.
+      </p>
+    </div>
+  </div>
+
+  <div th:if="${#lists.isEmpty(flagged)}" style="padding:24px; text-align:center; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:var(--radius-md); margin-bottom:28px;">
+    <h3 style="margin:6px 0 2px; color:#166534; font-size:16px;">No Flagged Attempts Pending Review</h3>
+    <p style="margin:0; font-size:13px; color:#15803d;">All submitted competency attempts are verified or adjudicated.</p>
+  </div>
+
+  <div class="table-responsive" th:if="${!#lists.isEmpty(flagged)}">
+  <table class="flag-table">
     <thead>
-      <tr style="background:#f5f5f5; text-align:left; border-bottom:2px solid #ddd;">
-        <th style="padding:10px;">Attempt #</th>
-        <th style="padding:10px;">Candidate</th>
-        <th style="padding:10px;">Test</th>
-        <th style="padding:10px;">Tab Switches</th>
-        <th style="padding:10px;">Flag Reason</th>
-        <th style="padding:10px;">Submitted</th>
-        <th style="padding:10px;">Action</th>
+      <tr>
+        <th>Attempt ID</th>
+        <th>Candidate</th>
+        <th>Assessment Test</th>
+        <th>Tab Switches</th>
+        <th>Flag Reason</th>
+        <th>Submitted At</th>
+        <th style="text-align:right;">Action</th>
       </tr>
     </thead>
     <tbody>
-      <tr th:each="a : ${flagged}" style="border-bottom:1px solid #eee; background:#fff8e1;">
-        <td style="padding:10px;"><b th:text="'#' + ${a.id}"></b></td>
-        <td style="padding:10px;">
-          <span th:text="${candidates[a.employeeId] != null ? candidates[a.employeeId].nameEn : ('Emp #' + a.employeeId)}"></span>
-          <br><small class="meta" th:text="${candidates[a.employeeId] != null ? candidates[a.employeeId].empId : ''}"></small>
+      <tr th:each="a : ${flagged}" class="flagged-row">
+        <td><b style="color:var(--danger);" th:text="'#' + ${a.id}">#12</b></td>
+        <td>
+          <b th:text="${candidates[a.employeeId] != null ? candidates[a.employeeId].nameEn : ('Emp #' + a.employeeId)}">Candidate Name</b>
+          <br><small style="color:var(--text-muted);" th:text="${candidates[a.employeeId] != null ? candidates[a.employeeId].empId + ' &middot; ' + candidates[a.employeeId].designation : ''}"></small>
         </td>
-        <td style="padding:10px;" th:text="${tests[a.testId] != null ? tests[a.testId].titleEn : ('Test #' + a.testId)}"></td>
-        <td style="padding:10px;">
-          <span style="color:#d32f2f; font-weight:bold;" th:text="${a.tabSwitches}"></span>
+        <td th:text="${tests[a.testId] != null ? tests[a.testId].titleEn : ('Test #' + a.testId)}">Test Title</td>
+        <td>
+          <span class="badge red" th:text="${a.tabSwitches == 1 ? '1 switch' : a.tabSwitches + ' switches'}">4 switches</span>
         </td>
-        <td style="padding:10px; color:#c62828;" th:text="${a.flagReason}"></td>
-        <td style="padding:10px;" th:text="${#temporals.format(a.submittedAt, 'dd MMM yyyy HH:mm')}"></td>
-        <td style="padding:10px;">
-          <a th:href="@{/proctor/attempts/{id}(id=${a.id})}" style="background:#1976d2; color:#fff; padding:6px 14px; text-decoration:none; border-radius:4px; font-weight:bold;">Review &rarr;</a>
+        <td style="color:#b91c1c; font-weight:600;" th:text="${a.flagReason}">Tab switches exceeded threshold</td>
+        <td th:text="${a.submittedAt != null ? #temporals.format(a.submittedAt, 'dd MMM yyyy HH:mm') : '-'}">24 Nov 2026</td>
+        <td style="text-align:right;">
+          <a th:href="@{/proctor/attempts/{id}(id=${a.id})}" class="btn btn-danger btn-sm" style="font-weight:700;">
+            Review Attempt &rarr;
+          </a>
         </td>
       </tr>
     </tbody>
   </table>
+  </div>
 
-  <h2>Recent Test Submissions</h2>
-  <table style="width:100%; border-collapse:collapse;">
+  <!-- Recent Test Submissions -->
+  <div style="display:flex; justify-content:space-between; align-items:center; margin:28px 0 12px;">
+    <div>
+      <h2 style="margin:0; font-size:18px; color:var(--text-main);">
+        Recent Submissions Stream
+      </h2>
+      <p style="margin:3px 0 0; font-size:13px; color:var(--text-muted);">
+        Recent exam submissions across all stations with score and proctoring status.
+      </p>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+  <table class="flag-table">
     <thead>
-      <tr style="background:#f5f5f5; text-align:left; border-bottom:2px solid #ddd;">
-        <th style="padding:10px;">Attempt #</th>
-        <th style="padding:10px;">Candidate</th>
-        <th style="padding:10px;">Test</th>
-        <th style="padding:10px;">Status</th>
-        <th style="padding:10px;">Score</th>
-        <th style="padding:10px;">Submitted</th>
-        <th style="padding:10px;">Action</th>
+      <tr>
+        <th>Attempt ID</th>
+        <th>Candidate</th>
+        <th>Assessment Test</th>
+        <th>Status</th>
+        <th>Score &amp; %</th>
+        <th>Submitted</th>
+        <th style="text-align:right;">Details</th>
       </tr>
     </thead>
     <tbody>
-      <tr th:each="a : ${allRecent}" style="border-bottom:1px solid #eee;">
-        <td style="padding:10px;" th:text="'#' + ${a.id}"></td>
-        <td style="padding:10px;">
-          <span th:text="${candidates[a.employeeId] != null ? candidates[a.employeeId].nameEn : ('Emp #' + a.employeeId)}"></span>
+      <tr th:each="a : ${allRecent}">
+        <td><span style="font-weight:600;" th:text="'#' + ${a.id}">#12</span></td>
+        <td>
+          <span th:text="${candidates[a.employeeId] != null ? candidates[a.employeeId].nameEn : ('Emp #' + a.employeeId)}">Candidate</span>
         </td>
-        <td style="padding:10px;" th:text="${tests[a.testId] != null ? tests[a.testId].titleEn : ('Test #' + a.testId)}"></td>
-        <td style="padding:10px;">
-          <span th:text="${a.status}" th:style="${a.status == 'FLAGGED' ? 'color:#d32f2f; font-weight:bold;' : (a.status == 'VOID' ? 'color:#757575;' : 'color:#2e7d32; font-weight:bold;')}"></span>
+        <td th:text="${tests[a.testId] != null ? tests[a.testId].titleEn : ('Test #' + a.testId)}">Test</td>
+        <td>
+          <span class="badge"
+                th:classappend="${a.status == 'FLAGGED' ? 'red' : (a.status == 'VOID' ? '' : 'green')}"
+                th:style="${a.status == 'VOID' ? 'background:#e2e8f0; color:#475569;' : ''}"
+                th:text="${a.status}">STATUS</span>
         </td>
-        <td style="padding:10px;" th:text="${a.score} + ' / ' + ${a.maxScore} + ' (' + ${a.percent} + '%)'"></td>
-        <td style="padding:10px;" th:text="${a.submittedAt != null ? #temporals.format(a.submittedAt, 'dd MMM HH:mm') : '-'}"></td>
-        <td style="padding:10px;">
-          <a th:href="@{/proctor/attempts/{id}(id=${a.id})}" style="color:#1976d2; text-decoration:none;">View Details</a>
+        <td>
+          <b th:text="${a.maxScore != null and a.maxScore > 0 ? ((a.score != null ? a.score : 0) + ' / ' + a.maxScore) : 'Not Scored'}">24/30</b>
+          <span th:if="${a.maxScore != null and a.maxScore > 0}" style="font-size:12px; color:var(--text-muted);"
+                th:text="'(' + ${a.percent != null ? a.percent : 0} + '%)'"></span>
+        </td>
+        <td th:text="${a.submittedAt != null ? #temporals.format(a.submittedAt, 'dd MMM HH:mm') : '-'}">24 Nov 14:00</td>
+        <td style="text-align:right;">
+          <a th:href="@{/proctor/attempts/{id}(id=${a.id})}" class="btn btn-outline btn-sm">
+            Inspect &rarr;
+          </a>
         </td>
       </tr>
     </tbody>
   </table>
+  </div>
+
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

@@ -3,65 +3,70 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Assessment Tests - Maha Metro Competency Assessment</title>
+  <title>Tests &amp; Scheduling - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<main class="card wide">
-  <p><a th:href="@{/}">Home</a> &middot; <a th:href="@{/admin/employees}">Staff and roles</a> &middot; <a th:href="@{/questions}">Question bank</a></p>
-  <h1>Assessment Tests &amp; Scheduling</h1>
+<header th:replace="~{fragments/navbar :: navbar('tests')}"></header>
 
-  <div class="actions" style="margin-bottom: 16px;">
-    <a th:href="@{/admin/tests/new}" class="btn" style="display:inline-block; padding:8px 16px; background:#1976d2; color:#fff; text-decoration:none; border-radius:4px; font-weight:bold;">+ Create new test</a>
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+      <h1 style="margin:0 0 4px;">Assessments &amp; Exam Scheduling</h1>
+      <p style="margin:0; font-size:14px; color:var(--text-muted);">Create assessments, configure fullscreen/camera/tab-limit proctoring rules, publish windows, and manage candidate sessions.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/admin/framework}" class="btn btn-outline btn-sm">Framework Matrix</a>
+      <a th:href="@{/admin/interventions}" class="btn btn-outline btn-sm">Training Catalogue</a>
+      <a th:href="@{/admin/tests/new}" class="btn btn-primary btn-sm">+ Create New Assessment</a>
+    </div>
   </div>
 
-  <p class="filter">
-    <b>Status:</b>
-    <a th:href="@{/admin/tests}" th:classappend="${#strings.isEmpty(status)} ? 'active'">All (<span th:text="${result.totalElements}"></span>)</a> &middot;
-    <a th:href="@{/admin/tests(status='DRAFT')}" th:classappend="${status == 'DRAFT'} ? 'active'">Draft (<span th:text="${draftCount}"></span>)</a> &middot;
-    <a th:href="@{/admin/tests(status='PUBLISHED')}" th:classappend="${status == 'PUBLISHED'} ? 'active'">Published (<span th:text="${publishedCount}"></span>)</a> &middot;
-    <a th:href="@{/admin/tests(status='CLOSED')}" th:classappend="${status == 'CLOSED'} ? 'active'">Closed (<span th:text="${closedCount}"></span>)</a>
-  </p>
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
 
-  <p class="msg" th:if="${message != null}" th:text="${message}"></p>
-
-  <table class="data">
-    <thead>
-      <tr>
-        <th>Code</th>
-        <th>Title</th>
-        <th>Kind</th>
-        <th>Duration</th>
-        <th>Target</th>
-        <th>Window</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr th:each="t : ${result.content}">
-        <td><a th:href="@{/admin/tests/{id}(id=${t.id})}" th:text="${t.code}" style="font-weight:bold;">CODE</a></td>
-        <td th:text="${t.titleEn}">Title</td>
-        <td th:text="${t.kind}">T0</td>
-        <td><span th:text="${t.durationMinutes}"></span> min</td>
-        <td><span th:text="${t.targetType}"></span> <small th:if="${!#strings.isEmpty(t.targetValue)}" th:text="'(' + ${t.targetValue} + ')'"></small></td>
-        <td>
-          <small th:if="${t.startAt != null || t.endAt != null}">
-            <span th:text="${#temporals.format(t.startAt, 'dd-MM-yyyy HH:mm')}"></span> to
-            <span th:text="${#temporals.format(t.endAt, 'dd-MM-yyyy HH:mm')}"></span>
-          </small>
-          <small th:if="${t.startAt == null && t.endAt == null}">Always open</small>
-        </td>
-        <td>
-          <span th:text="${t.status}"
-                th:style="${t.status == 'PUBLISHED' ? 'color:#2e7d32;font-weight:bold;' : (t.status == 'CLOSED' ? 'color:#c62828;' : 'color:#f57f17;')}">
-          </span>
-        </td>
-      </tr>
-      <tr th:if="${result.totalElements == 0}">
-        <td colspan="7">No tests found. Click <b>Create new test</b> above to create one.</td>
-      </tr>
-    </tbody>
-  </table>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Title</th>
+          <th>Cycle</th>
+          <th>Target</th>
+          <th>Duration &amp; Proctoring</th>
+          <th>Attempts</th>
+          <th>Status</th>
+          <th>Manage</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="t : ${tests}">
+          <td><a th:href="@{/admin/tests/{id}(id=${t.id})}"><b th:text="${t.code}">CODE</b></a></td>
+          <td>
+            <div th:text="${t.titleEn}" style="font-weight:600;">Title</div>
+            <div th:if="${t.titleMr != null and !t.titleMr.isEmpty()}" style="font-size:12px; color:var(--text-muted);" th:text="${t.titleMr}">MR</div>
+          </td>
+          <td><span class="badge blue" th:text="${t.kind}">T0</span></td>
+          <td th:text="${t.targetType + (t.targetValue != null and !t.targetValue.isEmpty() ? ': ' + t.targetValue : '')}">ALL</td>
+          <td style="font-size:13px;">
+            <span th:text="${t.durationMinutes}">60</span>m &middot;
+            Max <span th:text="${t.maxItems}">40</span>Q<br>
+            <span style="color:var(--text-muted);" th:text="'Tabs ' + ${t.maxTabSwitches} + (${t.requireFullscreen} ? ' · FS' : '') + (${t.requireCamera} ? ' · Cam' : '')">Proctor</span>
+          </td>
+          <td th:text="${attemptCounts[t.id] ?: 0}">0</td>
+          <td>
+            <span class="badge" th:classappend="${t.status == 'PUBLISHED' ? 'green' : (t.status == 'DRAFT' ? 'amber' : '')}" th:text="${t.status}">PUBLISHED</span>
+          </td>
+          <td style="white-space:nowrap;">
+            <a th:href="@{/admin/tests/{id}(id=${t.id})}" class="btn btn-primary btn-sm">Inspect</a>
+            <a th:href="@{/admin/tests/{id}/edit(id=${t.id})}" class="btn btn-outline btn-sm">Edit</a>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

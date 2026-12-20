@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit Question - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
+
+<main class="card wide" style="max-width:940px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+    <div>
+      <span class="badge blue" th:text="${question.displayCode}">CODE</span>
+      <span class="badge" th:text="${question.lifecycleStage}">Active</span>
+      <h1 style="margin:6px 0 0;">Edit Question Item</h1>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:if="${question.topicNo != null and question.topicNo != ''}" th:href="@{/questions/section/{sec}(sec=${question.topicNo})}" class="btn btn-outline btn-sm">&larr; Section List</a>
+      <a th:href="@{/questions/{id}(id=${question.id})}" class="btn btn-outline btn-sm">Inspect Question</a>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <div th:if="${question.reviewComment != null and question.reviewComment != ''}"
+       style="background:#fffbeb; border:1px solid #f59e0b; border-left:4px solid #d97706; border-radius:var(--radius-md); padding:14px 16px; margin-bottom:16px;">
+    <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:#b45309;">SME Review Feedback / Returned Comment</div>
+    <p style="margin:4px 0 0; font-size:14px; color:#78350f;" th:text="${question.reviewComment}">Comment</p>
+  </div>
+
+  <!-- Live R1-R10 Quality Checks Panel -->
+  <div th:if="${qcViolations != null and !#lists.isEmpty(qcViolations)}"
+       style="background:#fff7ed; border:1px solid #fdba74; border-left:4px solid #ea580c; border-radius:var(--radius-md); padding:14px 16px; margin-bottom:16px;">
+    <div style="font-size:12.5px; font-weight:700; text-transform:uppercase; color:#9a3412; margin-bottom:6px;">
+      R1–R10 Quality Validation Notices (<span th:text="${#lists.size(qcViolations)}">0</span>)
+    </div>
+    <ul style="margin:0; padding-left:18px; font-size:13px;">
+      <li th:each="v : ${qcViolations}" style="margin-bottom:4px;">
+        <span class="badge" th:classappend="${v.severity == 'block' ? 'red' : 'amber'}" th:text="${#strings.toUpperCase(v.severity)}">BLOCK</span>
+        <b th:text="${v.ruleId}">R1</b>:
+        <span th:text="${v.message}">Violation</span>
+      </li>
+    </ul>
+  </div>
+
+  <form th:action="@{/questions/{id}/edit(id=${question.id})}" method="post">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;">
+      <div>
+        <label style="margin-top:0;">Operational Section</label>
+        <select name="topicNo">
+          <option th:each="sec : ${sections}" th:value="${sec.key}" th:text="${sec.titleEn}" th:selected="${question.topicNo == sec.key}">Section</option>
+          <option th:if="${question.topicNo != null and question.topicNo != ''}" th:value="${question.topicNo}" th:text="${question.topicNo} + ' (Current)'" selected="selected"
+                  th:unless="${#lists.contains(sections.![key], question.topicNo)}">Custom</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Department</label>
+        <input type="text" name="department" th:value="${question.department}" placeholder="Operations">
+      </div>
+      <div>
+        <label style="margin-top:0;">Question Type</label>
+        <select name="qtype">
+          <option value="single" th:selected="${question.qtype == 'single'}">Single Choice MCQ</option>
+          <option value="multi" th:selected="${question.qtype == 'multi'}">Multiple Choice</option>
+          <option value="truefalse" th:selected="${question.qtype == 'truefalse'}">True / False</option>
+          <option value="sjt" th:selected="${question.qtype == 'sjt'}">Situational Judgment (SJT)</option>
+          <option value="sequence" th:selected="${question.qtype == 'sequence'}">Sequence Ordering</option>
+          <option value="match" th:selected="${question.qtype == 'match'}">Match the Following</option>
+          <option value="numeric" th:selected="${question.qtype == 'numeric'}">Numeric Input</option>
+          <option value="fill_blank" th:selected="${question.qtype == 'fill_blank'}">Fill in the Blank</option>
+          <option value="short_text" th:selected="${question.qtype == 'short_text'}">Short Text (Manual)</option>
+          <option value="audio_response" th:selected="${question.qtype == 'audio_response'}">Oral / Audio Response</option>
+          <option value="passage" th:selected="${question.qtype == 'passage'}">Passage / Caselet</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Bloom Taxonomy</label>
+        <select name="bloom">
+          <option value="REMEMBER" th:selected="${#strings.equalsIgnoreCase(question.bloom, 'REMEMBER')}">REMEMBER</option>
+          <option value="UNDERSTAND" th:selected="${#strings.equalsIgnoreCase(question.bloom, 'UNDERSTAND')}">UNDERSTAND</option>
+          <option value="APPLY" th:selected="${#strings.equalsIgnoreCase(question.bloom, 'APPLY')}">APPLY</option>
+          <option value="ANALYSE" th:selected="${#strings.equalsIgnoreCase(question.bloom, 'ANALYSE')}">ANALYSE</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">DoD (1-5, = target level)</label>
+        <input type="number" name="targetLevel" min="1" max="5" th:value="${question.dod != null ? question.dod : question.targetLevel}">
+      </div>
+      <div>
+        <label style="margin-top:0;">Time Limit (sec)</label>
+        <input type="number" name="timeSeconds" min="20" max="600" th:value="${question.timeSeconds}">
+      </div>
+      <div>
+        <label style="margin-top:0;">Difficulty</label>
+        <input type="text" name="difficulty" th:value="${question.difficulty}">
+      </div>
+      <div>
+        <label style="margin-top:0;">Role Families</label>
+        <input type="text" name="roleFamilies" th:value="${question.roleFamilies}" placeholder="ALL or SC,TO,TRD">
+      </div>
+      <div>
+        <label style="margin-top:0;">Marks</label>
+        <input type="number" step="0.5" min="0.5" max="20" name="marks" th:value="${question.marks}">
+      </div>
+      <div style="display:flex; align-items:flex-end; padding-bottom:6px;">
+        <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px;">
+          <input type="checkbox" name="partialCredit" value="true" th:checked="${question.partialCredit}" style="width:auto;"> Partial Credit
+        </label>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr 2fr; gap:10px; margin-top:8px;">
+      <div>
+        <label style="margin-top:0;">Passage Group ID (optional)</label>
+        <input type="text" name="passageId" th:value="${question.passageId}" placeholder="e.g. PSG-OPS-01">
+      </div>
+      <div>
+        <label style="margin-top:0;">Passage Order (optional)</label>
+        <input type="number" min="1" max="20" name="passageOrder" th:value="${question.passageOrder}">
+      </div>
+      <div>
+        <label style="margin-top:0;">Author / Validator Note (R4 3-option justification, etc.)</label>
+        <input type="text" name="note" th:value="${question.note}" placeholder="Pedagogical / SME note">
+      </div>
+    </div>
+
+    <!-- SRS QB-01: place in the competency structure. The item code (QB-12) follows these tags. -->
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:12px 14px; margin-top:12px;">
+      <div style="font-size:12.5px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">
+        Competency structure
+        <span style="font-weight:400; text-transform:none;" th:text="'· ' + ${question.competencyCode}">· D07</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
+        <div>
+          <label style="margin-top:0;">Sub-competency</label>
+          <select name="subCompetencyCode">
+            <option value="">Not tagged yet</option>
+            <option th:each="sc : ${subCompetencies}" th:value="${sc.code}"
+                    th:text="${sc.code} + ' ' + ${sc.nameEn} + ' (max DoD ' + ${sc.maxDod} + ')'"
+                    th:selected="${question.subCompetencyCode == sc.code}">D07.3</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Topic</label>
+          <select name="topicId">
+            <option value="">None</option>
+            <optgroup th:each="entry : ${topicsBySub}" th:label="${entry.key}">
+              <option th:each="t : ${entry.value}" th:unless="${t.subTopic}" th:value="${t.id}"
+                      th:text="${t.code} + ' ' + ${t.nameEn}" th:selected="${question.topicId == t.id}">Topic</option>
+            </optgroup>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Sub-topic</label>
+          <select name="subTopicId">
+            <option value="">None</option>
+            <optgroup th:each="entry : ${topicsBySub}" th:label="${entry.key}">
+              <option th:each="t : ${entry.value}" th:if="${t.subTopic}" th:value="${t.id}"
+                      th:text="${t.code} + ' ' + ${t.nameEn}" th:selected="${question.subTopicId == t.id}">Sub-topic</option>
+            </optgroup>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Content category</label>
+          <select name="contentCategory">
+            <option value="">Not set</option>
+            <option th:each="c : ${contentCategories}" th:value="${c.key}" th:text="${c.value}"
+                    th:selected="${question.contentCategory == c.key}">Safety</option>
+          </select>
+        </div>
+      </div>
+      <div style="font-size:12.5px; color:var(--text-muted); margin-top:6px;"
+           th:text="${question.hasStructuredCode()} ? 'Item code ' + ${question.code} + ' follows SRS QB-12.' : 'The item gets an SRS code (competency-sub-competency-DoD-serial) once a sub-competency is chosen.'">
+        Item code note
+      </div>
+    </div>
+
+    <label>Question Stem (English — SVG tags allowed)</label>
+    <textarea name="stemEn" rows="4" required th:text="${question.stemEn}"></textarea>
+
+    <label>Question Stem (Marathi — देवनागरी)</label>
+    <textarea name="stemMr" rows="3" th:text="${question.stemMr}"></textarea>
+
+    <div style="display:grid; grid-template-columns:2fr 1fr; gap:10px;">
+      <div>
+        <label>SOP / Reference Source</label>
+        <input type="text" name="sourceRef" th:value="${question.sourceRef}">
+      </div>
+      <div>
+        <label>Media Ref (URL or /media/id)</label>
+        <input type="text" name="mediaRef" th:value="${question.mediaRef}">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr 2fr; gap:10px;"
+         th:if="${question.qtype == 'numeric' or question.qtype == 'fill_blank' or question.qtype == 'short_text' or question.qtype == 'audio_response'}">
+      <div>
+        <label>Answer Numeric (if numeric)</label>
+        <input type="number" step="any" name="answerNumeric" th:value="${question.answerNumeric}">
+      </div>
+      <div>
+        <label>Numeric Tolerance (±)</label>
+        <input type="number" step="any" name="numericTolerance" th:value="${question.numericTolerance}">
+      </div>
+      <div>
+        <label>Accepted Text Keywords (comma-separated)</label>
+        <input type="text" name="acceptedAnswers" th:value="${question.acceptedAnswers}">
+      </div>
+    </div>
+
+    <!-- SRS GEN-04: formula template. Each candidate gets their own values and is marked against them. -->
+    <div th:if="${question.qtype == 'numeric'}" style="margin-top:10px;">
+      <label for="templateSpec">Formula template (optional, JSON)</label>
+      <textarea id="templateSpec" name="templateSpec" rows="5" style="font-family:monospace; font-size:12.5px;"
+                placeholder='{"variables":[{"name":"L","min":100,"max":500,"step":10}],"formula":"L * 1.2 / 1000","decimals":2,"tolerance":0.01,"unit":"km"}'
+                th:text="${question.templateSpec}"></textarea>
+      <div style="font-size:12.5px; color:var(--text-muted); margin-top:4px;">
+        Write the values in the stem as <code>{{L}}</code>. Each instance draws its own values within the ranges
+        (optional "constraints", e.g. <code>"L / g &gt; 50"</code>); the answer is computed from the formula,
+        rounded to "decimals", and marked within "tolerance". Leave empty for a fixed item.
+      </div>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(options) or canChangeOptions}" style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:16px; margin-top:16px;">
+      <h3 style="margin-top:0;">Answer Options</h3>
+      <div th:each="opt, iter : ${options}" style="border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:12px;">
+        <input type="hidden" name="optId" th:value="${opt.id}">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <b th:text="'Option ' + ${iter.count}">Option 1</b>
+          <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px;">
+            <input type="checkbox" name="correctOptIds" th:value="${opt.id}" th:checked="${opt.correct}" style="width:auto;">
+            Correct Answer
+          </label>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <input type="text" name="optTextEn" th:value="${opt.textEn}" required placeholder="English option text">
+          <input type="text" name="optTextMr" th:value="${opt.textMr}" placeholder="Marathi option text">
+        </div>
+        <input type="text" name="optMisconception" th:value="${opt.misconception}" placeholder="Misconception explanation (for distractors)" style="margin-top:6px;">
+        <label th:if="${canChangeOptions}" style="display:flex; align-items:center; gap:6px; margin:6px 0 0; font-size:12.5px; color:var(--danger);">
+          <input type="checkbox" name="removeOptIds" th:value="${opt.id}" style="width:auto;"> Remove this option
+        </label>
+      </div>
+
+      <!-- SRS D1: a single-correct item needs a pool of 1 correct + 5 distractors; candidates see 4. -->
+      <div th:if="${canChangeOptions}">
+        <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;"
+             th:text="'Pool: ' + ${#lists.size(options)} + ' options. Single correct: write 1 correct + 5 distractors. Multiple correct: up to 4 correct + 5 distractors. Each candidate sees 4.'">Pool note</div>
+        <div th:each="n : ${#numbers.sequence(0, 1)}" style="border:1px dashed var(--border); border-radius:var(--radius-md); padding:10px; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <b>New option</b>
+            <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px;">
+              <input type="checkbox" name="newOptCorrect" th:value="${n}" style="width:auto;"> Correct Answer
+            </label>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <input type="text" name="newOptTextEn" placeholder="English option text (leave blank to skip)">
+            <input type="text" name="newOptTextMr" placeholder="Marathi option text">
+          </div>
+          <input type="text" name="newOptMisconception" placeholder="Misconception this distractor is built on" style="margin-top:6px;">
+        </div>
+      </div>
+    </div>
+
+    <label>Solution / Pedagogical Rationale (English)</label>
+    <textarea name="rationaleEn" rows="3" th:text="${question.rationaleEn}"></textarea>
+
+    <label>Solution / Pedagogical Rationale (Marathi)</label>
+    <textarea name="rationaleMr" rows="3" th:text="${question.rationaleMr}"></textarea>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div>
+        <label>Grading Rubric (English — Short-Text / Oral)</label>
+        <textarea name="rubricEn" rows="2" th:text="${question.rubricEn}"></textarea>
+      </div>
+      <div>
+        <label>Grading Rubric (Marathi — तोंडी / लेखी निकष)</label>
+        <textarea name="rubricMr" rows="2" th:text="${question.rubricMr}"></textarea>
+      </div>
+    </div>
+
+    <label>Extended Solution Notes (Legacy / Detailed)</label>
+    <textarea name="solutionText" rows="2" th:text="${question.solutionText}"></textarea>
+
+    <div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <button type="submit" name="saveAction" value="save" class="btn btn-primary">Save Question Updates</button>
+      <button th:if="${canSubmit}" type="submit" name="saveAction" value="submit" class="btn btn-accent">Save &amp; Send / Resubmit for SME Approval</button>
+      <button th:if="${canDiscard}" type="submit" name="saveAction" value="discard" class="btn btn-danger"
+              data-confirm="Permanently discard this unsent draft item?">Discard Draft</button>
+      <a th:href="@{/questions/{id}(id=${question.id})}" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+
+  <div th:if="${historyEntries != null and !#lists.isEmpty(historyEntries)}" style="margin-top:24px; border-top:1px solid var(--border); padding-top:16px;">
+    <h3 style="margin:0 0 10px; font-size:15px;">Editorial &amp; Review Audit History</h3>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr><th>Actor</th><th>From &rarr; To</th><th>Note / Comment</th><th>When</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="h : ${historyEntries}">
+            <td th:text="${h.actor}">EMP</td>
+            <td><span th:text="${h.fromStatus}">DRAFT</span> &rarr; <b th:text="${h.toStatus}">SUBMITTED</b></td>
+            <td th:text="${h.note}">Note</td>
+            <td style="font-size:12px; color:var(--text-muted);" th:text="${h.at}">Date</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

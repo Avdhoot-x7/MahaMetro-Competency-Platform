@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System Administration Console - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('home')}"></header>
+
+<main class="card wide">
+  <div class="workspace-banner admin">
+    <div>
+      <span class="workspace-role-chip" style="background:#eef2ff; color:#312e81;">System Administration · Master Control</span>
+      <h1 style="margin:0 0 4px; font-size:21px;">Welcome, <span th:text="${employee.nameEn}">System Administrator</span></h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
+        Staff ID: <b th:text="${employee.empId}">ADMIN</b> &middot; Scope: Full Database, Access Control &amp; Governance
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/admin/requests}" class="btn btn-primary btn-sm">
+        Access Requests (<span th:text="${pendingRequests}">0</span>)
+      </a>
+      <a th:href="@{/admin/employees}" class="btn btn-outline btn-sm">Staff Database</a>
+      <a th:href="@{/admin/audit}" class="btn btn-outline btn-sm">Audit Logs</a>
+    </div>
+  </div>
+
+  <!-- Governance KPI Strip -->
+  <div class="kpi-grid">
+    <div class="stat-card">
+      <div class="stat-label">Assessed Workforce</div>
+      <div class="stat-value" th:text="${assesseeCount}">0</div>
+      <div class="stat-desc"><span th:text="${totalStaff}">0</span> total directory accounts</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">Pending Login / Access Requests</div>
+      <div class="stat-value" th:text="${pendingRequests}">0</div>
+      <div class="stat-desc">Account unlock, reset &amp; role approvals</div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-label">Locked / Inactive Accounts</div>
+      <div class="stat-value" th:text="${inactiveOrLocked}">0</div>
+      <div class="stat-desc">Security lockouts or deactivated IDs</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Active Assessments &amp; Bank</div>
+      <div class="stat-value"><span th:text="${publishedTests}">0</span> / <span th:text="${approvedQuestions}">0</span></div>
+      <div class="stat-desc"><span th:text="${submittedQuestions}">0</span> pending SME review</div>
+    </div>
+  </div>
+
+  <!-- Pending Access Requests Preview (only when pending > 0) -->
+  <div th:if="${pendingRequests > 0}" style="background:#fff7ed; border:1px solid #fed7aa; border-left:4px solid #c2410c; border-radius:var(--radius-md); padding:14px 18px; margin-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+      <b style="color:#9a3412;">Pending Login &amp; Access Requests Requiring Action</b>
+      <a th:href="@{/admin/requests}" class="btn btn-accent btn-sm">Review &amp; Accept / Deny &rarr;</a>
+    </div>
+    <div class="table-responsive" style="margin:0;">
+      <table>
+        <thead>
+          <tr><th>Type</th><th>Emp ID</th><th>Requester</th><th>Reason</th><th>Submitted</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="r : ${pendingReqList}">
+            <td><span class="badge amber" th:text="${r.requestType}">UNLOCK</span></td>
+            <td><b th:text="${r.empId}">ID</b></td>
+            <td th:text="${r.requesterName}">Name</td>
+            <td th:text="${#strings.abbreviate(r.reason, 60)}">Reason</td>
+            <td th:text="${r.createdAt != null ? #temporals.format(r.createdAt, 'yyyy-MM-dd HH:mm') : ''}">Time</td>
+            <td><a th:href="@{/admin/requests}" class="btn btn-outline btn-sm">Inspect</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Master Database & Operations Modules -->
+  <h2 style="margin-top:8px;">Administration &amp; Database Control Modules</h2>
+  <div class="action-grid">
+    <div class="action-card">
+      <div>
+        <h3 class="action-card-title">Staff Directory &amp; Role Assignment</h3>
+        <p class="action-card-desc">Create, edit, activate/deactivate accounts, reset passwords, unlock accounts, manage roles &amp; import SAP HR CSV/Excel.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a th:href="@{/admin/employees}" class="btn btn-primary btn-sm">Manage Employees</a>
+        <a th:href="@{/admin/employees/import}" class="btn btn-outline btn-sm">Bulk Import</a>
+      </div>
+    </div>
+
+    <div class="action-card">
+      <div>
+        <h3 class="action-card-title">Login, Unlock &amp; Change Requests</h3>
+        <p class="action-card-desc">Accept or deny new account requests, password resets, locked-account unlocks, HR corrections, and exam re-open appeals.</p>
+      </div>
+      <a th:href="@{/admin/requests}" class="btn btn-accent btn-sm">Open Request Queue</a>
+    </div>
+
+    <div class="action-card">
+      <div>
+        <h3 class="action-card-title">Competency Framework &amp; Matrix</h3>
+        <p class="action-card-desc">Edit competencies, role families, grade offsets, cut scores, and required proficiency level mappings across roles.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a th:href="@{/admin/framework}" class="btn btn-primary btn-sm">Framework Editor</a>
+        <a th:href="@{/admin/interventions}" class="btn btn-outline btn-sm">Training Catalogue</a>
+      </div>
+    </div>
+
+    <div class="action-card">
+      <div>
+        <h3 class="action-card-title">Assessments, Questions &amp; Proctoring</h3>
+        <p class="action-card-desc">Schedule/edit exams, inspect live proctored sessions, force-submit or reopen locked attempts, and edit question bank entries.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a th:href="@{/admin/tests}" class="btn btn-primary btn-sm">Tests (<span th:text="${publishedTests}">0</span>)</a>
+        <a th:href="@{/proctor/flags}" class="btn btn-danger btn-sm">Flags (<span th:text="${flaggedAttempts}">0</span>)</a>
+        <a th:href="@{/questions}" class="btn btn-outline btn-sm">Questions</a>
+      </div>
+    </div>
+
+    <div class="action-card">
+      <div>
+        <h3 class="action-card-title">Workforce Executive Scorecards</h3>
+        <p class="action-card-desc">Inspect operational readiness analytics (strictly excludes system admin and non-assessee governance accounts).</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a th:href="@{/dashboards/org}" class="btn btn-primary btn-sm">Org Scorecard</a>
+        <a th:href="@{/results}" class="btn btn-outline btn-sm">Staff Rankings</a>
+      </div>
+    </div>
+
+    <div class="action-card">
+      <div>
+        <h3 class="action-card-title">Security &amp; Database Audit Trail</h3>
+        <p class="action-card-desc">Inspect login lockouts, role grants, score publications, test schedule changes, and database record updates.</p>
+      </div>
+      <a th:href="@{/admin/audit}" class="btn btn-outline btn-sm">Explore Audit Logs</a>
+    </div>
+  </div>
+
+  <!-- Recent Audit Trail Snapshot -->
+  <div style="margin-top:24px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2 style="margin:0;">Recent System Activity</h2>
+      <a th:href="@{/admin/audit}" class="btn btn-outline btn-sm">View Full Log &rarr;</a>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="l : ${recentAuditLogs}">
+            <td style="white-space:nowrap; font-size:12.5px; color:var(--text-muted);" th:text="${l.at != null ? #temporals.format(l.at, 'yyyy-MM-dd HH:mm:ss') : ''}">Time</td>
+            <td><b th:text="${l.actor}">ADMIN</b></td>
+            <td><span class="badge blue" th:text="${l.action}">action</span></td>
+            <td th:text="${l.entity + (l.entityId != null and !l.entityId.isEmpty() ? ' #' + l.entityId : '')}">entity</td>
+            <td style="font-size:13px; color:var(--text-muted);" th:text="${l.detail}">detail</td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(recentAuditLogs)}"><td colspan="5" style="text-align:center; color:var(--text-muted);">No audit records yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

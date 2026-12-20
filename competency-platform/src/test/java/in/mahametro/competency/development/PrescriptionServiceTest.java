@@ -38,6 +38,9 @@ class PrescriptionServiceTest {
     @Autowired
     EmployeeRepository employeeRepository;
 
+    @Autowired
+    in.mahametro.competency.scoring.CompetencyScoreRepository scoreRepository;
+
     private Employee employee;
     private Employee supervisor;
 
@@ -140,5 +143,25 @@ class PrescriptionServiceTest {
         assertEquals("confirmed", confirmed.getStatus());
         assertEquals(supervisor.getEmpId(), confirmed.getConfirmedBy());
         assertNotNull(confirmed.getConfirmedAt());
+    }
+
+    @Test
+    void testStrengthItemsReceive180DayTargetDate() {
+        employee.setRoleFamilyCode("SC");
+        employee.setGradeCode("G1");
+        employeeRepository.save(employee);
+        scoreRepository.save(new in.mahametro.competency.scoring.CompetencyScore(
+                employee.getId(), "C02", "T0", "knowledge", 92.0, "test"));
+
+        DevelopmentPlan plan = prescriptionService.generatePlan(employee, "baseline");
+        List<DevelopmentPlanItem> items = prescriptionService.getItems(plan.getId());
+        List<DevelopmentPlanItem> strengths = items.stream()
+                .filter(it -> "strength".equalsIgnoreCase(it.getGapType()))
+                .toList();
+        assertFalse(strengths.isEmpty(), "Expected at least one strength item for 92% score");
+        for (DevelopmentPlanItem item : strengths) {
+            assertNotNull(item.getTargetDate(), "Strength items must have a 180-day target date");
+            assertTrue(item.getTargetDate().isAfter(LocalDateTime.now().plusDays(170)));
+        }
     }
 }

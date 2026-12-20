@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Competency Framework &amp; Matrix Editor - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('tests')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+      <h1 style="margin:0 0 4px;">Competency Framework &amp; Role Profile Editor</h1>
+      <p style="margin:0; color:var(--text-muted); font-size:14px;">Manage base competency levels per Role Family, edit Competency definitions/safety flags, and calibrate Grade Cut Scores.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/admin/framework/sub-competencies}" class="btn btn-secondary btn-sm">Sub-competencies</a>
+      <a th:href="@{/admin/framework/role-marking}" class="btn btn-secondary btn-sm">Role Marking</a>
+      <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <div class="tab-strip">
+    <button type="button" class="tab-btn active" data-tab-target="tab-rp">Role Family Matrix (<span th:text="${selectedFamily}">TO</span>)</button>
+    <button type="button" class="tab-btn" data-tab-target="tab-comp">Competency Master (<span th:text="${competencies.size()}">44</span>)</button>
+    <button type="button" class="tab-btn" data-tab-target="tab-cuts">Proficiency Cut Scores</button>
+  </div>
+
+  <!-- Tab 1: Role Profile Matrix -->
+  <div id="tab-rp" class="tab-panel active">
+    <form th:action="@{/admin/framework}" method="get" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+      <label for="familySel" style="margin:0;">Select Role Family:</label>
+      <select id="familySel" name="family" data-submit-on-change="true" style="max-width:340px;">
+        <option th:each="rf : ${families}" th:value="${rf.code}"
+                th:selected="${rf.code == selectedFamily}"
+                th:text="${rf.code + ' - ' + rf.nameEn + ' (' + rf.jobGroup + ')'}">TO</option>
+      </select>
+    </form>
+
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr><th>Code</th><th>Competency</th><th>Category</th><th>Safety Critical</th><th>Required Base Level (1-5)</th><th>Update</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="c : ${competencies}" th:with="rp=${profileMap[c.code]}">
+            <td><b th:text="${c.code}">C01</b></td>
+            <td>
+              <span th:text="${c.nameEn}">Name</span>
+              <div style="font-size:12px; color:var(--text-muted);" th:if="${!c.nameMr.isEmpty()}" th:text="${c.nameMr}">Marathi</div>
+            </td>
+            <td><span th:text="${c.category}">Core</span> <span th:if="${c.proposed}" class="badge amber">Proposed</span></td>
+            <td><span th:if="${c.safetyCritical}" class="badge red">Safety Gate</span><span th:if="${!c.safetyCritical}">Standard</span></td>
+            <td colspan="2">
+              <form th:action="@{/admin/framework/role-profile}" method="post" style="display:flex; gap:8px; align-items:center; margin:0;">
+                <input type="hidden" name="roleFamilyCode" th:value="${selectedFamily}">
+                <input type="hidden" name="competencyCode" th:value="${c.code}">
+                <select name="baseLevel" style="max-width:110px; padding:6px 8px;">
+                  <option th:each="lvl : ${#numbers.sequence(1,5)}" th:value="${lvl}"
+                          th:selected="${rp != null and rp.baseLevel == lvl}" th:text="'L' + ${lvl}">L1</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm" th:text="${rp != null ? 'Propose Update' : 'Propose'}">Propose</button>
+                <span th:if="${rp != null and rp.approvalStatus == 'PENDING_HOD'}" class="badge amber" th:text="'Pending HoD: L' + ${rp.pendingBaseLevel}">Pending</span>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab 2: Edit Competency Definitions -->
+  <div id="tab-comp" class="tab-panel">
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr><th>Code</th><th>English Title &amp; Marathi Title</th><th>Category &amp; Safety</th><th>Save</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="c : ${competencies}">
+            <td><b th:text="${c.code}">C01</b></td>
+            <td colspan="3">
+              <form th:action="@{/admin/framework/competency}" method="post" style="display:grid; grid-template-columns:2fr 2fr 1fr auto auto; gap:8px; align-items:center; margin:0;">
+                <input type="hidden" name="code" th:value="${c.code}">
+                <input type="hidden" name="family" th:value="${selectedFamily}">
+                <input type="text" name="nameEn" th:value="${c.nameEn}" required style="padding:6px 8px;">
+                <input type="text" name="nameMr" th:value="${c.nameMr}" placeholder="Marathi title" style="padding:6px 8px;">
+                <select name="category" style="padding:6px 8px;">
+                  <option value="Core" th:selected="${c.category == 'Core'}">Core</option>
+                  <option value="Behavioural" th:selected="${c.category == 'Behavioural'}">Behavioural</option>
+                  <option value="Domain" th:selected="${c.category == 'Domain'}">Domain</option>
+                </select>
+                <label style="display:flex; align-items:center; gap:4px; margin:0; font-size:12px;">
+                  <input type="checkbox" name="safetyCritical" value="true" th:checked="${c.safetyCritical}" style="width:auto;"> Safety
+                </label>
+                <button type="submit" class="btn btn-outline btn-sm">Save</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab 3: Cut Scores -->
+  <div id="tab-cuts" class="tab-panel">
+    <div class="table-responsive">
+      <table>
+        <thead><tr><th>Level</th><th>Minimum Percentage (%)</th><th>Label (English)</th><th>Save</th></tr></thead>
+        <tbody>
+          <tr th:each="cs : ${cutScores}">
+            <td><b th:text="'Level ' + ${cs.levelNo}">L1</b></td>
+            <td colspan="3">
+              <form th:action="@{/admin/framework/cut-scores}" method="post" style="display:flex; gap:10px; align-items:center; margin:0; flex-wrap:wrap;">
+                <input type="hidden" name="levelNo" th:value="${cs.levelNo}">
+                <input type="hidden" name="family" th:value="${selectedFamily}">
+                <input type="number" step="0.01" min="0" max="100" name="minScore" th:value="${cs.minScore}" style="max-width:120px; padding:6px 8px;">
+                <input type="text" name="labelEn" th:value="${cs.labelEn}" required style="max-width:260px; padding:6px 8px;">
+                <button type="submit" class="btn btn-primary btn-sm">Update Cut Score</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/dashboards.js}" defer></script>
+</body>
+</html>

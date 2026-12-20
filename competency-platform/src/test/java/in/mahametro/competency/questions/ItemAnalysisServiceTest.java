@@ -147,7 +147,42 @@ class ItemAnalysisServiceTest {
         assertTrue(result.isNegativeDiscrimination(), "r < 0 must be flagged as negative discrimination");
         assertTrue(result.getFlags().stream().anyMatch(f -> f.contains("Negative discrimination")));
         assertTrue(result.getAction().contains("Remove from exams at once"));
-        // Check that question was automatically returned to review pool
-        assertEquals(Question.STATUS_REVIEW, q.getStatus(), "Question with r < 0 must be reverted to review status");
+        // A sealed exam item is never reopened for reading: it is retired automatically instead.
+        assertEquals(Question.STATUS_RETIRED, q.getStatus(), "Sealed item with r < 0 must be retired");
+    }
+
+    @Test
+    void testSjtPearsonCorrelationAutoReturnAndLanguageBiasAlert() {
+        Question sjt = createQuestion(4L, "Q-SJT-BIAS");
+        sjt.setQtype("sjt");
+        sjt.setDifficultyBand("easy"); // Intentionally misaligned with p ~ 0.50 -> medium? Wait: p=0.25 -> hard (2 steps)
+
+        List<AttemptItem> items = new ArrayList<>();
+        // 40 valid attempts: 20 EN (mean score ~0.95) vs 20 MR (mean score ~0.25) -> bias > 0.15 & overall p ~ 0.60, weak r_pb
+        for (long i = 1; i <= 40; i++) {
+            boolean isMr = i > 20;
+            double scoreRatio = isMr ? 0.25 : 0.90;
+            AttemptItem item = new AttemptItem(i, sjt.getId(), 1, "CORE-01", "1", "sjt", BigDecimal.ONE, "1,2,3,4");
+            item.setAwardedScore(BigDecimal.valueOf(scoreRatio));
+            item.setIsCorrect(scoreRatio >= 0.99);
+            items.add(item);
+
+            Attempt att = new Attempt(100L, i, "T0", 123L, null);
+            att.setStatus(Attempt.STATUS_SCORED);
+            att.setDisplayLang(isMr ? "MR" : "EN");
+            // Inverse correlation on rest scores to trigger weak/negative discrimination too
+            att.setScore(BigDecimal.valueOf(isMr ? 80.0 : 40.0));
+            when(attemptRepository.findById(i)).thenReturn(Optional.of(att));
+        }
+
+        when(attemptItemRepository.findByQuestionId(sjt.getId())).thenReturn(items);
+        when(optionRepository.findByQuestionIdOrderByOrdAsc(sjt.getId())).thenReturn(List.of());
+
+        ItemAnalysisService.ItemAnalysisResult result = service.analyzeQuestion(sjt, true);
+        assertEquals(40, result.getN());
+        assertNotNull(result.getPointBiserial());
+        assertTrue(result.getFlags().stream().anyMatch(f -> f.contains("Language bias")),
+                "EN vs MR difficulty gap > 0.15 must raise language bias flag: " + result.getFlags());
+        assertEquals(Question.STATUS_RETIRED, sjt.getStatus());
     }
 }

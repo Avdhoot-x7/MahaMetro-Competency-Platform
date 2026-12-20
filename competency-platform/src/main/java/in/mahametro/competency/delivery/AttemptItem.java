@@ -31,6 +31,21 @@ public class AttemptItem {
     private BigDecimal awardedScore;
     private Boolean isCorrect;
     private LocalDateTime answeredAt;
+    private Long responseMediaId;
+    /** Seconds this question was actually open, measured by the server (the page's own count can be faked). */
+    private int serverSeconds = 0;
+    /** Instance ID (SRS QB-13): item code + a unique instance serial. */
+    private String instanceCode;
+    /** Values a formula template generated for this instance (Phase 3); null for fixed items. */
+    private String generatedValues;
+
+    public String getInstanceCode() { return instanceCode; }
+    public void setInstanceCode(String instanceCode) { this.instanceCode = instanceCode; }
+    public String getGeneratedValues() { return generatedValues; }
+    public void setGeneratedValues(String generatedValues) { this.generatedValues = generatedValues; }
+
+    public int getServerSeconds() { return serverSeconds; }
+    public void setServerSeconds(int serverSeconds) { this.serverSeconds = Math.max(0, serverSeconds); }
 
     protected AttemptItem() {
     }
@@ -161,5 +176,13 @@ public class AttemptItem {
 
     public void setAnsweredAt(LocalDateTime answeredAt) {
         this.answeredAt = answeredAt;
+    }
+
+    public Long getResponseMediaId() {
+        return responseMediaId;
+    }
+
+    public void setResponseMediaId(Long responseMediaId) {
+        this.responseMediaId = responseMediaId;
     }
 }

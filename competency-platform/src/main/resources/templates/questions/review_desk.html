@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review desk - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('questions')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div>
+      <h1 style="margin:0 0 4px;">Review desk</h1>
+      <p style="margin:0; color:var(--text-muted); font-size:14px;" th:if="${multiStage}">
+        Items under review, by stage. Exam items: 2 content reviewers (2 SMEs if safety-critical), then the language
+        editor, then the Assessment Cell. Practice items: 1 SME, then the language editor. Items are grouped by
+        sub-competency so you review a whole pool at once.
+      </p>
+      <p style="margin:0; color:var(--text-muted); font-size:14px;" th:unless="${multiStage}">
+        Items waiting for SME approval. Multi-stage review routes are switched off on this server.
+      </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/questions/production-report}" class="btn btn-outline btn-sm">Production report</a>
+      <a th:href="@{/questions}" class="btn btn-outline btn-sm">&larr; Question bank</a>
+    </div>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <form th:action="@{/questions/review-desk}" method="get" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+    <label for="stageSel" style="margin:0;">Stage</label>
+    <select id="stageSel" name="stage" data-submit-on-change="true" style="max-width:220px;">
+      <option value="">All stages</option>
+      <option value="SME" th:selected="${stageFilter == 'SME'}">SME review</option>
+      <option value="SECOND" th:selected="${stageFilter == 'SECOND'}">Second review</option>
+      <option value="LANGUAGE" th:selected="${stageFilter == 'LANGUAGE'}">Language review</option>
+      <option value="CELL" th:selected="${stageFilter == 'CELL'}">Cell approval</option>
+    </select>
+    <label for="compSel" style="margin:0;">Competency</label>
+    <select id="compSel" name="competency" data-submit-on-change="true" style="max-width:320px;">
+      <option value="">All</option>
+      <option th:each="c : ${competencies}" th:value="${c.code}" th:selected="${c.code == competency}"
+              th:text="${c.code + ' - ' + c.nameEn}">C01</option>
+    </select>
+    <span class="badge blue" th:text="${#lists.size(rows)} + ' item(s)'">0</span>
+  </form>
+
+  <p th:if="${#lists.isEmpty(rows)}" style="color:var(--text-muted);">Nothing is waiting here.</p>
+  <div class="table-responsive" th:unless="${#lists.isEmpty(rows)}">
+    <table>
+      <thead>
+      <tr><th>Item</th><th>Sub-competency</th><th>DoD</th><th>Format</th><th>Pool</th><th>Origin</th><th>Stage</th><th></th></tr>
+      </thead>
+      <tbody>
+      <tr th:each="r : ${rows}">
+        <td><b th:text="${r.question.displayCode}">D07-03-4-0001</b></td>
+        <td th:text="${r.question.subCompetencyCode != null ? r.question.subCompetencyCode : r.question.competencyCode}">D07.3</td>
+        <td th:text="${r.question.dod != null ? r.question.dod : r.question.targetLevel}">4</td>
+        <td th:text="${r.question.qtype}">single</td>
+        <td th:text="${r.question.pool}">exam</td>
+        <td th:text="${r.question.origin}">ai_draft</td>
+        <td><span class="badge" th:classappend="${r.canAct ? 'amber' : ''}" th:text="${r.stageLabel}">SME review</span></td>
+        <td><a th:href="@{/questions/review-desk/{id}(id=${r.question.id})}" class="btn btn-sm"
+               th:classappend="${r.canAct ? 'btn-primary' : 'btn-outline'}" th:text="${r.canAct ? 'Review' : 'View'}">Review</a></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

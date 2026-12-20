@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Score Moderation &amp; Calibration Console - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('moderation')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div>
+      <span class="badge blue">HoD &amp; Assessment Cell Calibration</span>
+      <h1 style="margin:6px 0 4px;">Moderation &amp; Discrepancy Release Console</h1>
+      <p style="margin:0; color:var(--text-muted); font-size:13.5px;">
+        Review provisional assessment and supervisor ratings, verify multi-assessor discrepancies (&gt;1 level gap), and release scores to employee profiles.
+      </p>
+    </div>
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Released</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <div class="kpi-grid" style="margin-bottom:18px;">
+    <div class="stat-card">
+      <div class="stat-label">Visible Rows</div>
+      <div class="stat-value" th:text="${#lists.size(rows)}">0</div>
+      <div class="stat-desc">Scoped to authorized department(s)</div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-label">Awaiting Moderation</div>
+      <div class="stat-value" th:text="${pendingCount}">0</div>
+      <div class="stat-desc">Provisional scores not yet released</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">Discrepancy Alerts (&gt;1 Level)</div>
+      <div class="stat-value" style="color:var(--danger);" th:text="${flaggedCount}">0</div>
+      <div class="stat-desc">Supervisor rating diverges from CBT</div>
+    </div>
+  </div>
+
+  <form th:action="@{/moderation}" method="get" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:#f8fafc; border:1px solid var(--border); padding:12px; border-radius:var(--radius-md); margin-bottom:16px;">
+    <select name="dept" style="max-width:240px; margin:0;" data-submit-on-change="true">
+      <option value="">All Authorized Departments</option>
+      <option th:each="d : ${departments}" th:value="${d}" th:text="${d}" th:selected="${d == selectedDept}">Operations</option>
+    </select>
+    <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px;">
+      <input type="checkbox" name="showAll" value="true" th:checked="${showAll}" style="width:auto;" data-submit-on-change="true">
+      Include already RELEASED scores
+    </label>
+    <button type="submit" class="btn btn-primary btn-sm">Apply Filter</button>
+  </form>
+
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Staff Member</th>
+          <th>Department</th>
+          <th>Competency &amp; Cycle</th>
+          <th>Objective vs Supervisor Rating</th>
+          <th>Status &amp; Discrepancy</th>
+          <th>Moderation Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="r : ${rows}">
+          <td>
+            <b th:text="${r.employeeName}">Employee</b>
+            <div style="font-size:12px; color:var(--text-muted);" th:text="${r.empId}">EMP</div>
+          </td>
+          <td>
+            <span th:text="${r.department}">Operations</span>
+          </td>
+          <td>
+            <b th:text="${r.competencyCode}">C01</b>
+            <div style="font-size:12px; color:var(--text-muted);" th:text="${r.competencyName}">Competency</div>
+            <div style="font-size:12px; color:var(--text-muted);" th:text="'Cycle: ' + ${r.cycle}">T0</div>
+          </td>
+          <td>
+            <div th:if="${r.objectiveScore != null}">
+              <span class="badge blue">Objective CBT/Practical</span>
+              <b style="margin-left:6px;" th:text="${#numbers.formatDecimal(r.objectiveScore, 1, 1)} + '% (L' + ${r.objectiveLevel} + ')'">75%</b>
+            </div>
+            <div th:if="${r.ratingScore != null}" style="margin-top:4px;">
+              <span class="badge">Supervisor Rating</span>
+              <b style="margin-left:6px;" th:text="${#numbers.formatDecimal(r.ratingScore, 1, 1)} + '%' + (${r.ratingLevel != null} ? ' (L' + ${r.ratingLevel} + ')' : '')">L3</b>
+            </div>
+            <div th:if="${r.levelDiff != null}" style="font-size:11.5px; color:var(--text-muted); margin-top:2px;"
+                 th:text="'Level diff: ' + ${r.levelDiff}">Diff</div>
+          </td>
+          <td>
+            <span class="badge"
+                  th:classappend="${r.moderationStatus == 'RELEASED' ? 'green' : 'amber'}"
+                  th:text="${r.moderationStatus}">MOD_PENDING</span>
+            <div th:if="${r.discrepancyFlagged}" style="margin-top:4px;">
+              <span class="badge red">Level Gap &gt; 1 Flagged</span>
+            </div>
+            <div th:if="${r.moderationNote != null and !r.moderationNote.isEmpty()}"
+                 style="font-size:12px; color:var(--text-muted); margin-top:4px;"
+                 th:text="${r.moderationNote}">Note</div>
+          </td>
+          <td>
+            <div th:if="${r.moderationStatus != 'RELEASED'}" style="display:flex; flex-direction:column; gap:6px;">
+              <form th:action="@{/moderation/release/{sid}(sid=${r.scoreId})}" method="post" style="display:flex; gap:6px; align-items:center; margin:0; flex-wrap:wrap;">
+                <input type="text" name="note" placeholder="Calibration note..." style="max-width:170px; margin:0; padding:5px 8px; font-size:12px;">
+                <button type="submit" class="btn btn-primary btn-sm">Release Score</button>
+              </form>
+              <form th:action="@{/moderation/release-employee}" method="post" style="margin:0;">
+                <input type="hidden" name="employeeId" th:value="${r.employeeId}">
+                <input type="hidden" name="cycle" th:value="${r.cycle}">
+                <button type="submit" class="btn btn-outline btn-sm"
+                        data-confirm="Release all pending cycle scores for this employee?">Release All Cycle Scores</button>
+              </form>
+            </div>
+            <span th:if="${r.moderationStatus == 'RELEASED'}" style="font-size:12px; color:#15803d; font-weight:600;">Released</span>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(rows)}">
+          <td colspan="6" style="text-align:center; padding:26px; color:var(--text-muted);">No scores awaiting moderation in your scope.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

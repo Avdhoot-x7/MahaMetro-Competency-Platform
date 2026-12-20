@@ -3,109 +3,116 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Question & Solution Review - Maha Metro</title>
+  <title>Question &amp; Answer Review - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
-    .review-card { background:#fff; border:1px solid #ddd; border-radius:8px; padding:20px; margin-bottom:24px; box-shadow:0 1px 3px rgba(0,0,0,0.05); }
-    .review-header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding-bottom:10px; margin-bottom:14px; }
-    .opt-box { padding:10px 14px; border:1px solid #e0e0e0; border-radius:6px; margin-bottom:8px; font-size:14px; }
-    .opt-correct { background:#e8f5e9; border-color:#81c784; }
-    .opt-wrong-selected { background:#ffebee; border-color:#e57373; }
-    .rationale-box { background:#f5f7fa; border-left:4px solid #1976d2; padding:14px; border-radius:4px; margin-top:14px; font-size:13px; line-height:1.5; }
-    .misconception-box { background:#fff3e0; border-left:4px solid #ff9800; padding:10px 14px; border-radius:4px; margin-top:8px; font-size:13px; color:#e65100; }
+    .review-card { border:1.5px solid #cbd5e1; border-radius:var(--radius-md); padding:18px; margin:16px 0; background:#fff; }
+    .review-card.correct { border-left:5px solid var(--success); }
+    .review-card.wrong { border-left:5px solid var(--danger); }
+    .review-opt { padding:10px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); margin:6px 0; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; }
+    .review-opt.is-right { background:#f0fdf4; border-color:#86efac; }
+    .review-opt.is-picked-wrong { background:#fef2f2; border-color:#fca5a5; }
+    .review-filter-bar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 14px; background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); margin:16px 0; }
   </style>
 </head>
 <body>
+<header th:replace="~{fragments/navbar :: navbar('delivery')}"></header>
+
 <main class="card wide">
-  <p><a th:href="@{/}">Home</a> &middot; <a th:href="@{/delivery/attempts/{id}/summary(id=${attempt.id})}">&larr; Back to Summary</a></p>
-
-  <div style="display:flex; justify-content:space-between; align-items:center;">
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border);">
     <div>
-      <h1 style="margin-bottom:4px;">Assessment Solution Review</h1>
-      <p style="margin:0; color:#666;" th:text="${test != null ? test.titleEn : 'Test'}">Test Title</p>
+      <span class="badge blue" th:text="${test != null ? test.code : 'REVIEW'}">REVIEW</span>
+      <h1 style="margin:6px 0 4px;">Question &amp; Solution Review</h1>
+      <p style="margin:0; font-size:13.5px; color:var(--text-muted);" th:if="${test != null}" th:text="${test.titleEn}">Assessment Title</p>
     </div>
-    <div style="text-align:right;">
-      <span style="font-size:20px; font-weight:bold;" th:text="${attempt.score} + ' / ' + ${attempt.maxScore} + ' (' + ${attempt.percent} + '%)'">Score</span><br>
-      <small style="color:#777;">Candidate: <b th:text="${employee.nameEn}">Employee</b></small>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:href="@{/delivery/attempts/{id}/summary(id=${attempt.id})}" class="btn btn-outline btn-sm">&larr; Back to Result</a>
+      <a th:href="@{/}" class="btn btn-outline btn-sm">Home</a>
     </div>
   </div>
 
-  <div style="background:#e8f4fd; border:1px solid #b3e5fc; border-radius:6px; padding:14px; margin:20px 0; font-size:13px; color:#0277bd;">
-    <b>Pedagogical Review &amp; Learning Support:</b> Reviewing correct rationales and misconceptions improves long-term technical retention. Your answers and the official SOP / Rule Book solutions are presented below in English and Marathi.
+  <!-- Filter Bar: All (default), Correct Only, Wrong Only -->
+  <div class="review-filter-bar">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <button type="button" class="btn btn-primary btn-sm" data-review-filter="all"
+              th:text="'All (' + ${#lists.size(reviewItems)} + ')'">All</button>
+      <button type="button" class="btn btn-outline btn-sm" data-review-filter="correct"
+              th:text="'Correct Only (' + ${#lists.size(reviewItems.?[item.isCorrect == true])} + ')'">Correct Only</button>
+      <button type="button" class="btn btn-outline btn-sm" data-review-filter="wrong"
+              th:text="'Wrong Only (' + ${#lists.size(reviewItems.?[item.isCorrect == false])} + ')'">Wrong Only</button>
+    </div>
+    <div id="reviewVisibleCount" style="font-size:13px; color:var(--text-muted); font-weight:600;"></div>
   </div>
 
-  <div th:each="r, iterStat : ${reviewItems}" class="review-card">
-    <div class="review-header">
+  <div id="reviewEmptyFilterMsg" style="display:none; padding:24px; text-align:center; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:var(--radius-md); color:var(--text-muted); font-size:14px;">
+    No questions match the selected filter.
+  </div>
+
+  <div th:each="r : ${reviewItems}" class="review-card question"
+       th:attr="data-outcome=${r.item.isCorrect == true ? 'correct' : (r.item.isCorrect == false ? 'wrong' : 'pending')}"
+       th:classappend="${r.item.isCorrect == true ? 'correct' : (r.item.isCorrect == false ? 'wrong' : '')}">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
       <div>
-        <span style="font-size:16px; font-weight:bold; color:#1a237e;" th:text="'Question #' + ${r.item.position}">Question #1</span>
-        &middot; <span class="badge" th:text="${r.item.competencyCode}">CORE-01</span>
-        &middot; <small th:text="'[' + ${r.item.qtype} + ']'"></small>
+        <b th:text="'Question ' + ${r.item.position}">Question 1</b> &middot;
+        <span class="badge" th:text="${r.item.competencyCode}">COMP</span>
+        <span style="font-size:12px; color:var(--text-muted);" th:text="${r.question.code}">QCODE</span>
       </div>
       <div>
-        <span th:if="${r.item.isCorrect}" style="background:#2e7d32; color:#fff; padding:4px 10px; border-radius:4px; font-weight:bold; font-size:12px;">
-          &#x2714; Correct (+<span th:text="${r.item.awardedScore}">1.0</span> marks)
-        </span>
-        <span th:if="${!r.item.isCorrect}" style="background:#d32f2f; color:#fff; padding:4px 10px; border-radius:4px; font-weight:bold; font-size:12px;">
-          &#x2716; Incorrect (0 marks)
-        </span>
+        <span th:if="${r.item.isCorrect == true}" class="badge green">Correct</span>
+        <span th:if="${r.item.isCorrect == false}" class="badge red">Incorrect</span>
+        <span th:if="${r.item.isCorrect == null}" class="badge">Under Evaluation</span>
       </div>
     </div>
 
-    <!-- Stem EN & MR -->
-    <div style="margin-bottom:16px;">
-      <div style="font-size:16px; font-weight:600; color:#222; margin-bottom:6px;" th:text="${r.question.stemEn}">Stem English</div>
-      <div th:if="${r.question.stemMr != null and !r.question.stemMr.isEmpty()}"
-           style="font-size:15px; color:#444; font-style:italic;" th:text="${r.question.stemMr}">Stem Marathi</div>
+    <div class="stem" th:utext="${r.html}">Question stem</div>
+    <div class="stem-mr" th:if="${r.question.stemMr != null and !r.question.stemMr.isEmpty()}" th:text="${r.question.stemMr}">Marathi stem</div>
+
+    <div class="question-media-container" th:if="${r.mediaUrl != null and !r.mediaUrl.isEmpty()}">
+      <img th:if="${r.mediaKind == 'image'}" th:src="@{${r.mediaUrl}}" alt="Question Visual" style="max-height:280px;" data-hide-on-error="true"/>
+      <audio th:if="${r.mediaKind == 'audio'}" controls style="width:100%; max-width:480px;"><source th:src="@{${r.mediaUrl}}"></audio>
+      <video th:if="${r.mediaKind == 'video'}" controls style="width:100%; max-width:520px;"><source th:src="@{${r.mediaUrl}}"></video>
     </div>
 
-    <!-- Options -->
-    <div th:if="${!#lists.isEmpty(r.options)}">
-      <div th:each="opt : ${r.options}" class="opt-box"
-           th:classappend="${opt.correct ? 'opt-correct' : (#strings.contains(r.item.selectedOptions, opt.id.toString()) ? 'opt-wrong-selected' : '')}">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <b th:if="${#strings.contains(r.item.selectedOptions, opt.id.toString())}">[Your Choice] </b>
-            <span th:text="${opt.textEn}">Option text English</span>
-            <span th:if="${opt.textMr != null and !opt.textMr.isEmpty()}" style="color:#666;" th:text="' / ' + ${opt.textMr}">Option text Marathi</span>
-          </div>
-          <div>
-            <span th:if="${opt.correct}" style="color:#2e7d32; font-weight:bold;">&#x2714; Correct Key</span>
-            <span th:if="${!opt.correct and #strings.contains(r.item.selectedOptions, opt.id.toString())}" style="color:#d32f2f; font-weight:bold;">&#x2716; Incorrect Choice</span>
-          </div>
+    <div th:if="${!#lists.isEmpty(r.options)}" style="margin-top:10px;">
+      <div th:each="opt : ${r.options}" class="review-opt"
+           th:with="picked=${r.item.selectedOptions != null and #arrays.contains(#strings.arraySplit(r.item.selectedOptions, ','), opt.id.toString())}"
+           th:classappend="${opt.correct ? 'is-right' : (picked ? 'is-picked-wrong' : '')}">
+        <div style="min-width:0; flex:1 1 200px;">
+          <span th:text="${opt.textEn}">Option EN</span>
+          <span th:if="${opt.textMr != null and !opt.textMr.isEmpty()}"
+                style="display:block; font-size:13px; color:#1e293b; font-weight:700; margin-top:2px;" th:text="${opt.textMr}">Option MR</span>
         </div>
-
-        <!-- Misconception warning if chosen -->
-        <div th:if="${#strings.contains(r.item.selectedOptions, opt.id.toString()) and !opt.correct and opt.misconception != null and !opt.misconception.isEmpty()}"
-             class="misconception-box">
-          <b>Identified Misconception:</b> <span th:text="${opt.misconception}">Misconception note</span>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span th:if="${picked}" class="badge blue">Your Answer</span>
+          <span th:if="${opt.correct}" class="badge green">Correct Answer</span>
         </div>
       </div>
     </div>
 
-    <!-- Answered text for numeric/fill_blank -->
-    <div th:if="${#lists.isEmpty(r.options) and r.item.answeredText != null and !r.item.answeredText.isEmpty()}" style="margin:12px 0;">
-      <p><b>Your Answer:</b> <span th:text="${r.item.answeredText}"></span></p>
-      <p th:if="${r.question.answerNumeric != null}"><b>Expected Value:</b> <span th:text="${r.question.answerNumeric} + ' (&plusmn;' + ${r.question.numericTolerance} + ')'"></span></p>
+    <div th:if="${#lists.isEmpty(r.options)}" style="margin-top:10px; font-size:13.5px;">
+      <div><b>Your Response:</b> <span th:text="${!#strings.isEmpty(r.item.answeredText) ? r.item.answeredText : '(Not answered)'}">-</span></div>
+      <div th:if="${!#strings.isEmpty(r.question.acceptedAnswers)}"><b>Accepted Answer:</b> <span th:text="${r.question.acceptedAnswers}">-</span></div>
+      <div th:if="${r.question.answerNumeric != null}"><b>Expected Value:</b> <span th:text="${r.question.answerNumeric}">-</span></div>
     </div>
 
-    <!-- Rationale and Source Reference -->
-    <div class="rationale-box">
-      <div style="font-weight:bold; color:#0d47a1; margin-bottom:4px;">Pedagogical Rationale &amp; Source Reference:</div>
-      <div th:text="${r.question.rationaleEn}">English Rationale</div>
-      <div th:if="${r.question.rationaleMr != null and !r.question.rationaleMr.isEmpty()}"
-           style="color:#333; margin-top:4px;" th:text="${r.question.rationaleMr}">Marathi Rationale</div>
-      <div th:if="${r.question.sourceRef != null and !r.question.sourceRef.isEmpty()}"
-           style="margin-top:8px; font-size:12px; color:#555;">
-        <b>Standard Operating Procedure / Source:</b> <span th:text="${r.question.sourceRef}">Source Reference</span>
+    <div class="solution" th:if="${!#strings.isEmpty(r.solutionHtml) or !#strings.isEmpty(r.question.rationaleEn) or !#strings.isEmpty(r.question.rationaleMr)}">
+      <b>Explanation &amp; Solution:</b>
+      <div th:if="${!#strings.isEmpty(r.question.rationaleEn)}" style="margin-top:4px;" th:text="${r.question.rationaleEn}"></div>
+      <div th:if="${!#strings.isEmpty(r.question.rationaleMr)}" style="margin-top:4px; color:#0f172a; font-weight:700;" th:text="${r.question.rationaleMr}"></div>
+      <div th:if="${#strings.isEmpty(r.question.rationaleEn) and !#strings.isEmpty(r.solutionHtml)}" style="margin-top:4px;" th:utext="${r.solutionHtml}"></div>
+      <div th:if="${!#strings.isEmpty(r.question.sourceRef)}" style="margin-top:6px; font-size:12px; color:var(--text-muted);">
+        <b>SOP Reference:</b> <span th:text="${r.question.sourceRef}">Source</span>
       </div>
     </div>
   </div>
 
-  <div style="text-align:center; margin-top:30px;">
-    <a th:href="@{/delivery/attempts/{id}/summary(id=${attempt.id})}" style="background:#1976d2; color:#fff; padding:10px 24px; text-decoration:none; border-radius:4px; font-weight:bold;">
-      &larr; Return to Test Summary
-    </a>
+  <div style="margin-top:24px; display:flex; gap:10px; flex-wrap:wrap;">
+    <a th:href="@{/delivery/attempts/{id}/summary(id=${attempt.id})}" class="btn btn-outline">&larr; Back to Result</a>
+    <a th:href="@{/plans}" class="btn btn-accent">Open Learning Plan (IDP) &rarr;</a>
   </div>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/review.js}" defer></script>
 </body>
 </html>

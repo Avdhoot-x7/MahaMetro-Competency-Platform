@@ -3,91 +3,142 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Create Test - Maha Metro Competency Assessment</title>
+  <title>Create Assessment Test - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<main class="card wide">
-  <p><a th:href="@{/admin/tests}">Back to assessment tests</a></p>
-  <h1>Create New Assessment Test</h1>
+<header th:replace="~{fragments/navbar :: navbar('tests')}"></header>
 
-  <p class="msg error" th:if="${error != null}" th:text="${error}"></p>
+<main class="card wide" style="max-width:920px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+    <h1 style="margin:0;">Create New Assessment</h1>
+    <a th:href="@{/admin/tests}" class="btn btn-outline btn-sm">&larr; Back to Tests</a>
+  </div>
 
-  <form th:action="@{/admin/tests/new}" method="post">
-    <div style="display:flex; gap:16px;">
-      <div style="flex:1;">
-        <label for="code">Test Code</label>
-        <input id="code" name="code" type="text" placeholder="e.g. T0-OPS-2027" required autofocus>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <form th:action="@{/admin/tests}" method="post">
+    <div style="display:grid; grid-template-columns:1fr 2fr 1fr; gap:12px;">
+      <div>
+        <label style="margin-top:0;">Test Code *</label>
+        <input type="text" name="code" required placeholder="e.g. T0-OPS-2026">
       </div>
-      <div style="flex:1;">
-        <label for="kind">Test Kind</label>
-        <select id="kind" name="kind">
-          <option value="T0">T0 (Baseline Assessment)</option>
-          <option value="PRACTICE">PRACTICE (Practice test)</option>
-          <option value="T1">T1 (First Re-test)</option>
-          <option value="T2">T2 (Second Re-test)</option>
-          <option value="T3">T3 (Third Re-test)</option>
+      <div>
+        <label style="margin-top:0;">Assessment Title (English) *</label>
+        <input type="text" name="titleEn" required placeholder="e.g. Baseline Operational Safety Assessment">
+      </div>
+      <div>
+        <label style="margin-top:0;">Cycle / Kind</label>
+        <select name="kind">
+          <option value="T0">T0 (Baseline)</option>
+          <option value="T1">T1 (Re-assessment)</option>
+          <option value="T2">T2</option>
+          <option value="T3">T3</option>
+          <option value="PRACTICE">PRACTICE</option>
         </select>
       </div>
     </div>
 
-    <label for="titleEn">Title (English)</label>
-    <input id="titleEn" name="titleEn" type="text" placeholder="e.g. Operations Baseline Competency Test 2027" required>
+    <label>Assessment Title (Marathi)</label>
+    <input type="text" name="titleMr" placeholder="मराठी शीर्षक (ऐच्छिक)">
 
-    <label for="titleMr">Title (Marathi)</label>
-    <input id="titleMr" name="titleMr" type="text" placeholder="उदा. संचालन पायाभूत सक्षमता चाचणी २०२७">
-
-    <div style="display:flex; gap:16px;">
-      <div style="flex:1;">
-        <label for="durationMinutes">Duration (Minutes)</label>
-        <input id="durationMinutes" name="durationMinutes" type="number" value="90" min="5" max="360" required>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px;">
+      <div>
+        <label>Duration (Minutes)</label>
+        <input type="number" name="durationMinutes" value="60" min="5" max="240" required>
       </div>
-      <div style="flex:1;">
-        <label for="maxAttempts">Max Attempts (0 = unlimited)</label>
-        <input id="maxAttempts" name="maxAttempts" type="number" value="1" min="0" max="10" required>
+      <div>
+        <label>Pass mark (%)</label>
+        <input type="number" name="passPercent" value="60" min="1" max="100" required>
       </div>
-      <div style="flex:1;">
-        <label for="itemsPerCompetency">Items per Competency</label>
-        <input id="itemsPerCompetency" name="itemsPerCompetency" type="number" value="3" min="1" max="20" required>
+      <div>
+        <label>Max Questions</label>
+        <input type="number" name="maxItems" value="30" min="1" max="200" required>
+      </div>
+      <div>
+        <label>Items / Competency</label>
+        <input type="number" name="itemsPerCompetency" value="3" min="1" max="20">
+      </div>
+      <div>
+        <label>Max Attempts</label>
+        <input type="number" name="maxAttempts" value="1" min="1" max="10">
       </div>
     </div>
 
-    <div style="display:flex; gap:16px;">
-      <div style="flex:1;">
-        <label for="targetType">Target Group</label>
-        <select id="targetType" name="targetType">
-          <option value="ALL">All Employees</option>
-          <option value="ROLE_FAMILY">Role Family (e.g. SC, TO)</option>
-          <option value="GRADE">Grade (e.g. G1, G2)</option>
-          <option value="DEPARTMENT">Department (e.g. Operations, Finance)</option>
-          <option value="EMPLOYEE">Specific Employee ID</option>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+      <div>
+        <label>Target Scope</label>
+        <select name="targetType">
+          <option value="ALL">ALL Assessees</option>
+          <option value="ROLE_FAMILY">ROLE_FAMILY</option>
+          <option value="GRADE">GRADE</option>
+          <option value="DEPARTMENT">DEPARTMENT</option>
+          <option value="EMPLOYEE">Specific EMP IDs</option>
         </select>
       </div>
-      <div style="flex:2;">
-        <label for="targetValue">Target Value(s) (comma-separated if multiple, blank for ALL)</label>
-        <input id="targetValue" name="targetValue" type="text" placeholder="e.g. SC, TO or Operations or DEMO-EMP1">
+      <div>
+        <label>Target Value (comma-separated if not ALL)</label>
+        <input type="text" name="targetValue" placeholder="e.g. SC,TO or Operations or DEMO-EMP1">
+      </div>
+      <div>
+        <label>Blueprint (Optional)</label>
+        <select name="blueprintId">
+          <option value="">Auto Role Profile</option>
+          <option th:each="bp : ${blueprints}" th:value="${bp.id}" th:text="${bp.name}">Blueprint</option>
+        </select>
       </div>
     </div>
 
-    <div style="display:flex; gap:16px;">
-      <div style="flex:1;">
-        <label for="startAt">Start Window (optional)</label>
-        <input id="startAt" name="startAt" type="datetime-local">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div>
+        <label>Window Opens At (Optional)</label>
+        <input type="datetime-local" name="startAt">
       </div>
-      <div style="flex:1;">
-        <label for="endAt">End Window (optional)</label>
-        <input id="endAt" name="endAt" type="datetime-local">
+      <div>
+        <label>Window Closes At (Optional)</label>
+        <input type="datetime-local" name="endAt">
       </div>
     </div>
 
-    <div style="margin: 16px 0;">
-      <label><input type="checkbox" name="shuffleQuestions" value="true" checked> Shuffle questions for each candidate</label><br>
-      <label><input type="checkbox" name="shuffleOptions" value="true" checked> Shuffle option choices for each question</label><br>
-      <label><input type="checkbox" name="allowBack" value="true" checked> Allow navigating back to previous questions</label>
+    <!-- Proctoring & Paper Controls -->
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:16px; margin-top:16px;">
+      <h3 style="margin-top:0;">Proctoring &amp; Paper Rules</h3>
+      <div style="display:grid; grid-template-columns:1fr 2fr; gap:12px; align-items:center;">
+        <div>
+          <label style="margin-top:0;">Max Focus / Tab Departures</label>
+          <input type="number" name="maxTabSwitches" value="3" min="1" max="20">
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:14px; padding-top:14px;">
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="requireFullscreen" value="true" checked style="width:auto;"> Enforce Fullscreen</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="requireCamera" value="true" style="width:auto;"> Require camera (always on for T1, T2 and T3)</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="shuffleQuestions" value="true" checked style="width:auto;"> Shuffle Questions</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="shuffleOptions" value="true" checked style="width:auto;"> Shuffle Options</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="showFeedback" value="true" style="width:auto;"> Show competency feedback (worked solutions are only ever shown for practice papers)</label>
+          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="allowBack" value="true" checked style="width:auto;"> Allow Back Nav</label>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 2fr; gap:14px; padding-top:14px;">
+          <label style="margin:0;">Start PIN (optional)
+            <input type="text" name="startPin" value="" inputmode="numeric" maxlength="12" pattern="\d{4,12}" autocomplete="off" placeholder="e.g. 482913">
+            <small style="color:var(--text-muted);">The invigilator reads it out in the hall. Leave blank for no PIN.</small>
+          </label>
+          <label style="margin:0;">Allowed office networks (optional)
+            <input type="text" name="allowedNetworks" value="" maxlength="500" placeholder="e.g. 10.20.0.0/16, 192.168.5.0/24">
+            <small style="color:var(--text-muted);">The test can only be started and taken from these networks. Leave blank to allow any office PC.</small>
+          </label>
+        </div>
+      </div>
     </div>
 
-    <button type="submit" style="padding:10px 20px; font-size:16px;">Create Test</button>
+    <label>Briefing Instructions (Shown prior to timer start)</label>
+    <textarea name="instructionsEn" rows="3" placeholder="Special operational guidelines..."></textarea>
+
+    <div style="margin-top:18px; display:flex; gap:10px;">
+      <button type="submit" class="btn btn-primary">Create Draft Assessment</button>
+      <a th:href="@{/admin/tests}" class="btn btn-outline">Cancel</a>
+    </div>
   </form>
 </main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

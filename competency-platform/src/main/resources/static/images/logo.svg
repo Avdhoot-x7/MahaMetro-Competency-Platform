@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Maha Metro">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e4b8f"/>
+      <stop offset="1" stop-color="#0f2c59"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="31" fill="url(#g)"/>
+  <circle cx="32" cy="32" r="27.5" fill="none" stroke="#f59e0b" stroke-width="1.6"/>
+  <!-- train front -->
+  <path d="M20 17.5c0-2.5 2-4.5 4.5-4.5h15c2.5 0 4.5 2 4.5 4.5V40c0 2.8-2.2 5-5 5H25c-2.8 0-5-2.2-5-5z" fill="#ffffff"/>
+  <rect x="23" y="17" width="18" height="10.5" rx="2" fill="#0f2c59"/>
+  <rect x="24.5" y="18.5" width="15" height="7.5" rx="1.2" fill="#7dd3fc" opacity=".85"/>
+  <rect x="22" y="30.5" width="20" height="3" rx="1.5" fill="#f97316"/>
+  <circle cx="25.5" cy="39" r="2.2" fill="#fbbf24"/>
+  <circle cx="38.5" cy="39" r="2.2" fill="#fbbf24"/>
+  <rect x="29" y="37.5" width="6" height="3" rx="1" fill="#cbd5e1"/>
+  <!-- wheels and rails -->
+  <path d="M24 45l-4 6M40 45l4 6" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M15 51.5h34" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

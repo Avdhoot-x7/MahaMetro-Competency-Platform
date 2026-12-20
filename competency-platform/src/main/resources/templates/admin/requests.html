@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login, Unlock &amp; Change Requests - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('requests')}"></header>
+
+<main class="card wide">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+      <h1 style="margin:0 0 4px;">Login, Access &amp; Appeals Queue</h1>
+      <p style="margin:0; font-size:14px; color:var(--text-muted);">
+        Accept or deny new account applications, locked account unlocks, password resets, HR changes, role requests, and exam re-open appeals.
+      </p>
+    </div>
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Admin Console</a>
+  </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Success</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
+
+  <!-- Filter Tabs -->
+  <div class="tab-strip">
+    <a th:href="@{/admin/requests(status='PENDING')}" class="tab-btn" style="text-decoration:none;"
+       th:classappend="${statusFilter == 'PENDING'} ? ' active' : ''">
+      Pending (<span th:text="${pendingCount}">0</span>)
+    </a>
+    <a th:href="@{/admin/requests(status='APPROVED')}" class="tab-btn" style="text-decoration:none;"
+       th:classappend="${statusFilter == 'APPROVED'} ? ' active' : ''">
+      Approved (<span th:text="${approvedCount}">0</span>)
+    </a>
+    <a th:href="@{/admin/requests(status='DENIED')}" class="tab-btn" style="text-decoration:none;"
+       th:classappend="${statusFilter == 'DENIED'} ? ' active' : ''">
+      Denied (<span th:text="${deniedCount}">0</span>)
+    </a>
+    <a th:href="@{/admin/requests(status='ALL')}" class="tab-btn" style="text-decoration:none;"
+       th:classappend="${statusFilter == 'ALL'} ? ' active' : ''">
+      All Requests
+    </a>
+  </div>
+
+  <div th:if="${#lists.isEmpty(requests)}" style="padding:28px; text-align:center; background:#f8fafc; border-radius:var(--radius-md); border:1px solid var(--border);">
+    <p style="margin:0; color:var(--text-muted);">No requests found under this filter.</p>
+  </div>
+
+  <div th:each="r : ${requests}" style="background:#ffffff; border:1px solid var(--border); border-radius:var(--radius-md); padding:18px 20px; margin-bottom:14px; box-shadow:var(--shadow-sm);">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+      <div>
+        <span class="badge" th:classappend="${r.status == 'PENDING' ? 'amber' : (r.status == 'APPROVED' ? 'green' : 'red')}" th:text="${r.status}">PENDING</span>
+        <span class="badge blue" th:text="${r.requestType}">UNLOCK_ACCOUNT</span>
+        <span style="font-size:12px; color:var(--text-muted); margin-left:6px;" th:text="'#' + ${r.id} + ' · ' + (${r.createdAt != null ? #temporals.format(r.createdAt, 'yyyy-MM-dd HH:mm') : ''})">Date</span>
+        <h3 style="margin:8px 0 4px;">
+          <span th:text="${r.requesterName.isEmpty() ? r.empId : r.requesterName}">Requester</span>
+          <span style="color:var(--text-muted); font-weight:500;" th:if="${!r.empId.isEmpty()}" th:text="'(' + ${r.empId} + ')'"></span>
+        </h3>
+        <div style="font-size:13px; color:var(--text-muted);">
+          <span th:if="${!r.department.isEmpty()}" th:text="'Dept: ' + ${r.department} + ' · '"></span>
+          <span th:if="${!r.designation.isEmpty()}" th:text="'Designation: ' + ${r.designation} + ' · '"></span>
+          <span th:if="${!r.email.isEmpty()}" th:text="${r.email} + ' · '"></span>
+          <span th:if="${!r.requestedRole.isEmpty()}" th:text="'Requested Role: ' + ${r.requestedRole}"></span>
+          <span th:if="${r.targetId != null}" th:text="' · Attempt ID #' + ${r.targetId}"></span>
+        </div>
+        <div style="margin-top:8px; padding:10px 12px; background:#f8fafc; border-radius:6px; font-size:13.5px;">
+          <b>Reason / Details:</b> <span th:text="${r.reason}">Details</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Controls for Pending Requests -->
+    <div th:if="${r.status == 'PENDING'}" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:14px;">
+      <form th:action="@{/admin/requests/{id}/accept(id=${r.id})}" method="post" style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:12px;">
+        <b style="color:var(--success); font-size:13.5px;">Accept &amp; Provision Changes</b>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+          <div th:if="${r.requestType == 'NEW_ACCOUNT' or r.requestType == 'PASSWORD_RESET'}">
+            <label style="margin:2px 0; font-size:12px;">Temporary Password</label>
+            <input type="text" name="tempPassword" placeholder="Blank = secure random" style="padding:6px 8px; font-size:12.5px;">
+          </div>
+          <div th:if="${navIsSysAdmin and (r.requestType == 'NEW_ACCOUNT' or r.requestType == 'ROLE_REQUEST')}">
+            <label style="margin:2px 0; font-size:12px;">Assign Role</label>
+            <select name="roleCode" style="padding:6px 8px; font-size:12.5px;">
+              <option value="">(Use Requested / Default)</option>
+              <option th:each="rl : ${roles}" th:value="${rl.code}" th:text="${rl.code + ' - ' + rl.nameEn}">Role</option>
+            </select>
+          </div>
+          <div th:if="${r.requestType == 'NEW_ACCOUNT'}">
+            <label style="margin:2px 0; font-size:12px;">Role Family</label>
+            <select name="roleFamilyCode" style="padding:6px 8px; font-size:12.5px;">
+              <option value="">-- Optional --</option>
+              <option th:each="rf : ${families}" th:value="${rf.code}" th:text="${rf.code + ' - ' + rf.nameEn}">RF</option>
+            </select>
+          </div>
+          <div th:if="${r.requestType == 'NEW_ACCOUNT'}">
+            <label style="margin:2px 0; font-size:12px;">Grade Band</label>
+            <select name="gradeCode" style="padding:6px 8px; font-size:12.5px;">
+              <option value="">-- Optional --</option>
+              <option th:each="g : ${grades}" th:value="${g.code}" th:text="${g.code + ' - ' + g.bandEn}">G1</option>
+            </select>
+          </div>
+          <div th:if="${r.requestType == 'NEW_ACCOUNT'}">
+            <label style="margin:2px 0; font-size:12px;">Account Category</label>
+            <select name="accountCategory" style="padding:6px 8px; font-size:12.5px;">
+              <option value="OPERATIONAL_STAFF">Operational Assessee</option>
+              <option value="GOVERNANCE_STAFF">Governance / Non-Assessee</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <input type="text" name="reviewNote" placeholder="Approval note (optional)..." style="padding:6px 8px; font-size:12.5px;">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px;">Accept Request</button>
+      </form>
+
+      <form th:action="@{/admin/requests/{id}/deny(id=${r.id})}" method="post" style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:12px; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <b style="color:var(--danger); font-size:13.5px;">Deny Request</b>
+          <label style="margin:6px 0 4px; font-size:12px;">Reason for Denial</label>
+          <input type="text" name="reviewNote" required placeholder="State reason for rejection..." style="padding:6px 8px; font-size:12.5px;">
+        </div>
+        <div>
+          <button type="submit" class="btn btn-danger btn-sm" style="margin-top:8px;">Deny Request</button>
+        </div>
+      </form>
+    </div>
+
+    <div th:if="${r.status != 'PENDING'}" style="margin-top:10px; font-size:13px; color:var(--text-muted);">
+      Reviewed by <b th:text="${r.reviewedBy}">ADMIN</b>
+      <span th:if="${r.reviewedAt != null}" th:text="${' on ' + #temporals.format(r.reviewedAt, 'yyyy-MM-dd HH:mm')}">Date</span>
+      <span th:if="${!r.reviewNote.isEmpty()}" th:text="${' — Note: ' + r.reviewNote}">Note</span>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

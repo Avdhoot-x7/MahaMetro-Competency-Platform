@@ -22,6 +22,8 @@ public class StaffSummaryRow {
     private int assessedCount;
     private int gapsCount;
     private int safetyGates;
+    private boolean safetyDutyBlocked;
+    private String moderationStatus = "RELEASED";
 
     public StaffSummaryRow() {
     }
@@ -43,12 +45,16 @@ public class StaffSummaryRow {
             this.assessedCount = s.getAssessedCount();
             this.gapsCount = s.getGapsCount();
             this.safetyGates = s.getSafetyGates();
+            this.safetyDutyBlocked = s.isSafetyDutyBlocked();
+            this.moderationStatus = s.getModerationStatus();
         } else {
             this.readiness = "Not assessed";
             this.indexPct = null;
             this.assessedCount = 0;
             this.gapsCount = 0;
             this.safetyGates = 0;
+            this.safetyDutyBlocked = false;
+            this.moderationStatus = "RELEASED";
         }
     }
 
@@ -67,4 +73,6 @@ public class StaffSummaryRow {
     public int getAssessedCount() { return assessedCount; }
     public int getGapsCount() { return gapsCount; }
     public int getSafetyGates() { return safetyGates; }
+    public boolean isSafetyDutyBlocked() { return safetyDutyBlocked; }
+    public String getModerationStatus() { return moderationStatus; }
 }
