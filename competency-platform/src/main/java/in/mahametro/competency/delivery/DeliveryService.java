@@ -200,6 +200,11 @@ public class DeliveryService {
         if (items.isEmpty()) {
             throw new IllegalStateException("No questions available in the bank for this test.");
         }
+        // A fixed paper must be complete: if a question was retired after publishing, the test does not start.
+        if (test.isPaperFrozen() && items.size() < test.getMaxItems()) {
+            throw new IllegalStateException("This test cannot start: it needs " + test.getMaxItems()
+                    + " questions but only " + items.size() + " are available. Please tell the Assessment Cell.");
+        }
         items = attemptItemRepository.saveAll(items);
         // QB-13: each served item is an instance with its own ID (needs the row id, so set after the first save).
         Map<Long, Question> itemQuestions = new HashMap<>();

@@ -54,6 +54,9 @@ public class ProctoringPolicy {
      * Called each time the exam page checks in. Updates the lost-contact and missing-camera totals
      * and logs anything unusual. The caller saves the attempt.
      */
+    /** Most time given back for lost connection in one attempt (20 minutes). */
+    static final int OFFLINE_CREDIT_CAP_SECONDS = 1200;
+
     public void onHeartbeat(Attempt attempt, AssessmentTest test, String clientIp, LocalDateTime now) {
         if (test == null || test.isPractice()) {
             attempt.setLastHeartbeatAt(now);
@@ -63,9 +66,17 @@ public class ProctoringPolicy {
         long gap = previous == null ? 0 : Math.max(0, Duration.between(previous, now).getSeconds());
         if (gap > HEARTBEAT_GAP_SECONDS) {
             int lost = (int) Math.min(Integer.MAX_VALUE, gap - HEARTBEAT_EXPECTED_SECONDS);
+            // Time lost while the connection was down is given back, so the candidate resumes with the time they had
+            // left. At most OFFLINE_CREDIT_CAP_SECONDS in total per attempt, and never past the test's closing time.
+            int credit = (int) Math.max(0, Math.min(lost, OFFLINE_CREDIT_CAP_SECONDS - attempt.getOfflineSeconds()));
             attempt.setOfflineSeconds(attempt.getOfflineSeconds() + lost);
+            if (credit > 0 && attempt.getDeadlineAt() != null && previous != null && attempt.getDeadlineAt().isAfter(previous)) {
+                LocalDateTime extended = attempt.getDeadlineAt().plusSeconds(credit);
+                if (test.getEndAt() != null && extended.isAfter(test.getEndAt())) extended = test.getEndAt();
+                if (extended.isAfter(attempt.getDeadlineAt())) attempt.setDeadlineAt(extended);
+            }
             eventRepository.save(new ProctorEvent(attempt.getId(), ProctorEvent.KIND_HEARTBEAT_GAP,
-                    "No contact from the exam page for " + gap + " seconds", null));
+                    "No contact from the exam page for " + gap + " seconds" + (credit > 0 ? "; " + credit + " s given back" : ""), null));
         }
         if (test.isCameraMandatory()) {
             LocalDateTime lastPhoto = attempt.getLastSnapshotAt() != null ? attempt.getLastSnapshotAt() : attempt.getStartedAt();

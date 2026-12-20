@@ -17,8 +17,8 @@
     var TINTS = ['255,255,255', '200,225,255', '255,236,210', '190,210,255'];
 
     function resize() {
-      var r = canvas.parentElement.getBoundingClientRect();
-      w = Math.max(1, r.width); h = Math.max(1, r.height);
+      // The canvas is fixed to the window, so the stars cover the screen however far the page scrolls.
+      w = Math.max(1, window.innerWidth); h = Math.max(1, window.innerHeight);
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

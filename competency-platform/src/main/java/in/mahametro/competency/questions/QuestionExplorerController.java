@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
  * The page loads once; every level is fetched as small JSON on demand (counts come from one grouped query,
  * questions 50 at a time), so the server does little work.
  * View: admin, Assessment Cell, programmer, reviewer / SME. Edit: admin, Cell, reviewer / SME (not programmer).
- * Sealed exam items show only their code and tags, never their wording, and cannot be edited.
+ * Approved exam items are sealed for everyone except the super admin, who sees and may edit every question.
  */
 @Controller
 @RequestMapping("/questions/explorer")
@@ -39,6 +39,7 @@ public class QuestionExplorerController {
     private static final String[] VIEW = {"access.manage", "question.manage", "question.write", "question.approve",
             "question.review", "question.language", "framework.manage"};
     private static final String[] EDIT = {"access.manage", "question.manage", "question.approve", "question.review"};
+    private static final String[] STRUCTURE = {"access.manage", "question.manage", "framework.manage"};
     private static final int PAGE = 50;
 
     private final CurrentUser currentUser;
@@ -47,9 +48,12 @@ public class QuestionExplorerController {
     private final QuestionRepository questions;
     private final QuestionOptionRepository options;
     private final AuditService audit;
+    private final in.mahametro.competency.framework.HierarchyService hierarchy;
 
     public QuestionExplorerController(CurrentUser currentUser, AccessService access, JdbcTemplate jdbc,
-                                      QuestionRepository questions, QuestionOptionRepository options, AuditService audit) {
+                                      QuestionRepository questions, QuestionOptionRepository options, AuditService audit,
+                                      in.mahametro.competency.framework.HierarchyService hierarchy) {
+        this.hierarchy = hierarchy;
         this.currentUser = currentUser;
         this.access = access;
         this.jdbc = jdbc;
@@ -62,6 +66,7 @@ public class QuestionExplorerController {
     public String page(Principal principal, Model model) {
         Employee me = currentUser.requireAny(principal, VIEW);
         model.addAttribute("canEdit", access.hasAny(me.getId(), EDIT));
+        model.addAttribute("canStructure", access.hasAny(me.getId(), STRUCTURE));
         model.addAttribute("activeTab", "explorer");
         return "questions/explorer";
     }
@@ -130,8 +135,9 @@ public class QuestionExplorerController {
     public Map<String, Object> list(@RequestParam String competency, @RequestParam String sub,
                                     @RequestParam(defaultValue = "") String type,
                                     @RequestParam(defaultValue = "0") int page, Principal principal) {
-        currentUser.requireAny(principal, VIEW);
-        StringBuilder where = new StringBuilder(" status <> 'RETIRED' AND ");
+        Employee me = currentUser.requireAny(principal, VIEW);
+        // The super admin also sees retired questions; everyone else sees only live ones.
+        StringBuilder where = new StringBuilder(access.isSuperAdmin(me.getId()) ? " " : " status <> 'RETIRED' AND ");
         List<Object> args = new ArrayList<>();
         if ("-".equals(sub)) {
             where.append("competency_code = ? AND sub_competency_code IS NULL");
@@ -151,35 +157,8 @@ public class QuestionExplorerController {
         out.put("total", total);
         out.put("page", page);
         out.put("pageSize", PAGE);
-        out.put("items", rowsFor(ids));
+        out.put("items", rowsFor(ids, access.isSuperAdmin(me.getId())));
         return out;
-    }
-
-    /** Search by code, wording, competency or sub-competency code. At most 50 results. */
-    @GetMapping("/api/search")
-    @ResponseBody
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> search(@RequestParam String q, Principal principal) {
-        currentUser.requireAny(principal, VIEW);
-        String term = q == null ? "" : q.trim();
-        if (term.length() < 2) return List.of();
-        String like = "%" + term.toUpperCase(Locale.ROOT) + "%";
-        // Codes and tags are plain columns, so they are searched in the database.
-        List<Long> ids = new ArrayList<>(jdbc.queryForList("""
-                SELECT id FROM question WHERE status <> 'RETIRED' AND (UPPER(code) LIKE ? OR UPPER(competency_code) LIKE ?
-                  OR UPPER(COALESCE(sub_competency_code, '')) LIKE ? OR UPPER(COALESCE(topic_no, '')) LIKE ?)
-                ORDER BY id LIMIT 50""", Long.class, like, like, like, like));
-        // Wording may be stored encrypted, so it is matched after loading (unsealed items only, capped).
-        if (ids.size() < 50) {
-            String low = term.toLowerCase(Locale.ROOT);
-            for (Question x : questions.findAll()) {
-                if (ids.size() >= 50) break;
-                if (ids.contains(x.getId()) || Question.RETIRED.equalsIgnoreCase(x.getStatus()) || QuestionSeal.sealed(x)) continue;
-                String stem = x.getStemEn() == null ? "" : x.getStemEn().toLowerCase(Locale.ROOT);
-                if (stem.contains(low)) ids.add(x.getId());
-            }
-        }
-        return rowsFor(ids);
     }
 
     /** Everything about one question for the pop-up. */
@@ -189,15 +168,22 @@ public class QuestionExplorerController {
     public Map<String, Object> one(@PathVariable Long id, Principal principal) {
         Employee me = currentUser.requireAny(principal, VIEW);
         Question q = questions.findById(id).orElseThrow(() -> new IllegalArgumentException("Question not found"));
+        boolean superAdmin = access.isSuperAdmin(me.getId());
         boolean sealed = QuestionSeal.sealed(q);
-        Map<String, Object> m = new LinkedHashMap<>(summary(q));
-        m.put("sealed", sealed);
-        m.put("canEdit", !sealed && access.hasAny(me.getId(), EDIT));
+        boolean hidden = sealed && !superAdmin;
+        Map<String, Object> m = new LinkedHashMap<>(summary(q, superAdmin));
+        m.put("sealed", hidden);
+        m.put("sealedButShown", sealed && superAdmin);
+        m.put("canEdit", (!sealed || superAdmin) && access.hasAny(me.getId(), EDIT));
+        m.put("canRetire", access.hasAny(me.getId(), EDIT) && !Question.RETIRED.equalsIgnoreCase(q.getStatus()));
         m.put("pool", q.getPool());
         m.put("bloom", q.getBloom());
         m.put("timeSeconds", q.getTimeSeconds());
         m.put("sourceRef", q.getSourceRef());
-        if (sealed) {
+        m.put("topicId", q.getTopicId());
+        m.put("subTopicId", q.getSubTopicId());
+        m.put("solutionText", hidden ? null : q.getSolutionText());
+        if (hidden) {
             m.put("stemEn", QuestionSeal.SEALED_PLACEHOLDER);
             m.put("options", List.of());
             return m;
@@ -225,7 +211,8 @@ public class QuestionExplorerController {
 
     public record OptionEdit(Long id, String textEn, Boolean correct) {}
 
-    public record QuestionEdit(String stemEn, String stemMr, String rationaleEn, List<OptionEdit> options) {}
+    public record QuestionEdit(String stemEn, String stemMr, String rationaleEn, String solutionText, List<OptionEdit> options,
+                               Integer dod, Integer timeSeconds, String sub, Long topicId, Long subTopicId, String pool) {}
 
     /** Saves wording, options and the correct answer. Admin, Cell and reviewers only; never sealed items. */
     @PostMapping("/api/question/{id:\\d+}")
@@ -237,9 +224,26 @@ public class QuestionExplorerController {
             throw new AccessDeniedException("Only the admin, Assessment Cell and reviewers can edit questions.");
         }
         Question q = questions.findById(id).orElseThrow(() -> new IllegalArgumentException("Question not found"));
-        if (QuestionSeal.sealed(q)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Sealed exam items cannot be edited. Retire it and write a new one."));
+        boolean superAdmin = access.isSuperAdmin(me.getId());
+        if (QuestionSeal.sealed(q) && !superAdmin) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Approved exam items can only be changed by the super admin. Retire it and write a new one."));
         }
+        if (edit.dod() != null && (edit.dod() < 1 || edit.dod() > 5)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "DoD must be between 1 and 5."));
+        }
+        if (edit.timeSeconds() != null && (edit.timeSeconds() < 10 || edit.timeSeconds() > 1800)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Time must be between 10 and 1800 seconds."));
+        }
+        String newSub = edit.sub() == null ? q.getSubCompetencyCode() : (edit.sub().isBlank() ? null : edit.sub().trim());
+        if (newSub != null) {
+            Integer okSub = jdbc.queryForObject("SELECT COUNT(*) FROM sub_competency WHERE code = ? AND competency_code = ?",
+                    Integer.class, newSub, q.getCompetencyCode());
+            if (okSub == null || okSub == 0) {
+                return ResponseEntity.badRequest().body(Map.of("error", "That sub-competency is not under " + q.getCompetencyCode() + "."));
+            }
+        }
+        String placement = hierarchy.checkPlacement(newSub, edit.topicId(), edit.subTopicId());
+        if (placement != null) return ResponseEntity.badRequest().body(Map.of("error", placement));
         if (edit.stemEn() == null || edit.stemEn().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "The question text cannot be empty."));
         }
@@ -263,28 +267,87 @@ public class QuestionExplorerController {
         q.setStemEn(edit.stemEn().trim());
         if (edit.stemMr() != null) q.setStemMr(edit.stemMr().trim());
         if (edit.rationaleEn() != null) q.setRationaleEn(edit.rationaleEn().trim());
+        if (edit.solutionText() != null) q.setSolutionText(edit.solutionText().trim());
+        if (edit.dod() != null) q.setDod(edit.dod());
+        if (edit.timeSeconds() != null) q.setTimeSeconds(edit.timeSeconds());
+        if (edit.pool() != null && !edit.pool().isBlank() && !QuestionSeal.sealed(q)) q.setPool(edit.pool());
+        q.setSubCompetencyCode(newSub);
+        q.setTopicId(edit.topicId());
+        q.setSubTopicId(edit.subTopicId());
         questions.save(q);
-        audit.record(me.getEmpId(), "question_edited_explorer", "question", q.getCode() != null ? q.getCode() : q.getId().toString(),
-                "wording/options edited from the question explorer");
+        audit.record(me.getEmpId(), superAdmin && QuestionSeal.sealed(q) ? "sealed_question_edited_superadmin" : "question_edited_explorer",
+                "question", q.getCode() != null ? q.getCode() : q.getId().toString(),
+                "edited from the question explorer (wording, options, DoD " + q.getDod() + ", " + q.getTimeSeconds() + " s, sub " + newSub + ")");
         return ResponseEntity.ok(Map.of("ok", true));
     }
 
-    private List<Map<String, Object>> rowsFor(List<Long> ids) {
+    public record RetireRequest(String reason) {}
+
+    /** Retires a question: it stays on record but is never used in a paper again. */
+    @PostMapping("/api/question/{id:\\d+}/retire")
+    @ResponseBody
+    @Transactional
+    public ResponseEntity<Map<String, Object>> retire(@PathVariable Long id, @RequestBody(required = false) RetireRequest body, Principal principal) {
+        Employee me = currentUser.requireAny(principal, VIEW);
+        if (!access.hasAny(me.getId(), EDIT)) {
+            throw new AccessDeniedException("Only the admin, Assessment Cell and reviewers can retire questions.");
+        }
+        Question q = questions.findById(id).orElseThrow(() -> new IllegalArgumentException("Question not found"));
+        String reason = body == null || body.reason() == null ? "" : body.reason().trim();
+        q.setStatus(Question.RETIRED);
+        if (!reason.isEmpty()) q.setReviewComment("Retired: " + reason);
+        questions.save(q);
+        audit.record(me.getEmpId(), "question_retired", "question", q.getCode() != null ? q.getCode() : q.getId().toString(), reason);
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    /** The full Competency -> Sub-competency -> Topic -> Sub-topic tree, for drop-downs. */
+    @GetMapping("/api/tree")
+    @ResponseBody
+    public List<Map<String, Object>> tree(Principal principal) {
+        currentUser.requireAny(principal, VIEW);
+        return hierarchy.tree();
+    }
+
+    public record NodeRequest(String level, String parent, Long parentTopicId, String name, String category, Integer maxDod) {}
+
+    /** Adds a competency, sub-competency, topic or sub-topic. Admin and Assessment Cell only. */
+    @PostMapping("/api/node")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> addNode(@RequestBody NodeRequest r, Principal principal) {
+        Employee me = currentUser.requireAny(principal, STRUCTURE);
+        try {
+            String level = r.level() == null ? "" : r.level();
+            Object created = switch (level) {
+                case "competency" -> hierarchy.addCompetency(r.name(), r.category());
+                case "sub" -> hierarchy.addSub(r.parent(), r.name(), r.maxDod());
+                case "topic" -> hierarchy.addTopic(r.parent(), null, r.name());
+                case "subtopic" -> hierarchy.addTopic(null, r.parentTopicId(), r.name());
+                default -> throw new IllegalArgumentException("Choose what to add.");
+            };
+            audit.record(me.getEmpId(), "hierarchy_added", level, String.valueOf(created), r.name());
+            return ResponseEntity.ok(Map.of("ok", true, "created", created));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    private List<Map<String, Object>> rowsFor(List<Long> ids, boolean superAdmin) {
         if (ids.isEmpty()) return List.of();
         Map<Long, Question> byId = new HashMap<>();
         questions.findAllById(ids).forEach(x -> byId.put(x.getId(), x));
         List<Map<String, Object>> out = new ArrayList<>();
         for (Long id : ids) {
             Question x = byId.get(id);
-            if (x != null) out.add(summary(x));
+            if (x != null) out.add(summary(x, superAdmin));
         }
         return out;
     }
 
-    private Map<String, Object> summary(Question q) {
+    private Map<String, Object> summary(Question q, boolean superAdmin) {
         Map<String, Object> m = new LinkedHashMap<>();
-        boolean sealed = QuestionSeal.sealed(q);
-        String stem = sealed ? "Sealed exam item" : (q.getStemEn() == null ? "" : q.getStemEn());
+        boolean sealed = QuestionSeal.sealed(q) && !superAdmin;
+        String stem = sealed ? "Approved exam question (wording visible to the super admin only)" : (q.getStemEn() == null ? "" : q.getStemEn());
         m.put("id", q.getId());
         m.put("code", q.getCode() != null ? q.getCode() : "#" + q.getId());
         m.put("text", stem.length() > 140 ? stem.substring(0, 140) + "…" : stem);
@@ -294,6 +357,8 @@ public class QuestionExplorerController {
         m.put("competency", q.getCompetencyCode());
         m.put("sub", q.getSubCompetencyCode());
         m.put("sealedItem", sealed);
+        m.put("time", q.getTimeSeconds());
+        m.put("pool", q.getPool());
         return m;
     }
 }

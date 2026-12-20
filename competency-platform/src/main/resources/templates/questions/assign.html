@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assign work - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('assign')}"></header>
+<main class="card wide">
+  <h1 style="margin:0 0 4px; font-size:22px;" th:text="${isCell} ? 'Assign work' : 'My work'">Assign work</h1>
+  <p style="margin:0 0 14px; color:var(--text-muted); font-size:13.5px;" th:if="${isCell}">
+    Send a programmer a job: how many questions to write, where they belong, and by when. A job leaves the Sent list once the programmer has added that many questions there, or marks it complete.
+  </p>
+  <div th:if="${successMsg}" class="alert-ok" style="background:#ecfdf5; border:1px solid #16a34a; color:#166534; padding:10px 14px; border-radius:10px; margin-bottom:12px;" th:text="${successMsg}"></div>
+  <div th:if="${errorMsg}" style="background:#fef2f2; border:1px solid #dc2626; color:#991b1b; padding:10px 14px; border-radius:10px; margin-bottom:12px;" th:text="${errorMsg}"></div>
+
+  <!-- Send a job (Cell / admin) -->
+  <form th:if="${isCell}" th:action="@{/questions/assign}" method="post" class="assign-form" id="assignForm"
+        style="border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:20px; background:#f8fafc;">
+    <h2 style="margin:0 0 10px; font-size:16px;">New job</h2>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+      <div style="grid-column:1 / -1;"><label>Title *</label><input type="text" name="title" required maxlength="200" placeholder="e.g. 20 DoD-3 questions on door faults"></div>
+      <div>
+        <label>Programmer *</label>
+        <select name="programmer" required>
+          <option value="">Choose a programmer</option>
+          <option th:each="p : ${programmers}" th:value="${p['empId']}" th:text="${p['name'] + ' (' + p['empId'] + ')' + (p['department'] != null and p['department'] != '' ? ' · ' + p['department'] : '')}">Name</option>
+        </select>
+      </div>
+      <div><label>Competency *</label><select name="competency" id="asComp" required><option value="">Choose</option></select></div>
+      <div><label>Sub-competency</label><select name="sub" id="asSub"><option value="">Any sub-competency</option></select></div>
+      <div><label>Topic</label><select name="topicId" id="asTopic"><option value="">Any topic</option></select></div>
+      <div><label>Sub-topic</label><select name="subTopicId" id="asSubTopic"><option value="">Any sub-topic</option></select></div>
+      <div><label>Number of questions *</label><input type="number" name="quantity" min="1" max="500" value="10" required></div>
+      <div>
+        <label>For</label>
+        <select name="pool"><option value="exam">Exam</option><option value="practice">Practice</option></select>
+      </div>
+      <div>
+        <label>Deadline: within *</label>
+        <div style="display:flex; gap:6px;">
+          <input type="number" name="dueAmount" min="1" max="365" value="3" required style="max-width:90px;">
+          <select name="dueUnit"><option value="hours">hours</option><option value="days" selected>days</option><option value="weeks">weeks</option></select>
+        </div>
+      </div>
+      <div style="grid-column:1 / -1;"><label>Notes for the programmer</label><input type="text" name="notes" maxlength="1000" placeholder="Optional: sources to use, things to avoid…"></div>
+    </div>
+    <div style="margin-top:12px;"><button type="submit" class="btn btn-primary">Send to programmer</button></div>
+  </form>
+
+  <!-- Sent jobs (Cell / admin) -->
+  <div th:if="${isCell}">
+    <h2 style="font-size:17px; margin:0 0 8px;">Sent (<span th:text="${#lists.size(sent)}">0</span>)</h2>
+    <div class="table-responsive">
+      <table>
+        <thead><tr><th>Job</th><th>Programmer</th><th>Where</th><th class="num">Progress</th><th>Sent</th><th>Deadline</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <tr th:each="j : ${sent}">
+            <td><b th:text="${j['title']}">Title</b><div th:if="${j['notes'] != ''}" style="font-size:12px; color:var(--text-muted);" th:text="${j['notes']}">notes</div></td>
+            <td th:text="${(j['programmer_name'] != null ? j['programmer_name'] : '') + ' (' + j['programmer_emp_id'] + ')'}">Name</td>
+            <td style="font-size:13px;" th:text="${j['scope']} + ' · ' + ${j['pool']}">B01</td>
+            <td class="num"><b th:text="${j['progress']}">0</b> / <span th:text="${j['quantity']}">10</span></td>
+            <td style="font-size:12.5px;" th:text="${#temporals.format(j['sentAt'], 'dd MMM, HH:mm')}">date</td>
+            <td style="font-size:12.5px;"><span th:text="${j['dueText']}" th:style="${j['overdue']} ? 'color:#b91c1c; font-weight:700;' : ''">Due</span>
+              <div style="color:var(--text-muted);" th:text="${#temporals.format(j['dueAt'], 'dd MMM, HH:mm')}">date</div></td>
+            <td><span class="badge" th:classappend="${j['overdue']} ? 'red' : 'blue'" th:text="${j['overdue']} ? 'Overdue' : 'Sent to programmer'">Sent</span></td>
+            <td style="white-space:nowrap;">
+              <form th:action="@{/questions/assign/{id}/done(id=${j['id']})}" method="post" style="display:inline; margin:0;"><button class="btn btn-outline btn-sm" type="submit">Mark complete</button></form>
+              <form th:action="@{/questions/assign/{id}/cancel(id=${j['id']})}" method="post" style="display:inline; margin:0;"><button class="btn btn-outline btn-sm" type="submit">Withdraw</button></form>
+            </td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(sent)}"><td colspan="8" style="text-align:center; color:var(--text-muted);">No open jobs.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <details style="margin-top:14px;" th:if="${!#lists.isEmpty(done)}">
+      <summary style="cursor:pointer; font-weight:600;">Completed in the last 30 days (<span th:text="${#lists.size(done)}">0</span>)</summary>
+      <div class="table-responsive"><table>
+        <thead><tr><th>Job</th><th>Programmer</th><th>Where</th><th class="num">Written</th><th>Completed</th></tr></thead>
+        <tbody><tr th:each="j : ${done}">
+          <td th:text="${j['title']}">t</td><td th:text="${j['programmer_emp_id']}">p</td><td th:text="${j['scope']}">s</td>
+          <td class="num" th:text="${j['progress']} + ' / ' + ${j['quantity']}">0</td>
+          <td th:text="${j['dueText'] != null ? 'Done' : ''}">d</td>
+        </tr></tbody>
+      </table></div>
+    </details>
+  </div>
+
+  <!-- My work (programmer) -->
+  <div th:if="${!isCell or !#lists.isEmpty(mine)}" style="margin-top:18px;">
+    <h2 style="font-size:17px; margin:0 0 8px;">Work assigned to me (<span th:text="${#lists.size(mine)}">0</span>)</h2>
+    <div class="table-responsive">
+      <table>
+        <thead><tr><th>Job</th><th>Where</th><th class="num">Progress</th><th>Deadline</th><th></th></tr></thead>
+        <tbody>
+          <tr th:each="j : ${mine}">
+            <td><b th:text="${j['title']}">Title</b><div th:if="${j['notes'] != ''}" style="font-size:12px; color:var(--text-muted);" th:text="${j['notes']}">notes</div></td>
+            <td style="font-size:13px;" th:text="${j['scope']} + ' · ' + ${j['pool']}">B01</td>
+            <td class="num"><b th:text="${j['progress']}">0</b> / <span th:text="${j['quantity']}">10</span></td>
+            <td><span th:text="${j['dueText']}" th:style="${j['overdue']} ? 'color:#b91c1c; font-weight:700;' : ''">Due</span></td>
+            <td style="white-space:nowrap;">
+              <a class="btn btn-primary btn-sm" th:href="@{/questions/studio(competencyCode=${j['competency_code']})}">Write questions</a>
+              <form th:action="@{/questions/assign/{id}/done(id=${j['id']})}" method="post" style="display:inline; margin:0;"><button class="btn btn-outline btn-sm" type="submit">Mark complete</button></form>
+            </td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(mine)}"><td colspan="5" style="text-align:center; color:var(--text-muted);">Nothing assigned to you right now.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/assign.js}" defer></script>
+</body>
+</html>

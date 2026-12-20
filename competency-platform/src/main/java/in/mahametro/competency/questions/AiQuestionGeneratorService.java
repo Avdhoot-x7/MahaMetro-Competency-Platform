@@ -68,6 +68,12 @@ public class AiQuestionGeneratorService {
         public String roleFamilies = "ALL";
         public int targetLevel = 4; // Depth of Difficulty (DoD 1-5)
         public int timeSeconds = 90;
+        /** True: the AI (or, for the built-in engine, the time estimator) decides each item's seconds. */
+        public boolean aiTime = true;
+        /** "exam" (sealed after approval, used in tests) or "practice" (shown with answers in drills). */
+        public String pool = "exam";
+        public Long topicId;
+        public Long subTopicId;
         public String qtype = "single";
         public int nItems = 5;
         public double marks = 1.0;
@@ -175,6 +181,13 @@ public class AiQuestionGeneratorService {
     private ReviewFeedbackService reviewFeedback;
 
     private TimeAdjustmentService timeAdjustments;
+
+    private EmbeddingDuplicateService embeddingDuplicates;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEmbeddingDuplicates(EmbeddingDuplicateService embeddingDuplicates) {
+        this.embeddingDuplicates = embeddingDuplicates;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setTimeAdjustments(TimeAdjustmentService timeAdjustments) {
@@ -329,7 +342,14 @@ public class AiQuestionGeneratorService {
             q.setQtype(shortenRaw(d.qtype(), 20));
             q.setAnswerType(resolveAnswerType(d.qtype()));
             q.setTargetLevel(d.targetLevel());
-            q.setTimeSeconds(d.timeSeconds());
+            int secs = d.timeSeconds();
+            if (req.aiTime && "builtin".equalsIgnoreCase(req.provider)) {
+                secs = TimeEstimator.estimate(d.stemEn(), d.options().stream().map(PreviewOption::textEn).toList(), d.targetLevel(), d.qtype());
+            } else if (!req.aiTime && req.timeSeconds >= 10 && req.timeSeconds <= 1800) {
+                secs = req.timeSeconds;
+            }
+            q.setTimeSeconds(secs);
+            q.setPool(req.pool);
             q.setBloom(shortenRaw(d.bloom(), 12));
             q.setDifficulty(String.valueOf(d.targetLevel()));
             q.setDifficultyBand(shortenRaw(d.difficultyBand(), 20));
@@ -361,8 +381,10 @@ public class AiQuestionGeneratorService {
 
             if (req.subCompetencyCode != null) {
                 q.setSubCompetencyCode(req.subCompetencyCode);
+                q.setTopicId(req.topicId);
+                q.setSubTopicId(req.topicId == null ? null : req.subTopicId);
                 q.setDod(Math.max(1, Math.min(5, d.targetLevel())));
-                if (timeAdjustments != null && (d.timeSeconds() <= 0 || d.timeSeconds() == 90)) {
+                if (!req.aiTime && timeAdjustments != null && (req.timeSeconds <= 0 || req.timeSeconds == 90)) {
                     q.setTimeSeconds(timeAdjustments.baseSecondsFor(q.getDod()));   // starting time from dod_timing
                 }
                 if (itemCodes != null) {
@@ -377,6 +399,10 @@ public class AiQuestionGeneratorService {
             // GEN-05 applies to real AI drafts. The built-in demo engine writes templated stems on purpose, so its
             // look-alikes are only logged.
             java.util.Optional<String> duplicate = validator.findGenerationDuplicate(q, optionEntities);
+            if (duplicate.isEmpty() && embeddingDuplicates != null && !"builtin".equalsIgnoreCase(req.provider)) {
+                duplicate = embeddingDuplicates.findSimilar(req.authorEmpId, compCode, q.getSubCompetencyCode(), q.getStemEn())
+                        .map(c -> "same meaning as " + c + " (embedding check)");
+            }
             if (duplicate.isPresent() && "builtin".equalsIgnoreCase(req.provider)) {
                 result.batchLogs.add("Item #" + idx + " looks like an existing item (" + duplicate.get() + "); kept, built-in engine.");
                 duplicate = java.util.Optional.empty();
@@ -482,12 +508,13 @@ public class AiQuestionGeneratorService {
                 R1: Start from a real job situation (who, where, what happened) and ask what to do first, next or best. Never ask for a definition.
                 R2: Test exactly one point matching competency_code. Stem has at most one question mark.
                 R3: Every wrong option represents a real employee misconception from operational/department incidents; fill misconception on wrong options.
-                R4: single: a pool of 6 options, 1 correct + 5 wrong (each candidate is shown the correct one and 3 wrong ones); sjt: 4 options; multi: up to 4 correct + 5 wrong; 2 options for truefalse; >=3 ordered steps (seqPosition 1..n) for sequence; 6 pairs (matchEn/matchMr) for match; answerNumeric+numericTolerance for numeric; acceptedAnswers for fill_blank; rubricEn/rubricMr for short_text/audio_response. If only 3 good options exist for single/sjt, return 3 and explain why in "note".
+                R4: single: a pool of 7 options, 1 correct + 6 wrong (each candidate is shown the correct one and 3 wrong ones); sjt: 4 options; multi: up to 4 correct + 6 wrong; 2 options for truefalse; >=3 ordered steps (seqPosition 1..n) for sequence; 6 pairs (matchEn/matchMr) for match; answerNumeric+numericTolerance for numeric; acceptedAnswers for fill_blank; rubricEn/rubricMr for short_text/audio_response. If only 3 good options exist for single/sjt, return 3 and explain why in "note".
                 R5: Keep option lengths consistent in EN and MR (longest/shortest <= 1.5); key must NOT be the unique longest option.
                 R6: Never use "all of the above", "none of the above", "both A and B", "वरील सर्व", or "वरीलपैकी काहीही नाही".
                 R7: Avoid absolute words ("always","never","only","all") in distractors, avoid hedge words only in key, and do not echo stem words only in the key.
                 R8: Avoid negative stems; if unavoidable use uppercase NOT once.
-                R9: Use ONLY facts in the reference text; set source_ref to the supplied sourceRef and fill rationale_en and rationale_mr.
+                R9: Use ONLY facts in the reference text; set source_ref to the supplied sourceRef and fill rationale_en and rationale_mr. rationale_en is the solution: one line on why the correct option is right, then one line per wrong option ("Option X is wrong because ...") covering all 6 wrong options.
+                R11: Set time_seconds to how long a trained employee needs to read and answer this item (reading time plus thinking time for its DoD), between 20 and 600.
                 R10: Write fluent, formal academic Marathi in stem_mr, text_mr, rationale_mr (NO "मुलांनो", use "टप्पा" not "पायरी", "छेदबिंदू" not "छेदनबिंदू", NO "**"). Keep English technical acronyms (OCC, ATP, MCB, CBTC, GFR, TDS, etc.) in English inside Marathi text. Final Marathi rationale sentence must explicitly name the correct option/step.
                 Return ONLY valid JSON: {"items":[{...}]}.
                 """;
@@ -620,6 +647,7 @@ public class AiQuestionGeneratorService {
                   "passage_order":null,
                   "stem_en":"...",
                   "stem_mr":"...",
+                  "time_seconds":60,
                   "options":[{"text_en":"...","text_mr":"...","is_correct":true,"weight":null,"seq_position":null,"match_en":"","match_mr":"","misconception":""}],
                   "answer_numeric":null,
                   "numeric_tolerance":null,
@@ -697,7 +725,11 @@ public class AiQuestionGeneratorService {
 
             List<String> qc = previewQc(compCode, qt, stemEn, stemMr, ratEn, ratMr, srcRef, rubEn, rubMr,
                     note, ansNum, accTxt, opts, allowedRefs);
-            out.add(new PreviewDraft(qt, bloom, lvl, calibrateTimeForType(qt, req), diffBand,
+            int aiSecs = n.path("time_seconds").asInt(0);
+            int secs = req.aiTime && aiSecs >= 20 && aiSecs <= 600 ? aiSecs
+                    : (req.aiTime ? TimeEstimator.estimate(stemEn, opts.stream().map(PreviewOption::textEn).toList(), lvl, qt)
+                    : calibrateTimeForType(qt, req));
+            out.add(new PreviewDraft(qt, bloom, lvl, secs, diffBand,
                     stemEn, stemMr, ratEn, ratMr, srcRef, ansNum, tolNum, accTxt, opts, qc,
                     rubEn, rubMr, note, roleFam, marks, partial, passageId, passageOrder));
         }
@@ -963,13 +995,17 @@ public class AiQuestionGeneratorService {
                     "Proceed cautiously up to next station block while logging movement informally after arrival",
                     "Reset secondary protection relay twice at 30-second intervals before notifying control room",
                     "Continue restricted manual run while asking station staff to confirm clear indicators verbally",
-                    "Defer formal equipment verification until shift handover if service headway pressure increases"
+                    "Defer formal equipment verification until shift handover if service headway pressure increases",
+                    "Ask the train operator to self-certify the fault cleared and resume normal speed without OCC record",
+                    "Hand the fault to the next shift by phone and leave the written failure log for the morning team"
                 }
                 : new String[]{
                     "Approve processing conditionally based on verbal assurance and attach supporting proof after cycle close",
                     "Bypass secondary checker approval to clear departmental backlog before month-end cutoff date",
                     "Use previous quarter template figures as a proxy estimate without validating updated source entries",
-                    "Close the discrepancy ticket immediately once primary operator confirms informal corrective follow-up"
+                    "Close the discrepancy ticket immediately once primary operator confirms informal corrective follow-up",
+                    "Sign the register on behalf of the absent approver and inform them after the work is released",
+                    "Accept the vendor's summary sheet as final evidence without matching it against site records"
                 };
 
         String[] wrongMrPool = railContext
@@ -977,13 +1013,17 @@ public class AiQuestionGeneratorService {
                     "नियंत्रण कक्षाची पूर्वपरवानगी न घेता पुढील स्थानकापर्यंत चालन सुरू ठेवून नंतर नोंद करावी",
                     "अधिकृत सूचनेपूर्वी सुरक्षा ब्रेकर दोनदा रीसेट करून प्रणाली स्वतःहून तपासण्याचा प्रयत्न करावा",
                     "तांत्रिक पडताळणी पूर्ण न करता केवळ तोंडी सूचनेवरून मर्यादित वेगाने पुढील मार्ग क्रमण करावा",
-                    "वेळापत्रकाचा ताण असल्यास प्रत्यक्ष तपासणी पुढील पाळीपर्यंत पुढे ढकलून सेवा चालू ठेवावी"
+                    "वेळापत्रकाचा ताण असल्यास प्रत्यक्ष तपासणी पुढील पाळीपर्यंत पुढे ढकलून सेवा चालू ठेवावी",
+                    "OCC नोंदीविना ट्रेन चालकाच्या स्वतःच्या खात्रीवर दोष दूर झाला मानून सामान्य वेगाने सेवा सुरू करावी",
+                    "दोषाची माहिती फोनवरून पुढील पाळीला देऊन लेखी नोंद सकाळच्या पथकावर सोडावी"
                 }
                 : new String[]{
                     "आवश्यक कागदपत्रे नंतर जोडण्याच्या अटीवर तोंडी खात्रीने तात्काळ पुढील मंजुरी प्रक्रिया पूर्ण करावी",
                     "विभागीय कामकाजाचा वेग वाढवण्यासाठी दुय्यम तपासणी टप्पा वगळून अंतिम नोंदणी पूर्ण करावी",
                     "अद्ययावत स्त्रोत नोंदी न तपासता मागील कालावधीतील अंदाजित आकडेवारीनुसार निर्णय घ्यावा",
-                    "प्राथमिक कर्मचाऱ्यांच्या अनौपचारिक खात्रीनंतर औपचारिक पुराव्याविना त्रुटी प्रकरण बंद करावे"
+                    "प्राथमिक कर्मचाऱ्यांच्या अनौपचारिक खात्रीनंतर औपचारिक पुराव्याविना त्रुटी प्रकरण बंद करावे",
+                    "अनुपस्थित मंजुरी अधिकाऱ्याच्या वतीने नोंदवहीत सही करून काम सोडल्यानंतर त्यांना कळवावे",
+                    "प्रत्यक्ष स्थळ नोंदींशी जुळवणी न करता विक्रेत्याचा सारांश अंतिम पुरावा म्हणून स्वीकारावा"
                 };
 
         String[] miscPool = railContext
@@ -991,16 +1031,20 @@ public class AiQuestionGeneratorService {
                     "Applies permissive movement rule instead of mandatory isolation and OCC authorization",
                     "Attempts premature protection reset violating lockout-tagout and safety verification sequence",
                     "Relies on unverified verbal clearance rather than formal rule-book authority",
-                    "Prioritizes schedule recovery over mandatory pre-resumption verification"
+                    "Prioritizes schedule recovery over mandatory pre-resumption verification",
+                    "Treats the operator's own word as clearance instead of an OCC-recorded fault closure",
+                    "Believes a verbal handover replaces the written failure log"
                 }
                 : new String[]{
                     "Substitutes informal verbal assurance for mandatory documentary audit evidence",
                     "Bypasses segregation-of-duties secondary check under workload pressure",
                     "Applies stale historical baseline values without validating current source records",
-                    "Closes exception workflow prior to documented verification and sign-off"
+                    "Closes exception workflow prior to documented verification and sign-off",
+                    "Thinks signing for an absent approver is acceptable if they are told later",
+                    "Trusts a third-party summary without checking it against primary records"
                 };
 
-        int wrongNeeded = 3; // single: 1+3=4; sjt: 1+3=4; multi: 2+3=5 (meets R4 >=5!)
+        int wrongNeeded = isSjt ? 3 : 6; // single / multi: 6 wrong options (each candidate sees 3 of them); sjt: 1+3
         double[] sjtWeights = level >= 5
                 ? new double[]{0.6, 0.3, 0.0}
                 : (level == 4 ? new double[]{0.5, 0.2, 0.0} : new double[]{0.3, 0.2, 0.0});
@@ -1434,6 +1478,10 @@ public class AiQuestionGeneratorService {
         c.authorEmpId = src.authorEmpId;
         c.misconceptions = src.misconceptions;
         c.subCompetencyCode = src.subCompetencyCode;
+        c.aiTime = src.aiTime;
+        c.pool = src.pool;
+        c.topicId = src.topicId;
+        c.subTopicId = src.subTopicId;
         return c;
     }
 

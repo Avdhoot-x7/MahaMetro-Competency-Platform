@@ -304,3 +304,40 @@
     }
   });
 })();
+
+/* Topic / sub-topic drop-downs follow the chosen sub-competency; "Let AI decide" switches the seconds box off. */
+(function () {
+  document.addEventListener('DOMContentLoaded', function () {
+    var aiTime = document.getElementById('genAiTime'), time = document.getElementById('genTime');
+    if (aiTime && time) {
+      var sync = function () { time.disabled = aiTime.checked; };
+      aiTime.addEventListener('change', sync); sync();
+    }
+    var sub = document.getElementById('genSub'), topic = document.getElementById('genTopic'), st = document.getElementById('genSubTopic');
+    if (!sub || !topic || !st) return;
+    var tree = null;
+    function fill(sel, items, empty) {
+      sel.innerHTML = '';
+      var o = document.createElement('option'); o.value = ''; o.textContent = empty; sel.appendChild(o);
+      items.forEach(function (it) { var x = document.createElement('option'); x.value = String(it.id); x.textContent = it.code + '  ' + it.name; sel.appendChild(x); });
+    }
+    function subNode() {
+      if (!tree || !sub.value) return null;
+      for (var i = 0; i < tree.length; i++) for (var j = 0; j < tree[i].children.length; j++) if (tree[i].children[j].code === sub.value) return tree[i].children[j];
+      return null;
+    }
+    function drawTopics() {
+      var s = subNode();
+      fill(topic, s ? s.children : [], s ? (s.children.length ? 'No topic' : 'No topics yet') : 'Pick a sub-competency first');
+      fill(st, [], 'Pick a topic first');
+    }
+    topic.addEventListener('change', function () {
+      var s = subNode(), t = null;
+      (s ? s.children : []).forEach(function (x) { if (String(x.id) === topic.value) t = x; });
+      fill(st, t ? t.children : [], t ? (t.children.length ? 'No sub-topic' : 'No sub-topics yet') : 'Pick a topic first');
+    });
+    sub.addEventListener('change', drawTopics);
+    fetch('/questions/explorer/api/tree', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : []; }).then(function (t) { tree = t; drawTopics(); }).catch(function () { });
+  });
+})();

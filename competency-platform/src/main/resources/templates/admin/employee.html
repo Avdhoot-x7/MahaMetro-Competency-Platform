@@ -164,7 +164,7 @@
         <div>
           <label style="margin-top:0;">Role</label>
           <select name="roleCode" required>
-            <option th:each="r : ${roles}" th:value="${r.code}" th:text="${r.code + ' - ' + r.nameEn}">Role</option>
+            <option th:each="r : ${roles}" th:if="${r.code != 'superadmin'}" th:value="${r.code}" th:text="${r.nameEn}">Role</option>
           </select>
         </div>
         <div>

@@ -190,3 +190,16 @@
 .os-links path { stroke-width: 1.8; opacity: .85; filter: drop-shadow(0 0 4px currentColor); stroke-dasharray: 6 6; }
 .os-links path.hot { stroke-width: 2.6; opacity: 1; }
 .os-space.landed .os-hud, .os-space.landed .os-hint { animation: none; visibility: hidden; }
+
+/* Inputs in the add forms: the app-wide white input style must not win here, or typed text is invisible. */
+.os-form-panel input, .os-form-panel select, .os-modal input, .os-modal select {
+  background: rgba(2, 6, 23, .7) !important; color: #f1f5f9 !important; border: 1px solid rgba(125, 211, 252, .28) !important;
+  -webkit-text-fill-color: #f1f5f9; caret-color: #7dd3fc; }
+.os-form-panel input::placeholder { color: #64748b !important; -webkit-text-fill-color: #64748b; }
+.os-form-panel input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #0b1226 inset !important; -webkit-text-fill-color: #f1f5f9 !important; }
+.os-form-panel select option { background: #0b1226; color: #f1f5f9; }
+/* "+N more" in a big lane */
+.os-more-orb { align-self: center; padding: 10px 16px; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 13px; color: #e0f2fe;
+  background: rgba(56, 189, 248, .12); border: 1px dashed rgba(125, 211, 252, .5); }
+.os-more-orb:hover { background: rgba(56, 189, 248, .25); }
+.os-member.in { animation: none; opacity: 1; }

@@ -640,7 +640,7 @@ public class BehaviorAnalyticsService {
         boolean flagged = switches > maxAllowed || longInactivity > 0 || fsExits > maxAllowed || copyPaste > 0;
         String reason = flagged ? String.format(Locale.ROOT,
                 "%d tab switch(es) exceeds limit %d (fsExits=%d, copyPaste=%d, inactivity=%d)", switches, maxAllowed, fsExits, copyPaste, longInactivity) : "";
-        String val = String.format(Locale.ROOT, "%d tab switch(es) (limit %d), %d fullscreen exits, %d copy/paste, %d inactivity >5m",
+        String val = String.format(Locale.ROOT, "%d tab switch(es) (limit %d), %d fullscreen exits, %d copy/paste, %d inactivity >3m",
                 switches, maxAllowed, fsExits, copyPaste, longInactivity);
         out.put("E1", new BehaviorMeasure("E1", "Rule compliance", "Test-taking behaviour",
                 val, "<= " + maxAllowed + " switches; 0 copy/paste/inactivity", flagged, reason, false, true));

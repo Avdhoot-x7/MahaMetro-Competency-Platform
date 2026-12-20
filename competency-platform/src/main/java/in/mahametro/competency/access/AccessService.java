@@ -15,6 +15,16 @@ public class AccessService {
         this.roles = roles;
     }
 
+    /** True if the employee is the super admin (the one account that sees and may change everything). */
+    @Transactional(readOnly = true)
+    public boolean isSuperAdmin(Long employeeId) {
+        if (employeeId == null) return false;
+        for (EmployeeRole grant : employeeRoles.findByEmployeeId(employeeId)) {
+            if (Role.SUPERADMIN.equals(grant.getRoleCode())) return true;
+        }
+        return false;
+    }
+
     /** True if the employee holds the permission everywhere. */
     @Transactional(readOnly = true)
     public boolean can(Long employeeId, String permission) {

@@ -371,6 +371,12 @@ public class DeliveryController {
             );
         }
 
+        // Check in first: time lost while the connection was down is given back before the deadline is checked.
+        LocalDateTime now = LocalDateTime.now();
+        AssessmentTest hbTest = testRepository.findById(attempt.getTestId()).orElse(null);
+        proctoringPolicy.onHeartbeat(attempt, hbTest, request.getRemoteAddr(), now);
+        attemptRepository.save(attempt);
+
         if (attempt.isExpired()) {
             Attempt submitted = deliveryService.submitAttempt(attemptId, me);
             return Map.of(
@@ -379,11 +385,6 @@ public class DeliveryController {
                     "redirectUrl", "/delivery/attempts/" + attemptId + "/summary?timeout=true"
             );
         }
-
-        LocalDateTime now = LocalDateTime.now();
-        AssessmentTest hbTest = testRepository.findById(attempt.getTestId()).orElse(null);
-        proctoringPolicy.onHeartbeat(attempt, hbTest, request.getRemoteAddr(), now);
-        attemptRepository.save(attempt);
 
         long rem = Math.max(0L, ChronoUnit.SECONDS.between(now, attempt.getDeadlineAt()));
         long deadlineMs = attempt.getDeadlineAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();

@@ -69,7 +69,7 @@ class EndToEndWebFlowsTest {
 
     @Test
     void employeeAndTestEditPreserveSectorAndScheduleWindows() throws Exception {
-        Employee cell = createUser("E2E-C", "cell", "HR", false);
+        Employee cell = createUser("E2E-C", "superadmin", "HR", false); // staff records are no longer the Cell's job
         Employee staff = createUser("E2E-S", "employee", "Operations", true);
 
         // Update employee preserving/setting sector (previously wiped because employee.html omitted sector)

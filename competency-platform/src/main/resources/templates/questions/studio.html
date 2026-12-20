@@ -287,7 +287,7 @@
          and misconception library, and tags every draft with it. -->
     <div style="margin-bottom:10px;">
       <label style="margin-top:0;">Sub-competency (unit of coverage, optional)</label>
-      <select name="subCompetencyCode">
+      <select name="subCompetencyCode" id="genSub">
         <option value="">None: use the competency above</option>
         <optgroup th:each="entry : ${subCompetenciesByCompetency}" th:label="${entry.key}">
           <option th:each="sc : ${entry.value}" th:value="${sc.code}"
@@ -295,6 +295,28 @@
         </optgroup>
       </select>
     </div>
+
+    <!-- Topic and sub-topic under the sub-competency, filled from the hierarchy -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:10px;">
+      <div>
+        <label style="margin-top:0;">Topic (optional)</label>
+        <select name="topicId" id="genTopic"><option value="">Pick a sub-competency first</option></select>
+      </div>
+      <div>
+        <label style="margin-top:0;">Sub-topic (optional)</label>
+        <select name="subTopicId" id="genSubTopic"><option value="">Pick a topic first</option></select>
+      </div>
+      <div th:if="${canStructure}" style="align-self:end;">
+        <a th:href="@{/questions/explorer}" class="btn btn-secondary" style="width:100%; text-align:center;">+ Add competency / topic…</a>
+      </div>
+    </div>
+
+    <!-- Exam or practice: required -->
+    <fieldset class="pool-pick" style="border:1px solid var(--border, #cbd5e1); border-radius:10px; padding:10px 14px; margin-bottom:10px;">
+      <legend style="font-size:13px; font-weight:700; padding:0 6px;">These questions are for *</legend>
+      <label style="display:inline-flex; gap:6px; align-items:center; margin:0 18px 0 0;"><input type="radio" name="pool" value="exam" required> Exam (locked after approval, used in tests)</label>
+      <label style="display:inline-flex; gap:6px; align-items:center; margin:0;"><input type="radio" name="pool" value="practice" required> Practice (shown with answers in practice drills)</label>
+    </fieldset>
 
     <!-- Rigor: DoD, Time-Based Complexity, Confusion, Question Type, Count -->
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:10px;">
@@ -309,8 +331,9 @@
         </select>
       </div>
       <div>
-        <label style="margin-top:0;">Time Hardness (Sec)</label>
-        <input type="number" id="genTime" name="timeSeconds" min="20" max="600" value="110">
+        <label style="margin-top:0;">Time per question (seconds)</label>
+        <label style="display:flex; gap:6px; align-items:center; margin:0 0 6px; font-weight:400;"><input type="checkbox" id="genAiTime" name="aiTime" value="true" checked> Let AI decide</label>
+        <input type="number" id="genTime" name="timeSeconds" min="20" max="600" value="90" disabled title="Untick 'Let AI decide' to set your own">
       </div>
       <div>
         <label style="margin-top:0;">Option Confusion Level</label>

@@ -3,142 +3,161 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Create Assessment Test - Maha Metro</title>
+  <meta name="_csrf" th:content="${_csrf != null ? _csrf.token : ''}">
+  <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
+  <title>Set up a test - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/test-setup.css}">
 </head>
 <body>
 <header th:replace="~{fragments/navbar :: navbar('tests')}"></header>
 
-<main class="card wide" style="max-width:920px;">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-    <h1 style="margin:0;">Create New Assessment</h1>
-    <a th:href="@{/admin/tests}" class="btn btn-outline btn-sm">&larr; Back to Tests</a>
+<main class="card wide ts-main">
+  <div class="ts-head">
+    <div>
+      <h1>Set up a test</h1>
+      <p>Choose what the questions come from and who takes it. The paper is fixed when you create it; you can preview and change it before publishing.</p>
+    </div>
+    <a th:href="@{/admin/tests}" class="btn btn-outline btn-sm">&larr; Back to tests</a>
   </div>
 
   <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
 
-  <form th:action="@{/admin/tests}" method="post">
-    <div style="display:grid; grid-template-columns:1fr 2fr 1fr; gap:12px;">
-      <div>
-        <label style="margin-top:0;">Test Code *</label>
-        <input type="text" name="code" required placeholder="e.g. T0-OPS-2026">
-      </div>
-      <div>
-        <label style="margin-top:0;">Assessment Title (English) *</label>
-        <input type="text" name="titleEn" required placeholder="e.g. Baseline Operational Safety Assessment">
-      </div>
-      <div>
-        <label style="margin-top:0;">Cycle / Kind</label>
-        <select name="kind">
-          <option value="T0">T0 (Baseline)</option>
-          <option value="T1">T1 (Re-assessment)</option>
-          <option value="T2">T2</option>
-          <option value="T3">T3</option>
-          <option value="PRACTICE">PRACTICE</option>
-        </select>
-      </div>
-    </div>
-
-    <label>Assessment Title (Marathi)</label>
-    <input type="text" name="titleMr" placeholder="मराठी शीर्षक (ऐच्छिक)">
-
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px;">
-      <div>
-        <label>Duration (Minutes)</label>
-        <input type="number" name="durationMinutes" value="60" min="5" max="240" required>
-      </div>
-      <div>
-        <label>Pass mark (%)</label>
-        <input type="number" name="passPercent" value="60" min="1" max="100" required>
-      </div>
-      <div>
-        <label>Max Questions</label>
-        <input type="number" name="maxItems" value="30" min="1" max="200" required>
-      </div>
-      <div>
-        <label>Items / Competency</label>
-        <input type="number" name="itemsPerCompetency" value="3" min="1" max="20">
-      </div>
-      <div>
-        <label>Max Attempts</label>
-        <input type="number" name="maxAttempts" value="1" min="1" max="10">
-      </div>
-    </div>
-
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
-      <div>
-        <label>Target Scope</label>
-        <select name="targetType">
-          <option value="ALL">ALL Assessees</option>
-          <option value="ROLE_FAMILY">ROLE_FAMILY</option>
-          <option value="GRADE">GRADE</option>
-          <option value="DEPARTMENT">DEPARTMENT</option>
-          <option value="EMPLOYEE">Specific EMP IDs</option>
-        </select>
-      </div>
-      <div>
-        <label>Target Value (comma-separated if not ALL)</label>
-        <input type="text" name="targetValue" placeholder="e.g. SC,TO or Operations or DEMO-EMP1">
-      </div>
-      <div>
-        <label>Blueprint (Optional)</label>
-        <select name="blueprintId">
-          <option value="">Auto Role Profile</option>
-          <option th:each="bp : ${blueprints}" th:value="${bp.id}" th:text="${bp.name}">Blueprint</option>
-        </select>
-      </div>
-    </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-      <div>
-        <label>Window Opens At (Optional)</label>
-        <input type="datetime-local" name="startAt">
-      </div>
-      <div>
-        <label>Window Closes At (Optional)</label>
-        <input type="datetime-local" name="endAt">
-      </div>
-    </div>
-
-    <!-- Proctoring & Paper Controls -->
-    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:16px; margin-top:16px;">
-      <h3 style="margin-top:0;">Proctoring &amp; Paper Rules</h3>
-      <div style="display:grid; grid-template-columns:1fr 2fr; gap:12px; align-items:center;">
-        <div>
-          <label style="margin-top:0;">Max Focus / Tab Departures</label>
-          <input type="number" name="maxTabSwitches" value="3" min="1" max="20">
+  <form th:action="@{/admin/tests/setup}" method="post" id="tsForm" novalidate>
+    <!-- 1. Name and kind -->
+    <section class="ts-step">
+      <h2><span>1</span> Name</h2>
+      <div class="ts-grid">
+        <div class="ts-wide"><label for="tsTitle">Test name *</label>
+          <input type="text" id="tsTitle" name="titleEn" required maxlength="200" placeholder="e.g. Operational safety – March"></div>
+        <div><label>Type</label>
+          <div class="ts-seg" role="radiogroup">
+            <label><input type="radio" name="kind" value="T0" checked> <span>Test</span></label>
+            <label><input type="radio" name="kind" value="T1"> <span>Retest</span></label>
+          </div>
         </div>
-        <div style="display:flex; flex-wrap:wrap; gap:14px; padding-top:14px;">
-          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="requireFullscreen" value="true" checked style="width:auto;"> Enforce Fullscreen</label>
-          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="requireCamera" value="true" style="width:auto;"> Require camera (always on for T1, T2 and T3)</label>
-          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="shuffleQuestions" value="true" checked style="width:auto;"> Shuffle Questions</label>
-          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="shuffleOptions" value="true" checked style="width:auto;"> Shuffle Options</label>
-          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="showFeedback" value="true" style="width:auto;"> Show competency feedback (worked solutions are only ever shown for practice papers)</label>
-          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="allowBack" value="true" checked style="width:auto;"> Allow Back Nav</label>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 2fr; gap:14px; padding-top:14px;">
-          <label style="margin:0;">Start PIN (optional)
-            <input type="text" name="startPin" value="" inputmode="numeric" maxlength="12" pattern="\d{4,12}" autocomplete="off" placeholder="e.g. 482913">
-            <small style="color:var(--text-muted);">The invigilator reads it out in the hall. Leave blank for no PIN.</small>
-          </label>
-          <label style="margin:0;">Allowed office networks (optional)
-            <input type="text" name="allowedNetworks" value="" maxlength="500" placeholder="e.g. 10.20.0.0/16, 192.168.5.0/24">
-            <small style="color:var(--text-muted);">The test can only be started and taken from these networks. Leave blank to allow any office PC.</small>
-          </label>
+        <div id="tsRetestBox" hidden><label for="tsRetestOf">Retest of *</label>
+          <select id="tsRetestOf" name="retestOf"><option value="">Choose the earlier test</option></select>
+          <small>Only people who sat that test and did not pass can take the retest.</small>
         </div>
       </div>
-    </div>
+    </section>
 
-    <label>Briefing Instructions (Shown prior to timer start)</label>
-    <textarea name="instructionsEn" rows="3" placeholder="Special operational guidelines..."></textarea>
+    <!-- 2. Areas -->
+    <section class="ts-step">
+      <h2><span>2</span> What the questions come from *</h2>
+      <p class="ts-hint">Tick a whole competency, or open it and tick sub-competencies, topics or sub-topics. You can mix several. The number is how many approved exam questions are there.</p>
+      <div class="ts-picker">
+        <input type="search" id="tsFind" placeholder="Find a competency, sub-competency or topic…">
+        <div class="ts-tree" id="tsTree"><div class="ts-loading">Loading…</div></div>
+      </div>
+      <div class="ts-chosen" id="tsChosen"></div>
+    </section>
 
-    <div style="margin-top:18px; display:flex; gap:10px;">
-      <button type="submit" class="btn btn-primary">Create Draft Assessment</button>
-      <a th:href="@{/admin/tests}" class="btn btn-outline">Cancel</a>
+    <!-- 3. Questions -->
+    <section class="ts-step">
+      <h2><span>3</span> Questions</h2>
+      <div class="ts-grid">
+        <div><label for="tsCount">Number of questions *</label>
+          <input type="number" id="tsCount" name="questionCount" min="1" max="300" value="30" required></div>
+        <div class="ts-wide"><label>Question types</label>
+          <label class="ts-check"><input type="checkbox" id="tsAllTypes" name="allTypes" value="true" checked> All types</label>
+          <div class="ts-types" id="tsTypes"></div>
+        </div>
+      </div>
+      <details class="ts-more">
+        <summary>More options: difficulty and time per question</summary>
+        <div class="ts-grid">
+          <div class="ts-wide"><label>Only these difficulty levels (DoD)</label>
+            <div class="ts-chips" id="tsDods">
+              <label><input type="checkbox" name="dods" value="1"> <span>DoD 1</span></label>
+              <label><input type="checkbox" name="dods" value="2"> <span>DoD 2</span></label>
+              <label><input type="checkbox" name="dods" value="3"> <span>DoD 3</span></label>
+              <label><input type="checkbox" name="dods" value="4"> <span>DoD 4</span></label>
+              <label><input type="checkbox" name="dods" value="5"> <span>DoD 5</span></label>
+            </div>
+            <small>None ticked = all levels.</small>
+          </div>
+          <div class="ts-wide"><label>Time per question</label>
+            <div class="ts-chips" id="tsTimePresets">
+              <label><input type="radio" name="timePreset" value="" checked> <span>Any</span></label>
+              <label><input type="radio" name="timePreset" value="0-60"> <span>Up to 60 s</span></label>
+              <label><input type="radio" name="timePreset" value="0-90"> <span>Up to 90 s</span></label>
+              <label><input type="radio" name="timePreset" value="90-"> <span>More than 90 s</span></label>
+              <label><input type="radio" name="timePreset" value="120-"> <span>More than 120 s</span></label>
+              <label><input type="radio" name="timePreset" value="custom"> <span>Custom</span></label>
+            </div>
+            <div class="ts-inline" id="tsTimeCustom" hidden>
+              <input type="number" name="timeMin" id="tsTimeMin" min="0" max="1800" placeholder="from (s)">
+              <span>to</span>
+              <input type="number" name="timeMax" id="tsTimeMax" min="0" max="1800" placeholder="to (s)">
+            </div>
+          </div>
+        </div>
+      </details>
+      <div class="ts-avail" id="tsAvail" aria-live="polite">Choose an area to see how many questions are available.</div>
+    </section>
+
+    <!-- 4. Who takes it -->
+    <section class="ts-step">
+      <h2><span>4</span> Who takes it</h2>
+      <div class="ts-grid">
+        <div class="ts-wide"><label>Departments</label>
+          <div class="ts-multi" id="tsDepts" data-name="departments" data-empty="All departments"></div>
+        </div>
+        <div class="ts-wide"><label>Levels</label>
+          <div class="ts-chips">
+            <label><input type="checkbox" name="levels" value="executive"> <span>Executives</span></label>
+            <label><input type="checkbox" name="levels" value="hod"> <span>HoDs</span></label>
+            <label><input type="checkbox" name="levels" value="supervisor"> <span>Supervisors</span></label>
+            <label><input type="checkbox" name="levels" value="employee"> <span>Employees</span></label>
+          </div>
+          <small>None ticked = every level.</small>
+        </div>
+        <div><label for="tsAttempts">Attempts allowed</label>
+          <input type="number" id="tsAttempts" name="maxAttempts" min="1" max="10" value="1"></div>
+      </div>
+    </section>
+
+    <!-- 5. When -->
+    <section class="ts-step">
+      <h2><span>5</span> When</h2>
+      <div class="ts-grid">
+        <div><label for="tsStart">Opens on</label><input type="datetime-local" id="tsStart" name="startAt"></div>
+        <div><label for="tsDays">Open for (days)</label><input type="number" id="tsDays" min="1" max="365" placeholder="e.g. 7"></div>
+        <div><label for="tsEnd">Closes on</label><input type="datetime-local" id="tsEnd" name="endAt">
+          <small id="tsWindowNote">Type the days and the closing date fills in, or pick the closing date and the days fill in.</small></div>
+      </div>
+    </section>
+
+    <!-- 6. Rules -->
+    <section class="ts-step">
+      <h2><span>6</span> Rules</h2>
+      <div class="ts-grid">
+        <div><label for="tsDuration">Duration (minutes)</label>
+          <input type="number" id="tsDuration" name="durationMinutes" min="0" max="360" value="0">
+          <small id="tsDurNote">0 = worked out from the questions' times.</small></div>
+        <div><label for="tsPass">Pass mark (%)</label><input type="number" id="tsPass" name="passPercent" min="1" max="100" value="60"></div>
+        <div><label for="tsTabs">Times a candidate may leave the test window</label><input type="number" id="tsTabs" name="maxTabSwitches" min="1" max="20" value="3"></div>
+      </div>
+      <div class="ts-checks">
+        <label class="ts-check"><input type="checkbox" name="requireFullscreen" value="true" checked> Full screen during the test</label>
+        <label class="ts-check"><input type="checkbox" name="shuffleQuestions" value="true" checked> Shuffle question order for each person</label>
+        <label class="ts-check"><input type="checkbox" name="shuffleOptions" value="true" checked> Shuffle answer order</label>
+        <label class="ts-check"><input type="checkbox" name="allowBack" value="true" checked> Allow going back to earlier questions</label>
+      </div>
+      <label for="tsInstr">Instructions for candidates</label>
+      <textarea id="tsInstr" name="instructionsEn" rows="3" maxlength="4000" placeholder="Shown before the test starts."></textarea>
+    </section>
+
+    <div class="ts-actions">
+      <button type="submit" name="action" value="create" class="btn btn-primary">Create test (draft, then preview)</button>
+      <button type="submit" name="action" value="publish" class="btn btn-outline">Create and publish now</button>
+      <span class="ts-msg" id="tsMsg"></span>
     </div>
   </form>
 </main>
-
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/test-setup.js}" defer></script>
 </body>
 </html>

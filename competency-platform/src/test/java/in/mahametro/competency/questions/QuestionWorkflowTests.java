@@ -41,6 +41,14 @@ class QuestionWorkflowTests {
         return employee;
     }
 
+    /** Column number of a heading in the upload template, so the tests follow the template's layout. */
+    private static int c(String heading) {
+        for (int i = 0; i < QuestionImportService.HEADINGS.length; i++) {
+            if (QuestionImportService.HEADINGS[i].equals(heading)) return i;
+        }
+        throw new IllegalArgumentException("No heading " + heading);
+    }
+
     /** Builds an upload file: each row is topic, variation, question text, correct answers, wrong answers. */
     private ByteArrayInputStream workbook(String[][] rows) throws Exception {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -50,7 +58,6 @@ class QuestionWorkflowTests {
                 header.createCell(i).setCellValue(QuestionImportService.HEADINGS[i]);
             }
             int ext = QuestionImportService.HEADINGS.length;
-            header.createCell(ext).setCellValue("Marathi Stem");
             header.createCell(ext + 1).setCellValue("Source Ref");
             header.createCell(ext + 2).setCellValue("Rationale EN");
             header.createCell(ext + 3).setCellValue("Rationale MR");
@@ -61,24 +68,25 @@ class QuestionWorkflowTests {
             for (int r = 0; r < rows.length; r++) {
                 Row row = sheet.createRow(r + 1);
                 row.createCell(0).setCellValue(r + 1);
-                row.createCell(3).setCellValue(rows[r][0]);
-                row.createCell(18).setCellValue(rows[r][1]);
-                row.createCell(4).setCellValue(rows[r][2]);
+                row.createCell(c("Used For (Exam / Practice)")).setCellValue("Exam");
+                row.createCell(c("Topic Number")).setCellValue(rows[r][0]);
+                row.createCell(c("Variation Number")).setCellValue(rows[r][1]);
+                row.createCell(c("Question (Text Only)")).setCellValue(rows[r][2]);
                 String[] correct = rows[r][3].isEmpty() ? new String[0] : rows[r][3].split(";");
                 for (int i = 0; i < correct.length; i++) {
-                    row.createCell(5 + i).setCellValue(correct[i]);
+                    row.createCell(c("Correct Answer " + (i + 1))).setCellValue(correct[i]);
                     row.createCell(ext + 4 + i).setCellValue("मराठी अचूक पर्याय " + (i + 1));
                 }
                 String[] wrong = rows[r][4].isEmpty() ? new String[0] : rows[r][4].split(";");
                 for (int i = 0; i < wrong.length; i++) {
-                    row.createCell(9 + i).setCellValue(wrong[i]);
+                    row.createCell(c("Wrong Answer " + (i + 1))).setCellValue(wrong[i]);
                     row.createCell(ext + 8 + i).setCellValue("मराठी चुकीचा पर्याय " + (i + 1));
                     row.createCell(ext + 11 + i).setCellValue("Operational misconception " + (i + 1));
                 }
-                row.createCell(12).setCellValue(45);
-                row.createCell(13).setCellValue(3);
-                row.createCell(16).setCellValue("Because.");
-                row.createCell(ext).setCellValue("मेट्रो कामकाजादरम्यान योग्य लाईन कोणती?");
+                row.createCell(c("Time in seconds")).setCellValue(45);
+                row.createCell(c("DoD")).setCellValue(3);
+                row.createCell(c("Solution (Text Only)")).setCellValue("Because.");
+                row.createCell(c("Marathi Stem")).setCellValue("मेट्रो कामकाजादरम्यान योग्य लाईन कोणती?");
                 row.createCell(ext + 1).setCellValue("CoE Metro SOP Cl. 1.1");
                 row.createCell(ext + 2).setCellValue("Matches standard operating rulebook procedure.");
                 row.createCell(ext + 3).setCellValue("नियमावलीनुसार अचूक पर्याय निवडला आहे.");
@@ -97,11 +105,12 @@ class QuestionWorkflowTests {
             }
             Row row = sheet.createRow(1);
             row.createCell(0).setCellValue(1);
-            row.createCell(3).setCellValue(topic);
-            row.createCell(18).setCellValue(variation);
-            row.createCell(4).setCellValue(stem);
-            row.createCell(5).setCellValue("Only one option");
-            row.createCell(9).setCellValue("Distractor missing misconception and MR");
+            row.createCell(c("Used For (Exam / Practice)")).setCellValue("Exam");
+            row.createCell(c("Topic Number")).setCellValue(topic);
+            row.createCell(c("Variation Number")).setCellValue(variation);
+            row.createCell(c("Question (Text Only)")).setCellValue(stem);
+            row.createCell(c("Correct Answer 1")).setCellValue("Only one option");
+            row.createCell(c("Wrong Answer 1")).setCellValue("Distractor missing misconception and MR");
             wb.write(out);
             return new ByteArrayInputStream(out.toByteArray());
         }

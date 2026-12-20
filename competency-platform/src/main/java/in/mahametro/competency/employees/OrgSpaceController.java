@@ -167,6 +167,35 @@ public class OrgSpaceController {
         return ResponseEntity.ok(Map.of("ok", true, "name", name));
     }
 
+    /** ID prefixes by level: executive EX-001, HoD H-001, supervisor S-001, employee EMP-001 (continues the existing EMP- series). */
+    static String prefixFor(String tier) {
+        return switch (tier == null ? "" : tier) {
+            case "executive" -> "EX-";
+            case "hod" -> "H-";
+            case "supervisor" -> "S-";
+            default -> "EMP-";
+        };
+    }
+
+    /** The next free ID for a level, e.g. H-014. The person adding can still change it. */
+    @GetMapping("/api/next-id")
+    @ResponseBody
+    public Map<String, Object> nextId(@RequestParam(defaultValue = "employee") String tier, Principal principal) {
+        currentUser.requireAny(principal, "access.manage", "org.manage");
+        String prefix = prefixFor(tier);
+        int max = 0;
+        for (String id : jdbc.queryForList("SELECT emp_id FROM employee WHERE emp_id LIKE ?", String.class, prefix + "%")) {
+            String rest = id.substring(prefix.length());
+            if (rest.matches("\\d{1,9}")) max = Math.max(max, Integer.parseInt(rest));
+        }
+        String next;
+        do {
+            max++;
+            next = prefix + String.format("%03d", max);
+        } while (employees.findByEmpId(next).isPresent());
+        return Map.of("id", next, "pattern", prefix + "###");
+    }
+
     public record NewPerson(String department, String tier, String empId, String password, String name, String designation,
                             String email, String mobile, String reportsTo, String roleFamilyCode) {}
 

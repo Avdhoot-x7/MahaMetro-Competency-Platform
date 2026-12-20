@@ -29,6 +29,8 @@ public class AssessmentTest {
     public static final String TARGET_GRADE = "GRADE";
     public static final String TARGET_DEPARTMENT = "DEPARTMENT";
     public static final String TARGET_EMPLOYEE = "EMPLOYEE";
+    /** Departments plus levels (executive, HoD, supervisor, employee), set in the new test form. */
+    public static final String TARGET_ORG = "ORG";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -62,6 +64,24 @@ public class AssessmentTest {
     private String startPin = "";
     /** Optional comma-separated office networks (e.g. 10.20.0.0/16) the test may be taken from. Blank = any. */
     private String allowedNetworks = "";
+    /** What the questions come from: C:B01, S:B01.2, T:15 (topic id), ST:22 (sub-topic id), comma-separated. */
+    private String scopeTokens = "";
+    /** Question types allowed (comma-separated); empty = all types. */
+    private String qtypes = "";
+    /** DoD levels allowed, e.g. "2,3"; empty = all. */
+    private String dodFilter = "";
+    /** Only questions whose time is within these seconds (either may be empty). */
+    private Integer timeMin;
+    private Integer timeMax;
+    /** Who takes it: departments (comma-separated, empty = all) and levels (executive,hod,supervisor,employee; empty = all). */
+    private String targetDepartments = "";
+    private String targetLevels = "";
+    /** For a retest: the test it repeats. Only people who did not pass that test can take it. */
+    private Long retestOfTestId;
+    /** The answer key of the fixed paper, encrypted. */
+    private String answerKeyEnc;
+    /** True once the paper (which question sits in which slot) is fixed at creation. */
+    private boolean paperFrozen = false;
     private String createdBy = "";
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -71,17 +91,52 @@ public class AssessmentTest {
     public boolean isRequireFullscreen() { return requireFullscreen; }
     public void setRequireFullscreen(boolean requireFullscreen) { this.requireFullscreen = requireFullscreen; }
     public boolean isRequireCamera() { return requireCamera; }
-    /** Official T1, T2 and T3 tests always need a webcam, whatever the checkbox says. */
+    /** True only if the (now removed) camera option was switched on for an older test. */
     public boolean isCameraMandatory() {
         if (isPractice()) return false;
         String k = kind == null ? "" : kind.trim().toUpperCase(java.util.Locale.ROOT);
-        return requireCamera || "T1".equals(k) || "T2".equals(k) || "T3".equals(k);
+        // Camera checks were removed from test set-up; only older tests that switched it on still ask for it.
+        return requireCamera && !k.isEmpty();
     }
     public String getStartPin() { return startPin; }
     public void setStartPin(String startPin) { this.startPin = startPin == null ? "" : startPin.trim(); }
     public String getAllowedNetworks() { return allowedNetworks; }
     public void setAllowedNetworks(String allowedNetworks) { this.allowedNetworks = allowedNetworks == null ? "" : allowedNetworks.trim(); }
     public void setRequireCamera(boolean requireCamera) { this.requireCamera = requireCamera; }
+
+    public String getScopeTokens() { return scopeTokens == null ? "" : scopeTokens; }
+    public void setScopeTokens(String v) { this.scopeTokens = v == null ? "" : v; }
+    public String getQtypes() { return qtypes == null ? "" : qtypes; }
+    public void setQtypes(String v) { this.qtypes = v == null ? "" : v; }
+    public String getDodFilter() { return dodFilter == null ? "" : dodFilter; }
+    public void setDodFilter(String v) { this.dodFilter = v == null ? "" : v; }
+    public Integer getTimeMin() { return timeMin; }
+    public void setTimeMin(Integer v) { this.timeMin = v; }
+    public Integer getTimeMax() { return timeMax; }
+    public void setTimeMax(Integer v) { this.timeMax = v; }
+    public String getTargetDepartments() { return targetDepartments == null ? "" : targetDepartments; }
+    public void setTargetDepartments(String v) { this.targetDepartments = v == null ? "" : v; }
+    public String getTargetLevels() { return targetLevels == null ? "" : targetLevels; }
+    public void setTargetLevels(String v) { this.targetLevels = v == null ? "" : v; }
+    public Long getRetestOfTestId() { return retestOfTestId; }
+    public void setRetestOfTestId(Long v) { this.retestOfTestId = v; }
+    public String getAnswerKeyEnc() { return answerKeyEnc; }
+    public void setAnswerKeyEnc(String v) { this.answerKeyEnc = v; }
+    public boolean isPaperFrozen() { return paperFrozen; }
+    public void setPaperFrozen(boolean v) { this.paperFrozen = v; }
+
+    /** Plain name of the kind: only "Test" and "Retest" are offered now; older kinds keep a readable name. */
+    public String getKindLabel() {
+        String k = kind == null ? "" : kind.trim().toUpperCase(java.util.Locale.ROOT);
+        return switch (k) {
+            case "T0" -> "Test";
+            case "T1" -> "Retest";
+            case "T2" -> "Retest (2nd)";
+            case "T3" -> "Retest (3rd)";
+            case "PRACTICE" -> "Practice";
+            default -> k;
+        };
+    }
 
     public AssessmentTest() {
     }

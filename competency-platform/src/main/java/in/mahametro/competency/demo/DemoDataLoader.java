@@ -75,13 +75,26 @@ public class DemoDataLoader implements ApplicationRunner {
         demoQuestions.create(programmer, expert);
     }
 
-    /** Demo super admin: can do everything, including the organisation view. Added even to older demo databases. */
+    /**
+     * There is exactly one super admin: the ADMIN account made at first start. An older demo database also had a
+     * DEMO-SUPER account with the same powers; it is switched off here so only one super admin remains.
+     */
     private void ensureSuperAdmin() {
-        if (employees.findByEmpId("DEMO-SUPER").isPresent()) {
-            return;
-        }
-        add(passwordEncoder.encode(PASSWORD), "DEMO-SUPER", "Super Administrator", "Super Admin", "Corporate", null, "G5", "",
-                "superadmin", "ALL", "", false);
+        employees.findByEmpId("DEMO-SUPER").ifPresent(extra -> {
+            employeeRoles.findByEmployeeId(extra.getId()).stream()
+                    .filter(g -> "superadmin".equals(g.getRoleCode()))
+                    .forEach(employeeRoles::delete);
+            if (extra.isActive()) {
+                extra.setActive(false);
+                employees.save(extra);
+            }
+        });
+        employees.findByEmpId("ADMIN").ifPresent(admin -> {
+            if (!"Super Administrator".equals(admin.getNameEn())) {
+                admin.setNameEn("Super Administrator");
+                employees.save(admin);
+            }
+        });
     }
 
     private Employee add(String hash, String empId, String name, String designation, String department,

@@ -132,7 +132,7 @@ class StrictProctoringTest {
     @Test
     void cameraTestRefusesAnswersUntilThePhotoArrives() throws Exception {
         Employee cand = candidate();
-        AssessmentTest t = officialTest(AssessmentTest.KIND_T1, false); // T1: camera is compulsory even with the box unticked
+        AssessmentTest t = officialTest(AssessmentTest.KIND_T1, true); // camera only when the test asks for it
         assertTrue(t.isCameraMandatory());
         Attempt a = deliveryService.startOrResumeAttempt(t.getId(), cand);
 

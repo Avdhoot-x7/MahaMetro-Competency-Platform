@@ -68,38 +68,60 @@
           th:text="${#lists.size(peerLockedSections)} + ' section(s) currently active with colleague SMEs and hidden from pickup.'">Hidden</span>
   </div>
 
-  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 285px), 1fr)); gap:14px; margin-bottom:20px;">
-    <div th:each="c : ${availableSections}" style="border:1px solid var(--border); border-radius:var(--radius-md); padding:15px; background:#fff;"
-         th:styleappend="${c.lockedByMe} ? 'border-color:#0284c7; background:#f0f9ff;' : ''">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-        <div>
-          <span class="badge blue" th:text="${c.section.defaultCompetency}">C01</span>
-          <span th:if="${c.lockedByMe}" class="badge green">Claimed by You</span>
-          <h3 style="margin:6px 0 2px; font-size:15.5px;" th:text="${c.section.titleEn}">Section</h3>
-          <div style="font-size:12.5px; color:var(--text-muted);" th:text="${c.section.titleMr}">Marathi</div>
-        </div>
-        <span class="badge amber" th:text="${c.waitingCount} + ' Waiting'">0 Waiting</span>
-      </div>
-
-      <div style="display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 12px; font-size:12px;">
-        <span class="badge green" th:text="'Approved: ' + ${c.approvedCount}">0</span>
-        <span class="badge" style="background:#fef3c7; color:#b45309;" th:text="'Sent Back: ' + ${c.sentBackCount}">0</span>
-        <span class="badge" th:text="'Drafts: ' + ${c.draftCount}">0</span>
-        <span class="badge red" th:text="'Rejected: ' + ${c.rejectedCount}">0</span>
-      </div>
-
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <form th:if="${!c.lockedByMe}" th:action="@{/questions/review/claim}" method="post" style="margin:0;">
-          <input type="hidden" name="sectionKey" th:value="${c.section.key}">
-          <button type="submit" class="btn btn-primary btn-sm">Choose &amp; Review Section &rarr;</button>
-        </form>
-        <a th:if="${c.lockedByMe}" th:href="@{/questions/review/section/{sec}(sec=${c.section.key})}" class="btn btn-primary btn-sm">Open Review Console &rarr;</a>
-        <form th:if="${c.lockedByMe}" th:action="@{/questions/review/release}" method="post" style="margin:0;">
-          <input type="hidden" name="sectionKey" th:value="${c.section.key}">
-          <button type="submit" class="btn btn-outline btn-sm">Leave Section</button>
-        </form>
-      </div>
-    </div>
+  <!-- Table view of every section: deadline (7 days per question) and status -->
+  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+    <label style="margin:0; font-size:13px;">Show
+      <select id="rvStatus" style="margin:0 0 0 6px; width:auto;">
+        <option value="">All sections</option>
+        <option value="On track">On track</option>
+        <option value="Behind">Behind (1 missed deadline)</option>
+        <option value="Critical">Critical (2+ missed, or a failed safety section)</option>
+        <option value="waiting">Only sections with questions waiting</option>
+      </select>
+    </label>
+    <input type="search" id="rvFind" placeholder="Find a section…" style="margin:0; max-width:260px;">
+    <span style="font-size:12.5px; color:var(--text-muted);">Reviewers have 7 days from submission to decide each question.</span>
+  </div>
+  <div class="table-responsive" style="margin-bottom:20px;">
+    <table id="rvTable">
+      <thead><tr><th>Section</th><th>Status</th><th class="num">Waiting</th><th>Deadline</th><th class="num">Sent back</th><th class="num">Drafts</th><th class="num">Rejected</th><th class="num">Approved</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr th:each="c : ${availableSections}" th:attr="data-status=${c.status},data-waiting=${c.waitingCount}"
+            th:styleappend="${c.lockedByMe} ? 'background:#f0f9ff;' : ''">
+          <td>
+            <span class="badge blue" th:text="${c.section.defaultCompetency}">C01</span>
+            <b th:text="${c.section.titleEn}">Section</b>
+            <span th:if="${c.lockedByMe}" class="badge green">Claimed by you</span>
+            <div style="font-size:12px; color:var(--text-muted);" th:text="${c.section.titleMr}">Marathi</div>
+          </td>
+          <td>
+            <span class="badge" th:classappend="${c.status == 'On track'} ? 'green' : (${c.status == 'Behind'} ? 'amber' : 'red')" th:text="${c.status}">On track</span>
+            <div th:if="${c.redFlag}" style="font-size:11.5px; color:#b91c1c; margin-top:3px;">Red flag: rejected item in a safety section</div>
+          </td>
+          <td class="num"><b th:text="${c.waitingCount}">0</b></td>
+          <td>
+            <span th:text="${c.deadlineText()}" th:style="${c.daysLeft() != null and c.daysLeft() < 0} ? 'color:#b91c1c; font-weight:700;' : ''">7 days left</span>
+            <div th:if="${c.overdueCount > 0}" style="font-size:11.5px; color:#b91c1c;" th:text="${c.overdueCount} + ' question(s) past 7 days'">late</div>
+          </td>
+          <td class="num" th:text="${c.sentBackCount}">0</td>
+          <td class="num" th:text="${c.draftCount}">0</td>
+          <td class="num" th:text="${c.rejectedCount}">0</td>
+          <td class="num" th:text="${c.approvedCount}">0</td>
+          <td style="white-space:nowrap;">
+            <form th:if="${!c.lockedByMe}" th:action="@{/questions/review/claim}" method="post" style="margin:0; display:inline;">
+              <input type="hidden" name="sectionKey" th:value="${c.section.key}">
+              <button type="submit" class="btn btn-primary btn-sm">Review</button>
+            </form>
+            <a th:if="${c.lockedByMe}" th:href="@{/questions/review/section/{sec}(sec=${c.section.key})}" class="btn btn-primary btn-sm">Open</a>
+            <form th:if="${c.lockedByMe}" th:action="@{/questions/review/release}" method="post" style="margin:0; display:inline;">
+              <input type="hidden" name="sectionKey" th:value="${c.section.key}">
+              <button type="submit" class="btn btn-outline btn-sm">Leave</button>
+            </form>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(availableSections)}"><td colspan="9" style="text-align:center; color:var(--text-muted);">No sections to review.</td></tr>
+      </tbody>
+    </table>
   </div>
 
   <!-- Cell / Admin Lock Override Table -->
@@ -132,5 +154,6 @@
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/review-board.js}" defer></script>
 </body>
 </html>

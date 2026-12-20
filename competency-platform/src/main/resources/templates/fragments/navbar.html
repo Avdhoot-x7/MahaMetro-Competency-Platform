@@ -56,6 +56,7 @@
       <!-- Programmer authoring (flat single row when not Cell/Admin) -->
       <th:block th:if="${navIsProgrammer == true and navIsCell != true and navIsSysAdmin != true}">
         <a th:href="@{/questions/workspace}" class="top-nav-link" th:classappend="${activeTab == 'workspace'} ? ' active' : ''">Sections</a>
+        <a th:href="@{/questions/assign}" class="top-nav-link" th:classappend="${activeTab == 'assign'} ? ' active' : ''">My Work</a>
         <a th:href="@{/questions/studio}" class="top-nav-link" th:classappend="${activeTab == 'studio'} ? ' active' : ''">BYOK Studio</a>
         <a th:href="@{/questions/weaknesses}" class="top-nav-link" th:classappend="${activeTab == 'weaknesses'} ? ' active' : ''">Weakness Loop</a>
         <a th:href="@{/questions}" class="top-nav-link" th:classappend="${activeTab == 'questions'} ? ' active' : ''">Question Bank</a>
@@ -88,11 +89,13 @@
           <a th:href="@{/questions/production-report}" class="top-nav-link">Production Report</a>
           <a th:href="@{/cell/questions/weaknesses}" class="top-nav-link" th:classappend="${activeTab == 'weaknesses'} ? ' active' : ''">Weakness Loop</a>
           <a th:href="@{/questions/explorer}" class="top-nav-link" th:classappend="${activeTab == 'explorer'} ? ' active' : ''">Question Explorer</a>
+          <a th:href="@{/questions/assign}" class="top-nav-link" th:classappend="${activeTab == 'assign'} ? ' active' : ''">Assign Work</a>
           <a th:href="@{/questions}" class="top-nav-link" th:classappend="${activeTab == 'questions'} ? ' active' : ''">All Questions</a>
         </div>
       </div>
 
       <a th:if="${navIsCell == true}" th:href="@{/admin/tests}" class="top-nav-link" th:classappend="${activeTab == 'tests'} ? ' active' : ''">Tests</a>
+      <a th:if="${navIsCell == true}" th:href="@{/profile-scores}" class="top-nav-link" th:classappend="${activeTab == 'profilescores'} ? ' active' : ''">Profile Scores</a>
 
       <!-- Non-Cell HoD / Moderator links remain flat -->
       <a th:if="${navCanModerate == true and navIsCell != true and navIsSysAdmin != true}" th:href="@{/results-release}" class="top-nav-link" th:classappend="${activeTab == 'moderation'} ? ' active' : ''">Publish Results</a>
@@ -128,18 +131,14 @@
         <div class="nav-drop-menu nav-drop-right">
           <a th:href="@{/admin/org-space}" class="top-nav-link" th:classappend="${activeTab == 'orgspace'} ? ' active' : ''">Organisation</a>
           <a th:href="@{/admin/employees}" class="top-nav-link" th:classappend="${activeTab == 'employees'} ? ' active' : ''">Staff Master</a>
+          <a th:if="${navIsCell != true}" th:href="@{/profile-scores}" class="top-nav-link" th:classappend="${activeTab == 'profilescores'} ? ' active' : ''">Profile Scores</a>
           <a th:if="${navIsCell != true}" th:href="@{/questions/explorer}" class="top-nav-link" th:classappend="${activeTab == 'explorer'} ? ' active' : ''">Question Explorer</a>
+          <a th:if="${navIsCell != true}" th:href="@{/questions/assign}" class="top-nav-link" th:classappend="${activeTab == 'assign'} ? ' active' : ''">Assign Work</a>
           <a th:href="@{/admin/requests}" class="top-nav-link" th:classappend="${activeTab == 'requests'} ? ' active' : ''">
             Requests <span th:if="${navPendingRequests != null and navPendingRequests > 0}" class="badge red" style="padding:1px 6px; font-size:11px; margin-left:3px;" th:text="${navPendingRequests}">0</span>
           </a>
         </div>
       </div>
-      <th:block th:if="${navIsCell == true and navIsSysAdmin != true}">
-        <a th:href="@{/admin/employees}" class="top-nav-link" th:classappend="${activeTab == 'employees'} ? ' active' : ''">Staff Master</a>
-        <a th:href="@{/admin/requests}" class="top-nav-link" th:classappend="${activeTab == 'requests'} ? ' active' : ''">
-          Requests <span th:if="${navPendingRequests != null and navPendingRequests > 0}" class="badge red" style="padding:1px 6px; font-size:11px; margin-left:3px;" th:text="${navPendingRequests}">0</span>
-        </a>
-      </th:block>
     </nav>
 
     <div class="top-nav-user" th:if="${navUser != null}">

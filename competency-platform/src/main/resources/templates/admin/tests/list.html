@@ -46,7 +46,7 @@
             <div th:text="${t.titleEn}" style="font-weight:600;">Title</div>
             <div th:if="${t.titleMr != null and !t.titleMr.isEmpty()}" style="font-size:12px; color:var(--text-muted);" th:text="${t.titleMr}">MR</div>
           </td>
-          <td><span class="badge blue" th:text="${t.kind}">T0</span></td>
+          <td><span class="badge blue" th:text="${t.kindLabel}">Test</span></td>
           <td th:text="${t.targetType + (t.targetValue != null and !t.targetValue.isEmpty() ? ': ' + t.targetValue : '')}">ALL</td>
           <td style="font-size:13px;">
             <span th:text="${t.durationMinutes}">60</span>m &middot;

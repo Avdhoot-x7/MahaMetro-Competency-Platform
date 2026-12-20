@@ -48,8 +48,38 @@ public class QuestionApprovalController {
             long draftCount,
             long rejectedCount,
             long nonApprovedTotal,
-            long approvedCount
-    ) {}
+            long approvedCount,
+            java.time.LocalDateTime deadline,
+            long overdueCount,
+            boolean redFlag,
+            String status
+    ) {
+        /** Days left before the review deadline (negative = overdue), or null when nothing is waiting. */
+        public Long daysLeft() {
+            return deadline == null ? null : java.time.Duration.between(java.time.LocalDateTime.now(), deadline).toDays();
+        }
+
+        /** Text for the deadline column: a date while there is time, a warning once it has passed. */
+        public String deadlineText() {
+            if (deadline == null) return "Nothing waiting";
+            long hours = java.time.Duration.between(java.time.LocalDateTime.now(), deadline).toHours();
+            if (hours < 0) {
+                long late = Math.max(1, -hours / 24);
+                return "Deadline crossed " + late + (late == 1 ? " day" : " days") + " ago";
+            }
+            return hours < 24 ? "Due within " + Math.max(1, hours) + " h" : (hours / 24) + " days left";
+        }
+    }
+
+    /** Reviewers have 7 days from submission to decide each question. */
+    public static final int REVIEW_DAYS = 7;
+
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setJdbc(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
 
     private final QuestionRepository questions;
     private final QuestionOptionRepository options;
@@ -98,8 +128,21 @@ public class QuestionApprovalController {
             long nonApproved = waiting + sentBack + drafts + rejected;
             long approved = questions.countByTopicNoAndStatus(sec.key(), Question.APPROVED);
 
+            // Deadline: 7 days after the oldest waiting submission. Each question past 7 days is one missed milestone.
+            java.time.LocalDateTime cutoff = java.time.LocalDateTime.now().minusDays(REVIEW_DAYS);
+            Map<String, Object> agg = jdbc.queryForMap("SELECT MIN(updated_at) AS oldest, "
+                    + "SUM(CASE WHEN updated_at < ? THEN 1 ELSE 0 END) AS late FROM question WHERE topic_no = ? AND status = ?",
+                    java.sql.Timestamp.valueOf(cutoff), sec.key(), Question.SUBMITTED);
+            Object o = agg.get("oldest");
+            java.time.LocalDateTime oldest = o instanceof java.sql.Timestamp ts ? ts.toLocalDateTime()
+                    : (o instanceof java.time.LocalDateTime ldt ? ldt : null);
+            long late = agg.get("late") == null ? 0 : ((Number) agg.get("late")).longValue();
+            boolean safety = competencies.findById(sec.defaultCompetency()).map(c -> c.isSafetyCritical()).orElse(false);
+            boolean redFlag = safety && rejected > 0;
+            String status = redFlag || late >= 2 ? "Critical" : (late == 1 ? "Behind" : "On track");
             ReviewSectionCard card = new ReviewSectionCard(
-                    sec, lock, mine, other, waiting, sentBack, drafts, rejected, nonApproved, approved);
+                    sec, lock, mine, other, waiting, sentBack, drafts, rejected, nonApproved, approved,
+                    oldest == null ? null : oldest.plusDays(REVIEW_DAYS), late, redFlag, status);
             if (other) {
                 peerLockedSections.add(card);
             } else {

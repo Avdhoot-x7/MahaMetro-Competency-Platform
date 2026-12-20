@@ -77,6 +77,13 @@ public class PaperAssemblyService {
         this.employeeRepository = employeeRepository;
     }
 
+    private in.mahametro.competency.tests.TestPaperService paperService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPaperService(in.mahametro.competency.tests.TestPaperService paperService) {
+        this.paperService = paperService;
+    }
+
     public List<AttemptItem> assemble(AssessmentTest test, Employee employee, Long attemptId, long seed) {
         Random rng = new Random(seed);
         // Official papers are always randomised (variant choice, question order, option order),
@@ -84,6 +91,20 @@ public class PaperAssemblyService {
         boolean official = !test.isPractice();
         boolean shuffleQuestions = official || test.isShuffleQuestions();
         boolean shuffleOptions = official || test.isShuffleOptions();
+
+        // A test with a fixed paper (new test set-up) always uses exactly those questions, in a shuffled order.
+        if (paperService != null && test.getId() != null && test.isPaperFrozen()) {
+            List<Long> ids = paperService.paperQuestionIds(test.getId());
+            Map<Long, Question> byId = new HashMap<>();
+            questions.findAllById(ids).forEach(q -> byId.put(q.getId(), q));
+            List<Question> fixed = new ArrayList<>();
+            for (Long qid : ids) {
+                Question q = byId.get(qid);
+                if (q != null && Question.APPROVED.equalsIgnoreCase(q.getStatus())) fixed.add(q);
+            }
+            if (shuffleQuestions) java.util.Collections.shuffle(fixed, rng);
+            return buildItems(fixed, employee, attemptId, shuffleOptions, rng);
+        }
 
         Map<String, Integer> blueprintAllocations = new LinkedHashMap<>();
         Map<String, Integer> blueprintLevels = new HashMap<>();
@@ -277,6 +298,11 @@ public class PaperAssemblyService {
             chosenQuestions = new ArrayList<>(chosenQuestions.subList(0, test.getMaxItems()));
         }
 
+        return buildItems(chosenQuestions, employee, attemptId, shuffleOptions, rng);
+    }
+
+    private List<AttemptItem> buildItems(List<Question> chosenQuestions, Employee employee, Long attemptId,
+                                         boolean shuffleOptions, Random rng) {
         // SRS D1 / QB-05: each item is served as a fresh instance. Where the option pool is larger than what is
         // shown, the candidate gets a combination of options they have not had before for that item.
         Map<Long, Set<String>> servedCombos = collectServedCombos(employee, chosenQuestions);

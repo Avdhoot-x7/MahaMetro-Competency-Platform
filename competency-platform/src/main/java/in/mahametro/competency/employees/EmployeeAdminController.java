@@ -400,6 +400,12 @@ public class EmployeeAdminController {
             redirect.addFlashAttribute("errorMsg", "Unknown role code: " + roleCode);
             return "redirect:/admin/employees/" + id;
         }
+        if ("superadmin".equalsIgnoreCase(roleCode)) {
+            // There is only ever one super admin (the ADMIN account); the role cannot be given to anyone else.
+            audit.record(actor.getEmpId(), "superadmin_grant_refused", "employee", target.getEmpId(), "");
+            redirect.addFlashAttribute("errorMsg", "There can be only one super admin. This role cannot be given to another account.");
+            return "redirect:/admin/employees/" + id;
+        }
         String effScopeType = scopeType == null ? EmployeeRole.SCOPE_ALL : scopeType.trim().toUpperCase();
         String effScopeVal = scopeValue == null ? "" : scopeValue.trim();
         if ("hod".equalsIgnoreCase(roleCode) && EmployeeRole.SCOPE_ALL.equals(effScopeType)

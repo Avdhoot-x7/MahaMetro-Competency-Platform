@@ -2,6 +2,15 @@
 (function () {
   var cfg = {};
   var deadlineEpochMs = 0;
+  var offline = false;          // true while saves or check-ins are failing
+  var retryTimer = null;
+  function markOffline() {
+    offline = true;
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(function () { saveAnswerImmediate(); }, 4000);   // keep retrying the unsaved answer
+  }
+  function markOnline() { offline = false; clearTimeout(retryTimer); }
+  window.addEventListener('online', function () { saveAnswerImmediate(); });
   var seqTouched = false;
   var initialAnsweredCount = 0;
   var currentWasInitiallyAnswered = false;
@@ -190,11 +199,14 @@
           return;
         }
         if (lbl) lbl.textContent = 'Saved';
+        markOnline();
       } else {
         if (lbl) lbl.textContent = 'Save error - retrying';
+        if (resp.status >= 500 || resp.status === 0) markOffline();
       }
     } catch (e) {
-      if (lbl) lbl.textContent = 'Offline - retrying';
+      if (lbl) lbl.textContent = 'Offline - your answer will be saved when the connection returns';
+      markOffline();
     }
   }
 
@@ -357,13 +369,18 @@
         if (diffSec <= 300) timerEl.classList.add('warn');
         if (diffSec <= 120) { timerEl.classList.remove('warn'); timerEl.classList.add('urgent'); }
       }
-      if (diffSec === 0 && !submittingOrEnded) {
+      // While disconnected the server gives back the lost time, so do not end the test locally.
+      if (diffSec === 0 && !submittingOrEnded && !offline) {
         executeFinalSubmit(true);
       }
-      if (!inactivityWarned && Date.now() - lastActivityMs >= 300000) {
+      // More than 3 minutes without any activity is logged for the proctor to review (once per idle spell).
+      var idleMs = Date.now() - lastActivityMs;
+      if (idleMs < 180000) {
+        inactivityWarned = false;
+      } else if (!inactivityWarned) {
         inactivityWarned = true;
-        sendBehaviorEvent('inactivity_alert', '5m_idle_pos_' + cfg.currentPos, false);
-        showToast('Inactivity Notice: No interaction recorded for 5 minutes.', true);
+        sendBehaviorEvent('inactivity_alert', '3m_idle_pos_' + cfg.currentPos, false);
+        showToast('No activity for 3 minutes. This is noted for the proctor.', true);
       }
     };
     tick();
@@ -380,6 +397,9 @@
         });
         if (!resp.ok) return;
         var data = await resp.json();
+        var wasOffline = offline;
+        markOnline();
+        if (wasOffline) saveAnswerImmediate();
         if (typeof data.remainingSeconds === 'number') {
           deadlineEpochMs = Date.now() + (Math.max(0, data.remainingSeconds) * 1000);
         }
@@ -390,7 +410,7 @@
         if (typeof data.pausedSeconds === 'number' && data.pausedSeconds > 0) {
           startPause(data.pausedSeconds, null);
         }
-      } catch (ignored) {}
+      } catch (ignored) { offline = true; }
     }, HEARTBEAT_EVERY_MS);
   }
 

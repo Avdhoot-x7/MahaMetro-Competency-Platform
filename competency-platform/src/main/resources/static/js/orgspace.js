@@ -289,7 +289,10 @@
     TIERS.forEach(function (t, li) {
       var list = res.tiers[t] || [];
       var crew = el('div', { cls: 'os-crew' });
-      list.forEach(function (p, i) {
+      // Large departments: show people in batches so a lane of hundreds stays fast and readable.
+      var LIMIT = 48, shown = Math.min(list.length, LIMIT);
+      list.forEach(function (p) { p.tier = t; });
+      list.slice(0, shown).forEach(function (p, i) {
         var m = el('button', { type: 'button', cls: 'os-member', 'data-emp': p.empId, title: p.name + ' (' + p.empId + ')',
           style: 'animation-delay:' + (0.15 + li * 0.12 + Math.min(i, 30) * 0.025).toFixed(3) + 's' }, [
           el('span', { cls: 'os-avatar', style: '--rc:' + (RAG[p.readiness] || '#334155'), text: initials(p.name) }),
@@ -297,6 +300,23 @@
         m.addEventListener('click', function () { select(p.empId); });
         crew.appendChild(m);
       });
+      if (list.length > shown) {
+        var more = el('button', { type: 'button', cls: 'os-more-orb', text: '+' + (list.length - shown) + ' more' });
+        more.addEventListener('click', function () {
+          var next = list.slice(shown, shown + LIMIT * 2);
+          next.forEach(function (p) {
+            var m = el('button', { type: 'button', cls: 'os-member in', 'data-emp': p.empId, title: p.name + ' (' + p.empId + ')' }, [
+              el('span', { cls: 'os-avatar', style: '--rc:' + (RAG[p.readiness] || '#334155'), text: initials(p.name) }),
+              el('span', { cls: 'nm', text: p.name }), el('span', { cls: 'id', text: p.empId })]);
+            m.addEventListener('click', function () { select(p.empId); });
+            crew.insertBefore(m, more);
+          });
+          shown += next.length;
+          if (shown >= list.length) more.remove(); else more.textContent = '+' + (list.length - shown) + ' more';
+          drawLinks();
+        });
+        crew.appendChild(more);
+      }
       crew.appendChild(el('button', { type: 'button', cls: 'os-add-orb', style: 'animation-delay:' + (0.2 + li * 0.12) + 's',
         'aria-label': 'Add ' + TIER_ONE[t] + ' to ' + res.name, onclick: function () { personForm(res.name, t); } }, [el('i', { text: '+' }), el('span', { text: 'Add ' + TIER_ONE[t] })]));
       lanes.appendChild(el('div', { cls: 'os-lane ' + t, style: 'animation-delay:' + (li * 0.1) + 's' }, [
@@ -402,7 +422,7 @@
       el('p', { cls: 'hint', text: 'Only the ID and a password are needed. They will be asked to change the password at first sign-in.' }),
       el('div', { cls: 'os-form-grid' }, [
         el('div', { cls: 'full' }, [el('label', { text: 'Level' }), pick]),
-        field('Employee ID', 'empId', 'text', true, { maxlength: '40', placeholder: 'e.g. MM-10234' }),
+        field('Employee ID (made for you, you can change it)', 'empId', 'text', true, { maxlength: '40', placeholder: 'e.g. H-014' }),
         field('Password', 'password', 'password', true, { autocomplete: 'new-password' })
       ]),
       el('details', null, [el('summary', { text: 'More details (optional)' }), el('div', { cls: 'os-form-grid' }, [
@@ -413,6 +433,16 @@
       el('div', { cls: 'qx-actions' }, [el('button', { type: 'submit', cls: 'qx-btn primary', text: 'Add to crew' }),
         el('button', { type: 'button', cls: 'qx-btn', text: 'Cancel', onclick: closeModal }), msg])
     ]);
+    var idTouched = false;
+    function suggestId() {
+      var t = (form.querySelector('input[name=tier]:checked') || {}).value || tier;
+      getJson(base + 'next-id?tier=' + encodeURIComponent(t)).then(function (r) {
+        var f = form.elements.empId;
+        if (f && (!idTouched || !f.value)) { f.value = r.id; idTouched = false; }
+      }).catch(function () { });
+    }
+    pick.addEventListener('change', suggestId);
+    setTimeout(function () { var f = form.elements.empId; if (f) f.addEventListener('input', function () { idTouched = true; }); suggestId(); }, 0);
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var v = function (n) { var f = form.elements[n]; return f ? f.value : ''; };

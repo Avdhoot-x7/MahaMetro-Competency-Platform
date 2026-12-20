@@ -78,6 +78,10 @@ public class LlmProviderService {
                     "llama-3.3-70b-versatile",
                     List.of("llama-3.3-70b-versatile", "mixtral-8x7b-32768"),
                     "https://api.groq.com/openai/v1/chat/completions", true),
+            new ProviderSpec("embedding", "Embeddings for the duplicate check (Gemini or OpenAI embedding key)",
+                    "text-embedding-004",
+                    List.of("text-embedding-004", "gemini-embedding-001", "text-embedding-3-small", "text-embedding-3-large"),
+                    "https://generativelanguage.googleapis.com/v1beta/models/", true),
             new ProviderSpec("custom", "Custom OpenAI-Compatible Endpoint (Ollama / Azure / vLLM)",
                     "llama3.1",
                     List.of("llama3.1", "qwen2.5", "mistral"),
@@ -92,7 +96,8 @@ public class LlmProviderService {
             "gemini", Set.of("generativelanguage.googleapis.com"),
             "openai", Set.of("api.openai.com"),
             "openrouter", Set.of("openrouter.ai"),
-            "groq", Set.of("api.groq.com")
+            "groq", Set.of("api.groq.com"),
+            "embedding", Set.of("generativelanguage.googleapis.com", "api.openai.com")
     );
 
     private final AiProviderConfigRepository configRepository;
@@ -203,6 +208,12 @@ public class LlmProviderService {
                         "No API key provided or saved for " + spec.displayName() + ".");
             }
 
+            if ("embedding".equals(spec.id())) {
+                double[] v = callEmbedding(resolvedKey, model, validatedUri, "Train door fault at station platform");
+                long ms = System.currentTimeMillis() - t0;
+                return new ConnectionCheckResult(true, spec.id(), model, ms,
+                        "Embedding key works: " + v.length + " numbers per text, " + ms + " ms.");
+            }
             String text = callRemoteProvider(spec.id(), resolvedKey, model, validatedUri,
                     "Respond concisely with JSON only.",
                     "Return exact JSON: {\"status\":\"ok\",\"engine\":\"" + spec.id() + "\"}", 64, 0.2);
@@ -480,6 +491,52 @@ public class LlmProviderService {
         return mine.isEmpty() || !trimmed.equalsIgnoreCase(mine.get().getApiEndpoint());
     }
 
+    /** True when an embedding key is saved (by this person or shared by the Cell) or set in GEMINI_EMBED_API_KEY. */
+    public boolean embeddingAvailable(String ownerEmpId) {
+        String key = resolveKey(ownerEmpId, "embedding", null, false);
+        return key != null && !key.isBlank();
+    }
+
+    /** Turns text into an embedding vector with the saved embedding key. Throws if no key or the call fails. */
+    public double[] embed(String ownerEmpId, String text) throws Exception {
+        String key = resolveKey(ownerEmpId, "embedding", null, false);
+        if (key == null || key.isBlank()) throw new IllegalStateException("No embedding key saved.");
+        String model = resolveModel(ownerEmpId, "embedding", null);
+        validateModelName(model);
+        URI uri = validateEndpointUri("embedding", resolveEndpoint(ownerEmpId, "embedding", null));
+        return callEmbedding(key, model, uri, text);
+    }
+
+    private double[] callEmbedding(String key, String model, URI base, String text) throws Exception {
+        String input = text == null ? "" : (text.length() > 6000 ? text.substring(0, 6000) : text);
+        HttpRequest.Builder rb;
+        String body;
+        boolean openai = "api.openai.com".equalsIgnoreCase(base.getHost());
+        if (openai) {
+            body = mapper.writeValueAsString(Map.of("model", model, "input", input));
+            rb = HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/embeddings"))
+                    .header("Authorization", "Bearer " + key);
+        } else {
+            String root = base.toString().endsWith("/") ? base.toString() : base + "/";
+            body = mapper.writeValueAsString(Map.of("content", Map.of("parts", List.of(Map.of("text", input)))));
+            rb = HttpRequest.newBuilder(URI.create(root + model + ":embedContent"))
+                    .header("x-goog-api-key", key);
+        }
+        HttpResponse<String> resp = httpClient.send(rb.header("Content-Type", "application/json")
+                        .timeout(java.time.Duration.ofSeconds(30))
+                        .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        if (resp.statusCode() / 100 != 2) {
+            throw new IllegalArgumentException("Embedding service answered HTTP " + resp.statusCode() + ".");
+        }
+        JsonNode root = mapper.readTree(resp.body());
+        JsonNode values = openai ? root.path("data").path(0).path("embedding") : root.path("embedding").path("values");
+        if (!values.isArray() || values.isEmpty()) throw new IllegalArgumentException("Embedding service returned no vector.");
+        double[] v = new double[values.size()];
+        for (int i = 0; i < v.length; i++) v[i] = values.get(i).asDouble();
+        return v;
+    }
+
     private String resolveKey(String ownerEmpId, String providerId, String rawKeyOverride, boolean endpointOverridden) {
         if (rawKeyOverride != null && !rawKeyOverride.isBlank()) {
             return rawKeyOverride.trim();
@@ -501,6 +558,7 @@ public class LlmProviderService {
         if ("gemini".equals(providerId)) return System.getenv("GEMINI_API_KEY");
         if ("claude".equals(providerId)) return System.getenv("ANTHROPIC_API_KEY");
         if ("openai".equals(providerId)) return System.getenv("OPENAI_API_KEY");
+        if ("embedding".equals(providerId)) return System.getenv("GEMINI_EMBED_API_KEY");
         return "";
     }
 

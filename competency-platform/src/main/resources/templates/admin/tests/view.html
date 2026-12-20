@@ -4,7 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Assessment Inspection &amp; Overrides - Maha Metro</title>
+  <meta name="_csrf" th:content="${_csrf != null ? _csrf.token : ''}">
+  <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/test-setup.css}">
 </head>
 <body>
 <header th:replace="~{fragments/navbar :: navbar('tests')}"></header>
@@ -18,7 +21,7 @@
       </h1>
       <div>
         <span class="badge" th:classappend="${test.status == 'PUBLISHED' ? 'green' : (test.status == 'DRAFT' ? 'amber' : '')}" th:text="${test.status}">STATUS</span>
-        <span class="badge blue" th:text="${test.kind}">T0</span>
+        <span class="badge blue" th:text="${test.kindLabel}">Test</span>
         <span style="font-size:13px; color:var(--text-muted); margin-left:6px;"
               th:text="'Duration ' + ${test.durationMinutes} + 'm · Max Tabs ' + ${test.maxTabSwitches} + (${test.requireFullscreen} ? ' · Fullscreen' : '') + (${test.requireCamera} ? ' · Camera' : '')">Rules</span>
       </div>
@@ -26,6 +29,8 @@
 
     <!-- Lifecycle Action Strip -->
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" id="pvOpen" th:if="${test.paperFrozen}" class="btn btn-primary btn-sm"
+              th:attr="data-test=${test.id},data-auto=${openPreview != null and openPreview}">Preview paper</button>
       <a th:href="@{/admin/tests/{id}/edit(id=${test.id})}" class="btn btn-outline btn-sm">Edit Settings</a>
       <form th:action="@{/admin/tests/{id}/clone(id=${test.id})}" method="post" style="margin:0;">
         <button type="submit" class="btn btn-outline btn-sm">Clone Test</button>
@@ -99,5 +104,6 @@
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/test-preview.js}" defer></script>
 </body>
 </html>

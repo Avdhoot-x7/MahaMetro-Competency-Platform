@@ -26,6 +26,15 @@ public class TestService {
     private int minVariantsPerTopic = 3;
     private boolean enforceVariantDepth = true;
 
+    private TestPaperService paperService;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Autowired(required = false)
+    public void setPaperSupport(TestPaperService paperService, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.paperService = paperService;
+        this.jdbc = jdbc;
+    }
+
     public TestService(AssessmentTestRepository testRepository, AuditService audit) {
         this.testRepository = testRepository;
         this.audit = audit;
@@ -159,6 +168,16 @@ public class TestService {
     public AssessmentTest publishTest(Long testId, Employee actor) {
         AssessmentTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new IllegalArgumentException("Test not found: " + testId));
+        if (paperService != null && paperService.hasPaper(test.getId())) {
+            List<String> problems = paperService.paperProblems(test.getId());
+            if (!problems.isEmpty()) {
+                throw new IllegalStateException("This test cannot be published yet. " + String.join(" ", problems));
+            }
+            test.setStatus(AssessmentTest.STATUS_PUBLISHED);
+            AssessmentTest saved = testRepository.save(test);
+            audit.record(actor.getEmpId(), "test_published", "test", saved.getId().toString(), saved.getCode() + " (fixed paper)");
+            return saved;
+        }
         List<String> shortfalls = variantDepthShortfalls(test);
         if (!shortfalls.isEmpty()) {
             audit.record(actor.getEmpId(), enforceVariantDepth ? "test_publish_blocked_variant_depth" : "test_published_with_thin_bank",
@@ -209,6 +228,21 @@ public class TestService {
         String targetType = test.getTargetType() == null ? AssessmentTest.TARGET_ALL : test.getTargetType();
         String targetValue = test.getTargetValue() == null ? "" : test.getTargetValue().trim();
 
+        if (test.getRetestOfTestId() != null && !failedEarlierTest(test.getRetestOfTestId(), employee)) {
+            return false;   // a retest is only for people who sat the earlier test and did not pass it
+        }
+        if (AssessmentTest.TARGET_ORG.equalsIgnoreCase(targetType)) {
+            List<String> depts = TestPaperService.split(test.getTargetDepartments());
+            List<String> levels = TestPaperService.split(test.getTargetLevels());
+            if (!depts.isEmpty() && (employee.getDepartment() == null
+                    || depts.stream().noneMatch(d -> d.equalsIgnoreCase(employee.getDepartment().trim())))) {
+                return false;
+            }
+            if (!levels.isEmpty() && paperService != null && employee.getId() != null) {
+                return levels.contains(paperService.levelOf(employee.getId(), employee.getEmpId()));
+            }
+            return true;
+        }
         if (AssessmentTest.TARGET_ALL.equalsIgnoreCase(targetType)) {
             return true;
         }
@@ -234,6 +268,16 @@ public class TestService {
                     employee.getEmpId() != null && values.contains(employee.getEmpId().toUpperCase(Locale.ROOT));
             default -> false;
         };
+    }
+
+    /** True if the person's best submitted attempt at the earlier test is below its pass mark. */
+    private boolean failedEarlierTest(Long earlierTestId, Employee employee) {
+        if (jdbc == null || employee == null || employee.getId() == null) return false;
+        AssessmentTest earlier = testRepository.findById(earlierTestId).orElse(null);
+        if (earlier == null) return false;
+        java.math.BigDecimal best = jdbc.queryForObject("SELECT MAX(percent) FROM attempt WHERE test_id = ? AND employee_id = ? "
+                + "AND status IN ('SUBMITTED','SCORED','FLAGGED')", java.math.BigDecimal.class, earlierTestId, employee.getId());
+        return best != null && best.doubleValue() < earlier.getPassPercent();
     }
 
     public List<AssessmentTest> findAvailableTests(Employee employee) {

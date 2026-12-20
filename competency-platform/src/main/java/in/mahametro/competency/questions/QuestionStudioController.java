@@ -291,6 +291,7 @@ public class QuestionStudioController {
         model.addAttribute("studioPath", isCellStudio ? "/cell/questions/studio" : "/questions/studio");
         model.addAttribute("employee", me);
         model.addAttribute("providers", llm.getProviders());
+        model.addAttribute("canStructure", access.hasAny(me.getId(), "access.manage", "question.manage", "framework.manage"));
         model.addAttribute("myKeys", myKeys);
         model.addAttribute("sharedKeys", sharedKeys);
         model.addAttribute("effectiveKeyMap", effectiveKeyMap);
@@ -548,6 +549,10 @@ public class QuestionStudioController {
             @RequestParam(value = "sectionKey", defaultValue = "train_ops") String sectionKey,
             @RequestParam(value = "competencyCode", defaultValue = "C01") String competencyCode,
             @RequestParam(value = "subCompetencyCode", defaultValue = "") String subCompetencyCode,
+            @RequestParam(value = "pool", defaultValue = "") String pool,
+            @RequestParam(value = "aiTime", defaultValue = "false") boolean aiTime,
+            @RequestParam(value = "topicId", required = false) Long topicId,
+            @RequestParam(value = "subTopicId", required = false) Long subTopicId,
             @RequestParam(value = "targetLevel", defaultValue = "4") int targetLevel,
             @RequestParam(value = "timeSeconds", defaultValue = "90") int timeSeconds,
             @RequestParam(value = "qtype", defaultValue = "single") String qtype,
@@ -573,6 +578,10 @@ public class QuestionStudioController {
                 scenarioPrompt, extraPrompt, refinementFeedback, includeWeaknessLoop, true, false);
         req.roleFamilies = roleFamilies;
         req.subCompetencyCode = subCompetencyCode.isBlank() ? null : subCompetencyCode.trim();
+        req.pool = QuestionSeal.normalisePool(pool);
+        req.aiTime = aiTime;
+        req.topicId = req.subCompetencyCode == null ? null : topicId;
+        req.subTopicId = req.topicId == null ? null : subTopicId;
         req.marks = marks;
         req.partialCredit = partialCredit;
         Map<String, Object> out = new LinkedHashMap<>();
@@ -607,6 +616,10 @@ public class QuestionStudioController {
             @RequestParam(value = "sectionKey", defaultValue = "train_ops") String sectionKey,
             @RequestParam(value = "competencyCode", defaultValue = "C01") String competencyCode,
             @RequestParam(value = "subCompetencyCode", defaultValue = "") String subCompetencyCode,
+            @RequestParam(value = "pool", defaultValue = "") String pool,
+            @RequestParam(value = "aiTime", defaultValue = "false") boolean aiTime,
+            @RequestParam(value = "topicId", required = false) Long topicId,
+            @RequestParam(value = "subTopicId", required = false) Long subTopicId,
             @RequestParam(value = "targetLevel", defaultValue = "4") int targetLevel,
             @RequestParam(value = "timeSeconds", defaultValue = "90") int timeSeconds,
             @RequestParam(value = "qtype", defaultValue = "single") String qtype,
@@ -636,6 +649,10 @@ public class QuestionStudioController {
             return "redirect:" + safeBack + "?sectionKey=" + url(sectionKey) + "&provider=" + url(provider);
         }
 
+        if (pool == null || pool.isBlank()) {
+            redirect.addFlashAttribute("errorMsg", "Choose whether these questions are for the Exam or for Practice.");
+            return "redirect:" + safeBack + "?sectionKey=" + url(sectionKey) + "&provider=" + url(provider);
+        }
         if (!previewApproved && !bypassPreview) {
             redirect.addFlashAttribute("errorMsg", "Please run Step 1 Preview first (or explicitly tick Bypass Preview) before generating a batch.");
             return "redirect:" + safeBack + "?sectionKey=" + url(sectionKey) + "&provider=" + url(provider);
@@ -651,6 +668,10 @@ public class QuestionStudioController {
                 scenarioPrompt, extraPrompt, refinementFeedback, includeWeaknessLoop, saveAsDraft, previewApproved || bypassPreview);
         req.roleFamilies = roleFamilies;
         req.subCompetencyCode = subCompetencyCode.isBlank() ? null : subCompetencyCode.trim();
+        req.pool = QuestionSeal.normalisePool(pool);
+        req.aiTime = aiTime;
+        req.topicId = req.subCompetencyCode == null ? null : topicId;
+        req.subTopicId = req.topicId == null ? null : subTopicId;
         req.marks = marks;
         req.partialCredit = partialCredit;
 

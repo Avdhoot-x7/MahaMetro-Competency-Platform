@@ -16,6 +16,13 @@ public class LoginAttemptService {
     private final EmployeeRepository employees;
     private final AuditService audit;
 
+    private in.mahametro.competency.profile.ActivityService activity;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setActivity(in.mahametro.competency.profile.ActivityService activity) {
+        this.activity = activity;
+    }
+
     public LoginAttemptService(EmployeeRepository employees, AuditService audit) {
         this.employees = employees;
         this.audit = audit;
@@ -50,6 +57,7 @@ public class LoginAttemptService {
             employee.setLockedUntil(null);
             employee.setLastLogin(LocalDateTime.now());
             employees.save(employee);
+            if (activity != null) activity.bump(employee.getId(), "login");
         });
     }
 }

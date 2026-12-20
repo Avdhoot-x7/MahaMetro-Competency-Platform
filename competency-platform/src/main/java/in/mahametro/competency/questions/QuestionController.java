@@ -55,6 +55,13 @@ public class QuestionController {
     private final AiQuestionGeneratorService generator;
     private final ItemAnalysisService itemAnalysisService;
 
+    private in.mahametro.competency.framework.HierarchyService hierarchy;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setHierarchy(in.mahametro.competency.framework.HierarchyService hierarchy) {
+        this.hierarchy = hierarchy;
+    }
+
     public QuestionController(QuestionRepository questions, QuestionOptionRepository options,
             QuestionHistoryRepository history, CompetencyRepository competencies, QuestionImportService importer,
             QuestionWorkflowService workflow, SectionLockService sectionLocks, MediaRepository mediaRepository,
@@ -247,18 +254,93 @@ public class QuestionController {
     public ResponseEntity<byte[]> template(Principal principal) throws IOException {
         currentUser.requireAny(principal, "question.write", "question.manage");
         try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            org.apache.poi.ss.usermodel.CellStyle head = workbook.createCellStyle();
+            org.apache.poi.ss.usermodel.Font bold = workbook.createFont();
+            bold.setBold(true);
+            head.setFont(bold);
+            org.apache.poi.ss.usermodel.CellStyle required = workbook.createCellStyle();
+            required.cloneStyleFrom(head);
+            required.setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.LIGHT_YELLOW.getIndex());
+            required.setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
+
+            // Sheet 1: the questions. Yellow headings must be filled.
             Sheet sheet = workbook.createSheet("Questions");
             Row header = sheet.createRow(0);
             for (int i = 0; i < QuestionImportService.HEADINGS.length; i++) {
-                header.createCell(i).setCellValue(QuestionImportService.HEADINGS[i]);
-                sheet.setColumnWidth(i, 22 * 256);
+                org.apache.poi.ss.usermodel.Cell c = header.createCell(i);
+                c.setCellValue(QuestionImportService.HEADINGS[i]);
+                c.setCellStyle("YES".equals(QuestionImportService.HELP[i][0]) ? required : head);
+                sheet.setColumnWidth(i, 24 * 256);
             }
+            sheet.createFreezePane(0, 1);
+            // Drop-down for Exam / Practice in column B.
+            org.apache.poi.ss.usermodel.DataValidationHelper dv = sheet.getDataValidationHelper();
+            sheet.addValidationData(dv.createValidation(dv.createExplicitListConstraint(new String[]{"Exam", "Practice"}),
+                    new org.apache.poi.ss.util.CellRangeAddressList(1, 5000, 1, 1)));
+            sheet.addValidationData(dv.createValidation(dv.createExplicitListConstraint(new String[]{"1", "2", "3", "4", "5"}),
+                    new org.apache.poi.ss.util.CellRangeAddressList(1, 5000, 25, 25)));
+
+            // Sheet 2: what each column means.
+            Sheet help = workbook.createSheet("How to fill");
+            Row hh = help.createRow(0);
+            String[] titles = {"Column", "Required?", "What to write"};
+            for (int i = 0; i < titles.length; i++) {
+                hh.createCell(i).setCellValue(titles[i]);
+                hh.getCell(i).setCellStyle(head);
+            }
+            for (int i = 0; i < QuestionImportService.HEADINGS.length; i++) {
+                Row r = help.createRow(i + 1);
+                r.createCell(0).setCellValue(QuestionImportService.HEADINGS[i]);
+                r.createCell(1).setCellValue(QuestionImportService.HELP[i][0]);
+                r.createCell(2).setCellValue(QuestionImportService.HELP[i][1]);
+            }
+            Row note = help.createRow(QuestionImportService.HEADINGS.length + 2);
+            note.createCell(0).setCellValue("Rules");
+            note.createCell(2).setCellValue("One question per row. Keep the heading row as it is. Choose the competency on the upload page. "
+                    + "Each row is checked for quality and duplicates; rows with a problem are listed after upload and the rest are added.");
+            help.setColumnWidth(0, 32 * 256);
+            help.setColumnWidth(1, 14 * 256);
+            help.setColumnWidth(2, 110 * 256);
+
+            // Sheet 3: the codes to use.
+            Sheet codes = workbook.createSheet("Codes");
+            Row ch = codes.createRow(0);
+            String[] cTitles = {"Level", "Code", "Name"};
+            for (int i = 0; i < cTitles.length; i++) {
+                ch.createCell(i).setCellValue(cTitles[i]);
+                ch.getCell(i).setCellStyle(head);
+            }
+            int rn = 1;
+            for (Map<String, Object> c : hierarchy.tree()) {
+                rn = codeRow(codes, rn, "Competency", c, "");
+            }
+            codes.setColumnWidth(0, 16 * 256);
+            codes.setColumnWidth(1, 18 * 256);
+            codes.setColumnWidth(2, 80 * 256);
+
             workbook.write(out);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"question-upload-template.xlsx\"")
                     .contentType(MediaType.parseMediaType(XLSX))
                     .body(out.toByteArray());
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static int codeRow(Sheet sheet, int rn, String level, Map<String, Object> node, String indent) {
+        Row r = sheet.createRow(rn++);
+        r.createCell(0).setCellValue(level);
+        r.createCell(1).setCellValue(String.valueOf(node.get("code")));
+        r.createCell(2).setCellValue(indent + node.get("name"));
+        String next = switch (level) {
+            case "Competency" -> "Sub-competency";
+            case "Sub-competency" -> "Topic";
+            default -> "Sub-topic";
+        };
+        for (Map<String, Object> child : (List<Map<String, Object>>) node.get("children")) {
+            rn = codeRow(sheet, rn, next, child, indent + "    ");
+        }
+        return rn;
     }
 
     /** Questions waiting for this subject expert or Assessment Cell, 25 at a time, oldest first. */

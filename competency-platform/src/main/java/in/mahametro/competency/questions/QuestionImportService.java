@@ -34,11 +34,49 @@ public class QuestionImportService {
 
     /** Column headings of the upload template, in order. */
     public static final String[] HEADINGS = {
-        "Sr. No", "Question Type", "Answer Type", "Topic Number", "Question (Text Only)",
+        "Sr. No", "Used For (Exam / Practice)", "Competency", "Sub-competency", "Topic", "Sub-topic",
+        "Question Type", "Question (Text Only)",
         "Correct Answer 1", "Correct Answer 2", "Correct Answer 3", "Correct Answer 4",
-        "Wrong Answer 1", "Wrong Answer 2", "Wrong Answer 3", "Time in seconds", "Difficulty Level",
-        "Question (Image/ Audio/ Video)", "Contributor's Registered mailId", "Solution (Text Only)",
-        "Solution (Image/ Audio/ Video)", "Variation Number"};
+        "Wrong Answer 1", "Wrong Answer 2", "Wrong Answer 3", "Wrong Answer 4", "Wrong Answer 5", "Wrong Answer 6",
+        "Why Wrong 1", "Why Wrong 2", "Why Wrong 3", "Why Wrong 4", "Why Wrong 5", "Why Wrong 6",
+        "Time in seconds", "DoD", "Solution (Text Only)", "Question (Image/ Audio/ Video)",
+        "Solution (Image/ Audio/ Video)", "Marathi Stem", "Contributor's Registered mailId", "Topic Number", "Variation Number"};
+
+    /** One line per heading for the "How to fill" sheet: required?, what to write. Same order as HEADINGS. */
+    public static final String[][] HELP = {
+        {"No", "Any running number. Only for your reference."},
+        {"YES", "Exam or Practice. Exam questions are locked after approval and used in tests; Practice questions are shown with answers in practice drills."},
+        {"No", "Competency code, e.g. D07. If filled it must match the competency chosen on the upload page."},
+        {"Recommended", "Sub-competency code, e.g. D07.3 (see the Codes sheet)."},
+        {"No", "Topic code (e.g. D07.3.T1) or the exact topic name. Must be under the sub-competency."},
+        {"No", "Sub-topic code (e.g. D07.3.T1.2) or the exact name. Must be under the topic."},
+        {"No", "Text, Image, Audio or Video. Leave empty for Text."},
+        {"YES", "The question. Up to 4000 characters."},
+        {"YES", "The correct answer. Fill 2-4 only if more than one answer is correct."},
+        {"No", "Second correct answer (multiple-answer questions only)."},
+        {"No", "Third correct answer."},
+        {"No", "Fourth correct answer."},
+        {"YES", "Wrong answer 1. Give 6 wrong answers: each candidate sees the correct answer and 3 wrong ones picked at random."},
+        {"YES", "Wrong answer 2."},
+        {"YES", "Wrong answer 3."},
+        {"Recommended", "Wrong answer 4."},
+        {"Recommended", "Wrong answer 5."},
+        {"Recommended", "Wrong answer 6."},
+        {"Recommended", "Why wrong answer 1 is wrong (the mistake a person makes when choosing it)."},
+        {"Recommended", "Why wrong answer 2 is wrong."},
+        {"Recommended", "Why wrong answer 3 is wrong."},
+        {"Recommended", "Why wrong answer 4 is wrong."},
+        {"Recommended", "Why wrong answer 5 is wrong."},
+        {"Recommended", "Why wrong answer 6 is wrong."},
+        {"No", "Seconds allowed for this question (10-1800). Leave EMPTY to let the system decide from the reading length and DoD."},
+        {"Recommended", "Depth of difficulty 1-5 (1 = recall, 5 = complex judgement). Cannot be above the sub-competency's highest DoD."},
+        {"Recommended", "Why the correct answer is right and why each wrong answer is wrong."},
+        {"No", "File name or link of a picture, audio or video for the question."},
+        {"No", "File name or link of a picture, audio or video for the solution."},
+        {"No", "The question in Marathi."},
+        {"No", "E-mail of the person who wrote the question, if not you. Must be registered."},
+        {"No", "Old-style topic number. Leave empty; it is filled from the topic."},
+        {"No", "Variation number when you write several versions of the same question. Leave empty to number automatically."}};
 
     /** Short keys the headings are recognised by, after removing spaces, punctuation and capitals. */
     private static final String[] KEYS = {
@@ -52,7 +90,10 @@ public class QuestionImportService {
         "misconception1", "misconception2", "misconception3",
         // Unit template (SRS GEN-09 to GEN-11): structure columns and a pool of up to 5 wrong answers.
         "wronganswer4", "wronganswer5", "wronganswermr4", "wronganswermr5", "misconception4", "misconception5",
-        "subcompetency", "dod", "contentcategory", "itemcode"};
+        "subcompetency", "dod", "contentcategory", "itemcode",
+        // Template v2: pool, hierarchy names and six wrong answers with a reason for each.
+        "usedfor", "competency", "subtopic", "topic", "wronganswer6", "wronganswermr6",
+        "whywrong1", "whywrong2", "whywrong3", "whywrong4", "whywrong5", "whywrong6", "marathistem"};
 
     /** Hidden sheet of a unit template: template version and unit code (GEN-09). */
     public static final String META_SHEET = "_meta";
@@ -68,6 +109,12 @@ public class QuestionImportService {
     private final DataFormatter formatter = new DataFormatter();
     private QuestionTaggingService tagging;
     private in.mahametro.competency.framework.SubCompetencyRepository subCompetencies;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setJdbc(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setUnitSupport(QuestionTaggingService tagging,
@@ -154,8 +201,7 @@ public class QuestionImportService {
             Sheet sheet = wb.getSheetAt(0);
             Row header = sheet.getRow(sheet.getFirstRowNum());
             Map<String, Integer> columns = header == null ? new HashMap<>() : readHeader(header);
-            if (!columns.containsKey("questiontext") || !columns.containsKey("topicnumber")
-                    || !columns.containsKey("correctanswer1")) {
+            if (!columns.containsKey("questiontext") || !columns.containsKey("correctanswer1")) {
                 report.error(0, "The first row must hold the column headings of the template.");
                 return report;
             }
@@ -178,7 +224,7 @@ public class QuestionImportService {
         List<String> correct = values(row, columns, "correctanswer1", "correctanswer2", "correctanswer3",
                 "correctanswer4");
         List<String> wrong = values(row, columns, "wronganswer1", "wronganswer2", "wronganswer3", "wronganswer4",
-                "wronganswer5");
+                "wronganswer5", "wronganswer6");
         if (text.isEmpty() && correct.isEmpty() && wrong.isEmpty()) {
             return; // empty row
         }
@@ -216,8 +262,56 @@ public class QuestionImportService {
             report.error(line, "unknown content category '" + category + "'.");
             return;
         }
+        // Exam or Practice per row (template v2). Older files without the column use the pool picked on the page.
+        if (columns.containsKey("usedfor")) {
+            String used = get(row, columns, "usedfor").trim().toLowerCase(java.util.Locale.ROOT);
+            if (used.startsWith("exam")) pool = QuestionSeal.POOL_EXAM;
+            else if (used.startsWith("prac")) pool = QuestionSeal.POOL_PRACTICE;
+            else {
+                report.error(line, "write Exam or Practice in 'Used For'.");
+                return;
+            }
+        }
+        String compCell = get(row, columns, "competency");
+        if (!compCell.isEmpty() && !compCell.equalsIgnoreCase(competencyCode)) {
+            report.error(line, "competency " + compCell + " is not the competency chosen for this upload (" + competencyCode + ").");
+            return;
+        }
+        Long topicId = null;
+        Long subTopicId = null;
+        String topicCell = get(row, columns, "topic");
+        String subTopicCell = get(row, columns, "subtopic");
+        if (!topicCell.isEmpty() || !subTopicCell.isEmpty()) {
+            if (subCode.isEmpty() || jdbc == null) {
+                report.error(line, "give the sub-competency when you give a topic.");
+                return;
+            }
+            topicId = findTopic(subCode, null, topicCell);
+            if (topicId == null) {
+                report.error(line, "topic '" + topicCell + "' is not under " + subCode + ". Add it in the question explorer first.");
+                return;
+            }
+            if (!subTopicCell.isEmpty()) {
+                subTopicId = findTopic(subCode, topicId, subTopicCell);
+                if (subTopicId == null) {
+                    report.error(line, "sub-topic '" + subTopicCell + "' is not under topic '" + topicCell + "'.");
+                    return;
+                }
+            }
+        }
         String topic = get(row, columns, "topicnumber");
+        if (topic.isEmpty()) {
+            topic = !topicCell.isEmpty() ? topicCell : (!subCode.isEmpty() ? subCode : competencyCode);
+            topic = topic.length() > 60 ? topic.substring(0, 60) : topic;
+        }
+        boolean autoVariation = get(row, columns, "variationnumber").isEmpty();
         int variation = Math.max(1, number(get(row, columns, "variationnumber"), 1));
+        if (autoVariation) {
+            while (seen.contains(topic + "|" + variation) || questions.existsByCompetencyCodeAndTopicNoAndVariationNoAndStatusNot(
+                    competencyCode, topic, variation, Question.REJECTED)) {
+                variation++;
+            }
+        }
         String solution = get(row, columns, "solutiontext");
         if (text.isEmpty()) {
             report.error(line, "the question text is empty.");
@@ -279,8 +373,21 @@ public class QuestionImportService {
         question.setQuestionType(limit(get(row, columns, "questiontype"), 40));
         question.setAnswerType(limit(get(row, columns, "answertype"), 40));
         question.setQtype(correct.size() > 1 ? "multi" : "single");
-        int seconds = number(get(row, columns, "timeinseconds"), 60);
-        question.setTimeSeconds(seconds > 0 ? seconds : 60);
+        int seconds = number(get(row, columns, "timeinseconds"), 0);
+        if (seconds > 1800) {
+            report.error(line, "time must be at most 1800 seconds.");
+            return;
+        }
+        if (seconds <= 0) {
+            // Empty: the system decides from reading length and difficulty.
+            int d = dodValue != null ? dodValue : Math.max(1, number(get(row, columns, "difficultylevel"), 3));
+            List<String> shown = new ArrayList<>(correct.subList(0, 1));
+            shown.addAll(wrong.subList(0, Math.min(3, wrong.size())));
+            seconds = TimeEstimator.estimate(text, shown, d, correct.size() > 1 ? "multi" : "single");
+        }
+        question.setTimeSeconds(Math.max(10, seconds));
+        question.setTopicId(topicId);
+        question.setSubTopicId(subTopicId);
         String difficulty = limit(get(row, columns, "difficultylevel"), 20);
         question.setDifficulty(difficulty);
         int level = number(difficulty, 0);
@@ -332,7 +439,8 @@ public class QuestionImportService {
         for (int i = 0; i < wrong.size(); i++) {
             String choice = wrong.get(i);
             String mr = get(row, columns, "wronganswermr" + (i + 1));
-            String misc = get(row, columns, "misconception" + (i + 1));
+            String misc = get(row, columns, "whywrong" + (i + 1));
+            if (misc.isEmpty()) misc = get(row, columns, "misconception" + (i + 1));
             savedOpts.add(options.save(new QuestionOption(question.getId(), ord++, choice, mr, false, misc)));
         }
 
@@ -352,6 +460,17 @@ public class QuestionImportService {
         workflow.recordSubmitted(question, uploader,
                 (hasBlock ? "imported as DRAFT (QC blocked from review) in " : "uploaded in ") + batch);
         report.added();
+    }
+
+    /** Finds a topic (parentId null) or sub-topic by code or exact name. */
+    private Long findTopic(String subCode, Long parentId, String codeOrName) {
+        if (codeOrName == null || codeOrName.isBlank()) return null;
+        List<Long> ids = parentId == null
+                ? jdbc.queryForList("SELECT id FROM competency_topic WHERE sub_competency_code = ? AND parent_id IS NULL "
+                        + "AND (UPPER(code) = UPPER(?) OR LOWER(name_en) = LOWER(?))", Long.class, subCode, codeOrName.trim(), codeOrName.trim())
+                : jdbc.queryForList("SELECT id FROM competency_topic WHERE parent_id = ? "
+                        + "AND (UPPER(code) = UPPER(?) OR LOWER(name_en) = LOWER(?))", Long.class, parentId, codeOrName.trim(), codeOrName.trim());
+        return ids.isEmpty() ? null : ids.get(0);
     }
 
     private String cellText(Sheet sheet, int r, int c) {

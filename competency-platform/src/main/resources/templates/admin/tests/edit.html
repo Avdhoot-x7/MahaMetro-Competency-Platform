@@ -27,11 +27,8 @@
       <div>
         <label style="margin-top:0;">Cycle / Kind</label>
         <select name="kind">
-          <option value="T0" th:selected="${test.kind == 'T0'}">T0 (Baseline)</option>
-          <option value="T1" th:selected="${test.kind == 'T1'}">T1</option>
-          <option value="T2" th:selected="${test.kind == 'T2'}">T2</option>
-          <option value="T3" th:selected="${test.kind == 'T3'}">T3</option>
-          <option value="PRACTICE" th:selected="${test.kind == 'PRACTICE'}">PRACTICE</option>
+          <option value="T0" th:selected="${test.kind == 'T0'}">Test</option>
+          <option value="T1" th:selected="${test.kind != 'T0'}">Retest</option>
         </select>
       </div>
     </div>
@@ -77,13 +74,6 @@
         <label>Target Value</label>
         <input type="text" name="targetValue" th:value="${test.targetValue}">
       </div>
-      <div>
-        <label>Blueprint</label>
-        <select name="blueprintId">
-          <option value="">Auto Role Profile</option>
-          <option th:each="bp : ${blueprints}" th:value="${bp.id}" th:selected="${bp.id == test.blueprintId}" th:text="${bp.name}">Blueprint</option>
-        </select>
-      </div>
     </div>
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
@@ -108,21 +98,9 @@
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:14px; padding-top:14px;">
           <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="requireFullscreen" value="true" th:checked="${test.requireFullscreen}" style="width:auto;"> Enforce Fullscreen</label>
-          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="requireCamera" value="true" th:checked="${test.requireCamera}" style="width:auto;"> Require camera (always on for T1, T2 and T3)</label>
           <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="shuffleQuestions" value="true" th:checked="${test.shuffleQuestions}" style="width:auto;"> Shuffle Questions</label>
           <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="shuffleOptions" value="true" th:checked="${test.shuffleOptions}" style="width:auto;"> Shuffle Options</label>
-          <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="showFeedback" value="true" th:checked="${test.showFeedback}" style="width:auto;"> Show competency feedback (worked solutions are only ever shown for practice papers)</label>
           <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="allowBack" value="true" th:checked="${test.allowBack}" style="width:auto;"> Allow Back Nav</label>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 2fr; gap:14px; padding-top:14px;">
-          <label style="margin:0;">Start PIN (optional)
-            <input type="text" name="startPin" th:value="${test.startPin}" inputmode="numeric" maxlength="12" pattern="\d{4,12}" autocomplete="off" placeholder="e.g. 482913">
-            <small style="color:var(--text-muted);">The invigilator reads it out in the hall. Leave blank for no PIN.</small>
-          </label>
-          <label style="margin:0;">Allowed office networks (optional)
-            <input type="text" name="allowedNetworks" th:value="${test.allowedNetworks}" maxlength="500" placeholder="e.g. 10.20.0.0/16, 192.168.5.0/24">
-            <small style="color:var(--text-muted);">The test can only be started and taken from these networks. Leave blank to allow any office PC.</small>
-          </label>
         </div>
       </div>
     </div>

@@ -426,10 +426,16 @@ public class QuestionQualityValidator {
                     violations.add(new RuleViolation("R4", SEVERITY_BLOCK,
                             "Requires exactly 1 correct option for " + qtype + " (found " + correctCount + ")."));
                 }
-                if (optCount >= 4 && optCount < 6) {
+                if (optCount >= 4 && optCount < 7) {
                     violations.add(new RuleViolation("R4", SEVERITY_WARN,
-                            "Option pool has " + optCount + " options. SRS D1 needs 1 correct + 5 distractors, so each "
-                                    + "candidate sees the correct option with 3 distractors drawn at random."));
+                            "Option pool has " + optCount + " options (D1). A question needs 1 correct + 6 wrong options, so each "
+                                    + "candidate sees the correct option with 3 wrong ones drawn at random."));
+                }
+                String why = (item.getSolutionText() == null ? "" : item.getSolutionText())
+                        + " " + (item.getRationaleEn() == null ? "" : item.getRationaleEn());
+                if (why.trim().length() < 120) {
+                    violations.add(new RuleViolation("R4", SEVERITY_WARN,
+                            "The solution should say why the answer is right and why each wrong option is wrong."));
                 }
             }
             case "sjt" -> {
