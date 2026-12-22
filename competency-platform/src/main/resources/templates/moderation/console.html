@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Score Moderation &amp; Calibration Console - Maha Metro</title>
+  <title>Pending HoD approval - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
@@ -13,7 +13,7 @@
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
     <div>
       <span class="badge blue">HoD &amp; Assessment Cell Calibration</span>
-      <h1 style="margin:6px 0 4px;">Moderation &amp; Discrepancy Release Console</h1>
+      <h1 style="margin:6px 0 4px;">Pending HoD approval &amp; score differences</h1>
       <p style="margin:0; color:var(--text-muted); font-size:13.5px;">
         Review provisional assessment and supervisor ratings, verify multi-assessor discrepancies (&gt;1 level gap), and release scores to employee profiles.
       </p>
@@ -31,7 +31,7 @@
       <div class="stat-desc">Scoped to authorized department(s)</div>
     </div>
     <div class="stat-card amber">
-      <div class="stat-label">Awaiting Moderation</div>
+      <div class="stat-label">Pending HoD approval</div>
       <div class="stat-value" th:text="${pendingCount}">0</div>
       <div class="stat-desc">Provisional scores not yet released</div>
     </div>
@@ -63,7 +63,7 @@
           <th>Competency &amp; Cycle</th>
           <th>Objective vs Supervisor Rating</th>
           <th>Status &amp; Discrepancy</th>
-          <th>Moderation Action</th>
+          <th>HoD action</th>
         </tr>
       </thead>
       <tbody>
@@ -120,10 +120,13 @@
           </td>
         </tr>
         <tr th:if="${#lists.isEmpty(rows)}">
-          <td colspan="6" style="text-align:center; padding:26px; color:var(--text-muted);">No scores awaiting moderation in your scope.</td>
+          <td colspan="6" style="text-align:center; padding:26px; color:var(--text-muted);">Nothing pending HoD approval in your scope.</td>
         </tr>
       </tbody>
     </table>
+  </div>
+  <div class="page-foot-nav">
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
   </div>
 </main>
 

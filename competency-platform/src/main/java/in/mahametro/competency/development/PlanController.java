@@ -77,6 +77,12 @@ public class PlanController {
     private final CurrentUser currentUser;
     private final AccessService accessService;
     private final AuditService auditService;
+    private TrainingProgressService training;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTraining(TrainingProgressService training) {
+        this.training = training;
+    }
 
     public PlanController(PrescriptionService prescriptionService,
                           DevelopmentPlanRepository planRepository,
@@ -111,6 +117,7 @@ public class PlanController {
     @GetMapping("/plans")
     public String listPlans(@RequestParam(value = "status", required = false) String statusFilter,
                             @RequestParam(value = "comp", required = false) String selectedComp,
+                            @RequestParam(value = "view", required = false) String view,
                             Principal principal,
                             Model model) {
         Employee me = currentUser.get(principal);
@@ -121,7 +128,10 @@ public class PlanController {
 
         boolean isSupervisoryOrCell = accessService.hasAny(
                 me.getId(), "org.view", "test.manage", "department.view", "team.view", "access.manage");
-        boolean isCandidateMode = me.isAssessee() && !isSupervisoryOrCell;
+        // Leaders who also take tests (supervisor, HoD) get their own plan under "My IDP" and the team list under "Team IDPs".
+        boolean bothViews = me.isAssessee() && isSupervisoryOrCell;
+        boolean isCandidateMode = me.isAssessee() && (!isSupervisoryOrCell || "mine".equalsIgnoreCase(view));
+        model.addAttribute("bothViews", bothViews);
 
         if (isCandidateMode) {
             DevelopmentPlan activePlan = planRepository.findFirstByEmployeeIdOrderByCreatedAtDescIdDesc(me.getId())
@@ -166,6 +176,7 @@ public class PlanController {
             model.addAttribute("wrongCounts", wrongCounts);
             model.addAttribute("resourceCounts", resourceCounts);
             model.addAttribute("resourcesByComp", resByComp);
+            model.addAttribute("training", training == null ? Map.of() : training.progress(me, compCodes, resByComp));
             model.addAttribute("initialComp", initialComp);
             model.addAttribute("employee", me);
             model.addAttribute("currentUser", me);
@@ -173,11 +184,16 @@ public class PlanController {
         }
 
         List<DevelopmentPlan> allPlans;
-        if (statusFilter != null && !statusFilter.isBlank() && !"all".equalsIgnoreCase(statusFilter)) {
-            allPlans = planRepository.findByStatusOrderByCreatedAtDesc(statusFilter.toLowerCase());
-        } else {
+        // IDPs need no approval: the team view always shows each person's latest plan.
+        {
             allPlans = planRepository.findAll();
-            allPlans.sort((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()));
+            allPlans.sort((a, b) -> {
+                int c = b.getCreatedAt().compareTo(a.getCreatedAt());
+                return c != 0 ? c : Long.compare(b.getId(), a.getId());
+            });
+            // One row per person: their latest plan.
+            java.util.Set<Long> seen = new java.util.HashSet<>();
+            allPlans = allPlans.stream().filter(p -> seen.add(p.getEmployeeId())).collect(Collectors.toCollection(ArrayList::new));
         }
 
         // Filter plans visible to current user
@@ -185,11 +201,12 @@ public class PlanController {
         Map<Long, Employee> employeeMap = new HashMap<>();
         Map<Long, Integer> totalItemMap = new HashMap<>();
         Map<Long, Integer> safetyGateMap = new HashMap<>();
+        Map<Long, int[]> trainingMap = new HashMap<>();
 
         for (DevelopmentPlan p : allPlans) {
             Employee emp = employeeRepository.findById(p.getEmployeeId()).orElse(null);
-            if (emp == null) {
-                continue;
+            if (emp == null || emp.getId().equals(me.getId())) {
+                continue; // a leader's own plan lives under "My IDP", not in the team list
             }
             if (canViewPlan(me, emp)) {
                 visible.add(p);
@@ -198,6 +215,7 @@ public class PlanController {
                 totalItemMap.put(p.getId(), items.size());
                 long safetyCount = items.stream().filter(it -> "safety".equalsIgnoreCase(it.getGapType())).count();
                 safetyGateMap.put(p.getId(), (int) safetyCount);
+                trainingMap.put(p.getId(), teamTraining(emp, items));
             }
         }
 
@@ -206,10 +224,40 @@ public class PlanController {
         model.addAttribute("employees", employeeMap);
         model.addAttribute("totalItemMap", totalItemMap);
         model.addAttribute("safetyGateMap", safetyGateMap);
+        model.addAttribute("trainingMap", trainingMap);
         model.addAttribute("selectedStatus", statusFilter != null ? statusFilter : "all");
         model.addAttribute("employee", me);
         model.addAttribute("currentUser", me);
         return "plans/list";
+    }
+
+    /**
+     * A person's training progress for the team list: {average training score or -1, topics done, topics with training}.
+     * Same rule as the person's own IDP page (only the parts that exist for a topic count).
+     */
+    private int[] teamTraining(Employee emp, List<DevelopmentPlanItem> items) {
+        if (training == null) {
+            return new int[]{-1, 0, 0};
+        }
+        try {
+            List<String> codes = items.stream()
+                    .filter(it -> !"strength".equalsIgnoreCase(it.getGapType()))
+                    .map(DevelopmentPlanItem::getCompetencyCode).distinct().toList();
+            if (codes.isEmpty()) {
+                return new int[]{-1, 0, 0};
+            }
+            Map<String, TrainingProgressService.Progress> prog = training.progress(emp, codes, loadResourcesByCompetency(codes));
+            int sum = 0, n = 0, done = 0;
+            for (TrainingProgressService.Progress pr : prog.values()) {
+                if (pr == null || pr.score() == null) continue;
+                sum += pr.score();
+                n++;
+                if (pr.done()) done++;
+            }
+            return new int[]{n == 0 ? -1 : Math.round(sum / (float) n), done, n};
+        } catch (RuntimeException e) {
+            return new int[]{-1, 0, 0};
+        }
     }
 
     @GetMapping("/plans/{id:\\d+}")
@@ -259,11 +307,8 @@ public class PlanController {
         Map<String, List<IdpResource>> resourcesByComp = loadResourcesByCompetency(compCodes);
         Map<String, List<WrongQuestionView>> wrongQuestionsByComp = loadWrongQuestionsByCompetency(target.getId(), compCodes);
 
-        boolean canConfirm = DevelopmentPlan.STATUS_PROPOSED.equalsIgnoreCase(plan.getStatus()) &&
-                (me.getEmpId().equals(target.getReportingOfficer()) ||
-                 (target.getDepartment() != null && !target.getDepartment().isBlank()
-                         && accessService.can(me.getId(), "department.view", "DEPARTMENT", target.getDepartment())) ||
-                 accessService.hasAny(me.getId(), "test.manage", "access.manage"));
+        // IDPs are made by the system and need no approval (flow: fail -> IDP to 100% -> retest).
+        boolean canConfirm = false;
 
         boolean canUpdateItems = me.getEmpId().equals(target.getReportingOfficer()) ||
                 accessService.hasAny(me.getId(), "test.manage", "access.manage");
@@ -296,17 +341,7 @@ public class PlanController {
         Employee target = employeeRepository.findById(plan.getEmployeeId())
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
-        boolean allowed = me.getEmpId().equals(target.getReportingOfficer()) ||
-                (target.getDepartment() != null && !target.getDepartment().isBlank()
-                        && accessService.can(me.getId(), "department.view", "DEPARTMENT", target.getDepartment())) ||
-                accessService.hasAny(me.getId(), "test.manage", "access.manage");
-
-        if (!allowed) {
-            throw new AccessDeniedException("Only supervisors, HoDs, or the Assessment Cell can confirm this development plan.");
-        }
-
-        prescriptionService.confirmPlan(id, me, note);
-        redirectAttributes.addFlashAttribute("msg", "Development plan confirmed successfully.");
+        redirectAttributes.addFlashAttribute("msg", "Development plans need no approval. They start as soon as the system makes them.");
         return "redirect:/plans/" + id;
     }
 

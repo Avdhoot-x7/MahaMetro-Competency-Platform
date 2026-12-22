@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Supervisor Team Workspace - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
 </head>
 <body>
 <header th:replace="~{fragments/navbar :: navbar('home')}"></header>
@@ -19,66 +20,73 @@
       </p>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <a th:href="@{/team(sort='score_desc')}" class="btn btn-primary btn-sm">Team Roster (Score High &rarr; Low)</a>
-      <a th:href="@{/team(sort='score_asc')}" class="btn btn-outline btn-sm">Sort Low &rarr; High</a>
-      <a th:href="@{/plans}" class="btn btn-outline btn-sm">Confirm Team IDPs</a>
+      <a th:href="@{/team}" class="btn btn-primary btn-sm">My Team</a>
+      <a th:href="@{/team#ratePractical}" class="btn btn-outline btn-sm">Rate practical</a>
+      <a th:href="@{/plans(view='team')}" class="btn btn-outline btn-sm">Team IDPs</a>
     </div>
   </div>
 
-  <div class="kpi-grid">
-    <div class="stat-card">
-      <div class="stat-label">Direct Reports</div>
-      <div class="stat-value" th:text="${supervisorSummary.headcount}">0</div>
-      <div class="stat-desc"><span th:text="${supervisorSummary.coveragePct}">0</span>% assessed</div>
-    </div>
+  <!-- 1. Team scores first -->
+  <div class="kpi-grid kpi-2up" style="grid-template-columns:repeat(auto-fit, minmax(min(100%,145px),1fr));">
     <div class="stat-card green">
-      <div class="stat-label">Team Competency Index</div>
+      <div class="stat-label">Team score</div>
       <div class="stat-value" th:text="${supervisorSummary.indexPct != null ? supervisorSummary.indexPct + '%' : '-'}">-</div>
-      <div class="stat-desc"><span th:text="${supervisorSummary.readyCount}">0</span> Ready &middot; <span th:text="${supervisorSummary.actionRequiredCount}">0</span> Need Support</div>
+      <div class="stat-desc"><span th:text="${supervisorSummary.headcount}">0</span> people &middot; <span th:text="${supervisorSummary.coveragePct}">0</span>% assessed</div>
     </div>
     <div class="stat-card orange">
-      <div class="stat-label">Team Safety Gates</div>
+      <div class="stat-label">Behind the goal</div>
+      <div class="stat-value" style="color:var(--danger);" th:text="${#lists.size(behindGoal)}">0</div>
+      <div class="stat-desc"><span th:text="${supervisorSummary.readyCount}">0</span> ready</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Safety gates</div>
       <div class="stat-value" style="color:var(--danger);" th:text="${supervisorSummary.safetyGates}">0</div>
-      <div class="stat-desc">Immediate operational gate gaps</div>
+      <div class="stat-desc">Open safety gaps</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Tests given</div>
+      <div class="stat-value" th:text="${teamTestsGiven + ' / ' + teamTestsAvailable}">0 / 0</div>
+      <div class="stat-desc">Given out of available</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Practicals to rate</div>
+      <div class="stat-value" th:text="${toRateCount}">0</div>
+      <div class="stat-desc"><a th:href="@{/team#ratePractical}">Rate now &rarr;</a></div>
     </div>
   </div>
 
+  <!-- 2. Who is behind the goal: tap a row for the detail -->
+  <section class="watch" id="behindGoal">
+    <div class="page-head" style="margin-bottom:6px;">
+      <h2 style="margin:0;">Behind the goal</h2>
+      <a th:href="@{/team}" class="btn btn-outline btn-sm">Whole team &rarr;</a>
+    </div>
+    <p class="muted" style="margin:0 0 10px; font-size:13px;">Tap a person to see every test, score and their IDP training.</p>
+    <div class="watch-head"><span>Name</span><span>Score</span><span>Safety gates</span><span>Tests given</span><span>Status</span></div>
+    <th:block th:each="m : ${behindGoal}">
+      <th:block th:replace="~{workspace/supervisor_home :: watchRow(${m})}"></th:block>
+    </th:block>
+    <p th:if="${#lists.isEmpty(behindGoal)}" class="empty-note">Everyone in your team is on track. Well done.</p>
 
-  <!-- Phase 6: charts and plain-language summary -->
-  <div class="chart-grid">
+    <details class="watch-rest" th:with="onTrack=${teamWatch.?[!behindGoal]}" th:if="${!#lists.isEmpty(onTrack)}">
+      <summary th:text="${'On track (' + #lists.size(onTrack) + ')'}">On track</summary>
+      <th:block th:each="m : ${onTrack}">
+        <th:block th:replace="~{workspace/supervisor_home :: watchRow(${m})}"></th:block>
+      </th:block>
+    </details>
+  </section>
+
+  <!-- 3. Charts and plain-language summary -->
+  <th:block th:if="${insightJson != null}">
+    <div class="ins-highlights" th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
+    <section th:replace="~{fragments/insights :: insights(${insightJson}, 'Team dashboard')}"></section>
+  </th:block>
+  <div class="chart-grid" th:if="${insightJson == null}">
     <div th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
     <div th:replace="~{fragments/charts :: statusBar(${chartStatus}, 'Readiness today')}"></div>
     <div th:replace="~{fragments/charts :: trend(${chartTrend}, 'Team average score by month')}"></div>
     <div th:replace="~{fragments/charts :: gapBars(${chartGaps}, 'Most common competency gaps')}"></div>
     <th:block th:if="${!chartBreakdown.isEmpty()}"><div th:replace="~{fragments/charts :: breakdown(${chartBreakdown}, 'Readiness by group')}"></div></th:block>
-  </div>
-
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-    <h2 style="margin:0;">Direct Reports — Priority Score Watch (Low &rarr; High)</h2>
-    <a th:href="@{/team}" class="btn btn-outline btn-sm">Full Sortable Roster &amp; Filter &rarr;</a>
-  </div>
-
-  <div class="table-responsive">
-    <table>
-      <thead>
-        <tr><th>Emp ID</th><th>Name &amp; Designation</th><th>Location / Station</th><th>Score %</th><th>Gaps</th><th>Readiness</th><th>Actions</th></tr>
-      </thead>
-      <tbody>
-        <tr th:each="r : ${teamRows}">
-          <td><a th:href="@{/results/{id}(id=${r.id})}" th:text="${r.empId}" style="font-weight:700;">ID</a></td>
-          <td><b th:text="${r.nameEn}">Name</b><small style="display:block; color:var(--text-muted);" th:text="${r.designation}"></small></td>
-          <td th:text="${r.location}" style="font-size:13px;">Station</td>
-          <td><b th:text="${r.indexPct != null ? r.indexPct + '%' : '-'}">-</b></td>
-          <td th:text="${r.gapsCount}">0</td>
-          <td><span class="badge" th:classappend="${r.readiness == 'Green' ? 'green' : (r.readiness == 'Amber' ? 'amber' : 'red')}" th:text="${r.readiness}">Red</span></td>
-          <td style="white-space:nowrap;">
-            <a th:href="@{/results/{id}(id=${r.id})}" class="btn btn-outline btn-sm">Results</a>
-            <a th:href="@{/team/rate/{id}(id=${r.id})}" class="btn btn-primary btn-sm">Rate Practical</a>
-          </td>
-        </tr>
-        <tr th:if="${#lists.isEmpty(teamRows)}"><td colspan="7" style="text-align:center; color:var(--text-muted);">No direct reports assigned.</td></tr>
-      </tbody>
-    </table>
   </div>
 
   <!-- Optional Collapsed Self-Assessment Drawer -->
@@ -93,12 +101,56 @@
         <a th:href="@{/delivery}" class="btn btn-primary btn-sm">My Assessments (<span th:text="${pendingOfficialCount ?: 0}">0</span> pending)</a>
         <a th:href="@{/practice}" class="btn btn-outline btn-sm">Practice Tests</a>
         <a th:href="@{/me}" class="btn btn-outline btn-sm">My Results</a>
-        <a th:href="@{/plans}" class="btn btn-outline btn-sm">My IDP</a>
+        <a th:href="@{/plans(view='mine')}" class="btn btn-outline btn-sm">My IDP</a>
       </div>
     </div>
   </details>
 </main>
 
+<div th:replace="~{fragments/bot :: leaderBot(${botTasks})}"></div>
+
+<!-- One team member: summary line, tap to open the detail. -->
+<th:block th:if="${false}">
+<details th:fragment="watchRow(m)" class="watch-row" th:classappend="${m.behindGoal ? 'behind' : ''}">
+  <summary>
+    <span class="w-name"><b th:text="${m.employee.nameEn}">Name</b><small class="muted" th:text="${m.employee.designation}">Designation</small></span>
+    <span class="w-cell" data-label="Score"><b th:text="${m.score != null ? #numbers.formatDecimal(m.score, 1, 1) + '%' : '-'}">-</b></span>
+    <span class="w-cell" data-label="Safety gates"><b th:classappend="${m.safetyGates > 0 ? 'txt-red' : ''}" th:text="${m.safetyGates}">0</b></span>
+    <span class="w-cell" data-label="Tests given"><b th:text="${m.testsGiven + ' of ' + m.testsAvailable}">0 of 0</b></span>
+    <span class="w-cell" data-label="Status"><span class="badge" th:classappend="${m.statusTone()}" th:text="${m.status}">Under IDP</span></span>
+  </summary>
+  <div class="watch-body">
+    <div class="watch-tests">
+      <b class="watch-sub">Tests</b>
+      <div class="wt-row" th:each="t : ${m.tests}">
+        <span class="wt-name"><span th:text="${t.title}">Test</span> <span th:if="${t.retest}" class="badge">Retest</span></span>
+        <span class="muted wt-date" th:text="${t.when != null ? #temporals.format(t.when, 'dd MMM yyyy') : '-'}">-</span>
+        <b th:text="${t.percent != null ? #numbers.formatDecimal(t.percent, 1, 1) + '%' : '-'}">-</b>
+        <span class="badge" th:classappend="${t.tone()}" th:text="${t.label()}">Passed</span>
+      </div>
+      <p th:if="${#lists.isEmpty(m.tests)}" class="muted" style="margin:4px 0;">No tests set for this person yet.</p>
+    </div>
+    <div class="watch-idp">
+      <b class="watch-sub">IDP training</b>
+      <th:block th:if="${m.trainingPct >= 0}">
+        <div class="bar-track"><div class="bar-fill" th:style="'width:' + ${m.trainingPct} + '%'"></div></div>
+        <span th:text="${m.trainingPct + '% overall · ' + m.topicsDone + ' of ' + m.topicsTotal + ' topics done'}">40% overall</span>
+      </th:block>
+      <span th:unless="${m.trainingPct >= 0}" class="muted">No IDP training set</span>
+      <div th:if="${m.retestOpensAt != null}" class="muted" style="margin-top:6px;"
+           th:text="${'Retest opens ' + #temporals.format(m.retestOpensAt, 'dd MMM yyyy')}">Retest opens</div>
+      <div class="watch-actions">
+        <a th:href="@{/results/{id}(id=${m.employee.id})}" class="btn btn-outline btn-sm">Results</a>
+        <a th:if="${m.canRate()}" th:href="@{/team/rate/{id}(id=${m.employee.id})}" class="btn btn-primary btn-sm">Rate practical</a>
+        <span th:unless="${m.canRate()}" class="btn btn-sm btn-disabled" aria-disabled="true" title="No test taken yet">Rate practical</span>
+      </div>
+    </div>
+  </div>
+</details>
+</th:block>
+
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/insights.js}" defer></script>
+<script th:src="@{/js/employee.js}" defer></script>
 </body>
 </html>

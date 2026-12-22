@@ -90,6 +90,13 @@ public class PracticeCatalogService {
             } catch (Exception ignored) {
                 // a missing score row must never break the practice result page
             }
+            try {
+                // also counts towards the topic's training score on the IDP page
+                jdbc.update("INSERT INTO training_event (employee_id, competency_code, source, ref_id, pct, created_at) VALUES (?, ?, 'practice', NULL, ?, CURRENT_TIMESTAMP)",
+                        employeeId, code, pct);
+            } catch (Exception ignored) {
+                // table missing on an old database
+            }
         });
     }
 

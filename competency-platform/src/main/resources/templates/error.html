@@ -227,7 +227,7 @@
           </div>
         </a>
 
-        <a th:if="${navIsAssessee}" th:href="@{/plans}" class="quick-nav-item">
+        <a th:if="${navIsAssessee}" th:href="@{/plans(view='mine')}" class="quick-nav-item">
           <div>
             <div>Individual Plans (IDP)</div>
             <div style="font-size:12px; font-weight:normal; color:var(--text-muted);">Training &amp; Study Materials</div>

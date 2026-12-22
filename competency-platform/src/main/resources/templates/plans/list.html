@@ -49,17 +49,23 @@
   <div class="page-head spread" th:if="${candidateMode == true}">
     <div>
       <h1>My development plan (IDP)</h1>
-      <p class="page-sub">Start with the suggested topic: it is where your test scores were lowest.</p>
-    </div>
-    <a th:href="@{/}" class="btn btn-outline btn-sm">Home</a>
-  </div>
-  <div th:if="${candidateMode != true}" style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border);">
-    <div>
-      <h1 style="margin:0 0 4px;">Individual Development Plans (IDP)</h1>
-      <p style="margin:0; font-size:13.5px; color:var(--text-muted);">Development plans across your teams.</p>
+      <p class="page-sub">Topics that need training, lowest score first. Start from the top.</p>
     </div>
     <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
   </div>
+  <div class="page-head spread" th:if="${candidateMode != true}">
+    <div>
+      <h1>Team development plans (IDP)</h1>
+      <p class="page-sub">One row per person (their latest plan). Search by name, staff ID or percentage.</p>
+    </div>
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+  </div>
+
+  <!-- Leaders who also take tests switch between their own plan and their team's plans -->
+  <nav class="idp-tabs" th:if="${bothViews == true}" aria-label="Whose plans">
+    <a th:href="@{/plans(view='mine')}" th:classappend="${candidateMode == true ? 'on' : ''}">My IDP</a>
+    <a th:href="@{/plans(view='team')}" th:classappend="${candidateMode != true ? 'on' : ''}">Team IDPs</a>
+  </nav>
 
   <!-- CANDIDATE VIEW -->
   <th:block th:if="${candidateMode == true}">
@@ -69,136 +75,113 @@
     </div>
 
     <th:block th:if="${!#lists.isEmpty(gapItems)}">
-      <!-- Small topic picker: a short list that closes when you tap anywhere else -->
-      <div class="picker" id="topicPicker">
-        <span class="picker-label">Topic</span>
-        <button type="button" class="picker-btn" id="pickerBtn" aria-haspopup="listbox" aria-expanded="false">
-          <span id="pickerText" th:text="${competencies.containsKey(initialComp) ? competencies.get(initialComp).nameEn : initialComp}">Topic</span>
-          <span aria-hidden="true">&#9662;</span>
-        </button>
-        <ul class="picker-list" id="pickerList" role="listbox" hidden>
-          <li th:each="it, st : ${gapItems}" role="option" tabindex="0"
-              th:attr="data-pick=${it.competencyCode}, data-name=${competencies.containsKey(it.competencyCode) ? competencies.get(it.competencyCode).nameEn : it.competencyCode}">
+      <!-- Search by topic name or by percentage -->
+      <div class="idp-search">
+        <input type="search" id="idpSearch" placeholder="Search topic or % (e.g. safety, 40)" aria-label="Search topics by name or percentage" autocomplete="off">
+        <span id="idpSearchCount" class="idp-search-count" aria-live="polite"></span>
+      </div>
+      <!-- One table: every topic that needs training, lowest score first. Fits a phone: no sideways scrolling. -->
+      <div class="idp-table" role="table" aria-label="Topics that need training" id="idpTable">
+        <div class="idp-tr idp-th" role="row">
+          <span role="columnheader">Topic</span>
+          <span role="columnheader" class="c-score">Score</span>
+          <span role="columnheader" class="c-train">Training</span>
+          <span role="columnheader" class="c-act"><span class="sr-only">Action</span></span>
+        </div>
+        <th:block th:each="it, st : ${gapItems}"
+                  th:with="tp=${training != null ? training.get(it.competencyCode) : null},
+                           tname=${competencies.containsKey(it.competencyCode) ? competencies.get(it.competencyCode).nameEn : it.competencyCode}">
+        <div class="idp-tr" role="row"
+             th:classappend="${(it.gapType == 'safety' ? 'r-safety' : (it.gapType == 'major' ? 'r-major' : 'r-minor')) + (tp != null and tp.done ? ' r-done' : '')}"
+             th:attr="data-name=${tname},data-score=${it.score == null ? '' : #numbers.formatDecimal(it.score, 1, 0)},data-train=${tp == null or tp.score == null ? '' : tp.score}">
+          <span role="cell" class="c-topic">
             <span class="prio-dot" th:classappend="${it.gapType == 'safety' ? 'p-red' : (it.gapType == 'major' ? 'p-amber' : 'p-blue')}"></span>
-            <span class="pick-name" th:text="${competencies.containsKey(it.competencyCode) ? competencies.get(it.competencyCode).nameEn : it.competencyCode}">Topic</span>
-            <span class="pick-pct" th:text="${it.score == null ? '-' : #numbers.formatDecimal(it.score, 1, 0) + '%'}">50%</span>
-            <span th:if="${st.first}" class="badge amber">Suggested</span>
-          </li>
-        </ul>
+            <span class="c-topic-text">
+              <a class="c-name" th:href="@{/plans/{id}(id=${activePlan.id}, comp=${it.competencyCode})}" th:text="${tname}">Topic</a>
+              <small>
+                <span th:text="${'Level ' + it.attainedLevel + ' of ' + it.requiredLevel}">Level 1 of 3</span>
+                <span th:if="${it.gapType == 'safety'}" class="c-safety">· Safety</span>
+                <span th:if="${wrongCounts.getOrDefault(it.competencyCode, 0) > 0}"
+                      th:text="${'· ' + wrongCounts.get(it.competencyCode) + ' wrong'}">· 2 wrong</span>
+              </small>
+              <span class="c-tags" th:if="${tp != null and (tp.done or tp.practiceDone)}">
+                <span class="t-tag done" th:if="${tp.done}">Training done</span>
+                <span class="t-tag" th:if="${!tp.done and tp.practiceDone}">Practice done</span>
+              </span>
+            </span>
+          </span>
+          <span role="cell" class="c-score" th:classappend="${it.score != null and it.score.doubleValue() >= 60 ? 'ok' : 'low'}"
+                th:text="${it.score == null ? '-' : #numbers.formatDecimal(it.score, 1, 0) + '%'}">20%</span>
+          <span role="cell" class="c-train" th:classappend="${tp != null and tp.done ? 'ok' : ''}">
+            <b th:text="${tp == null or tp.score == null ? '-' : tp.score + '%'}">0%</b>
+            <i class="t-bar" th:if="${tp != null and tp.score != null}"><i th:style="${'width:' + tp.score + '%'}"></i></i>
+          </span>
+          <span role="cell" class="c-act">
+            <a class="btn btn-primary btn-sm" th:href="@{/plans/training/{c}(c=${it.competencyCode})}"
+               th:text="${tp != null and tp.done ? 'Train again' : 'Start training'}">Start training</a>
+          </span>
+        </div>
+        </th:block>
       </div>
-
-      <div th:each="it, st : ${gapItems}" class="idp-topic" th:attr="data-comp-code=${it.competencyCode}"
-           th:hidden="${it.competencyCode != initialComp}"
-           th:with="resList=${resourcesByComp != null ? resourcesByComp.get(it.competencyCode) : null}">
-        <div class="idp-topic-top">
-          <div>
-            <span th:if="${st.first}" class="badge amber">Suggested to start</span>
-            <span class="badge" th:classappend="${it.gapType == 'safety' ? 'red' : (it.gapType == 'major' ? 'amber' : 'blue')}"
-                  th:text="${it.gapType == 'safety' ? 'Safety - within 30 days' : (it.gapType == 'major' ? 'High - within 60 days' : 'Within 90 days')}">Priority</span>
-            <h2 th:text="${competencies.containsKey(it.competencyCode) ? competencies.get(it.competencyCode).nameEn : it.competencyCode}">Topic</h2>
-            <div th:if="${competencies.containsKey(it.competencyCode) and !#strings.isEmpty(competencies.get(it.competencyCode).nameMr)}"
-                 class="mr-line" th:text="${competencies.get(it.competencyCode).nameMr}">Marathi</div>
-          </div>
-          <div class="idp-pct" th:classappend="${it.score != null and it.score.doubleValue() >= 60 ? 'good' : 'low'}">
-            <b th:text="${it.score == null ? '-' : #numbers.formatDecimal(it.score, 1, 0) + '%'}">50%</b>
-            <span th:text="${'L' + it.attainedLevel + ' of L' + it.requiredLevel}">L1 of L3</span>
-          </div>
-        </div>
-        <p class="idp-small" th:if="${wrongCounts.getOrDefault(it.competencyCode, 0) > 0}"
-           th:text="${wrongCounts.get(it.competencyCode) + ' question(s) answered wrong in this topic'}">2 wrong</p>
-        <div class="idp-actions">
-          <button th:if="${resList != null and !#lists.isEmpty(resList)}" type="button" class="btn btn-primary"
-                  th:attr="data-open-res=${'res-' + it.competencyCode}">Start training</button>
-          <a th:if="${resList == null or #lists.isEmpty(resList)}" class="btn btn-primary"
-             th:href="@{/practice/start(topic=${'comp:' + it.competencyCode}, limit=50)}">Start training</a>
-          <a th:href="@{/plans/{id}(id=${activePlan.id}, comp=${it.competencyCode})}" class="btn btn-outline">Wrong answers</a>
-        </div>
-
-        <!-- Floating window with this topic's study material -->
-        <div class="res-modal" th:id="${'res-' + it.competencyCode}" hidden role="dialog" aria-modal="true">
-          <div class="res-box">
-            <div class="res-head">
-              <b th:text="${'Study material: ' + (competencies.containsKey(it.competencyCode) ? competencies.get(it.competencyCode).nameEn : it.competencyCode)}">Study material</b>
-              <button type="button" class="float-close" data-close-res aria-label="Close">&times;</button>
-            </div>
-            <ul class="res-list">
-              <li th:each="res : ${resList}">
-                <span class="res-kind" th:text="${res.mediaId != null ? (res.mediaKind == 'document' ? 'File' : (res.mediaKind == 'video' ? 'Video' : (res.mediaKind == 'audio' ? 'Audio' : 'Image'))) : (!#strings.isEmpty(res.courseUrl) ? 'Link' : (!#strings.isEmpty(res.bookRef) ? 'Book' : 'Note'))}">Link</span>
-                <div class="res-body">
-                  <span class="res-title" th:text="${res.title}">Resource</span>
-                  <span th:if="${!#strings.isEmpty(res.guidanceText)}" class="res-note" th:text="${res.guidanceText}">Notes</span>
-                  <span th:if="${!#strings.isEmpty(res.bookRef)}" class="res-book" th:text="${'Book / manual: ' + res.bookRef}">Book</span>
-                  <span class="res-links">
-                    <a th:if="${!#strings.isEmpty(res.courseUrl)}" th:href="${res.courseUrl}" target="_blank" rel="noopener noreferrer">Open link &nearr;</a>
-                    <a th:if="${res.mediaId != null}" th:href="@{/idp-resources/{rid}/file(rid=${res.id})}" target="_blank"
-                       th:text="${'Download ' + (res.mediaFilename != null ? res.mediaFilename : 'file')}">Download</a>
-                  </span>
-                </div>
-              </li>
-            </ul>
-            <div class="res-foot">
-              <a th:href="@{/practice/start(topic=${'comp:' + it.competencyCode}, limit=50)}" class="btn btn-primary btn-sm">Practise this topic</a>
-            </div>
-          </div>
-        </div>
-      </div>
+      <p class="idp-none" id="idpNone" hidden>No topic matches your search.</p>
     </th:block>
+    <div class="page-foot-nav">
+      <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+    </div>
   </th:block>
 
-  <!-- SUPERVISOR / HOD / CELL TABLE VIEW -->
+  <!-- SUPERVISOR / HOD / EXECUTIVE / CELL VIEW: one row per person, fits a phone -->
   <th:block th:if="${candidateMode != true}">
-    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0;">
-      <a th:href="@{/plans(status='all')}" class="btn btn-sm" th:classappend="${selectedStatus == 'all' ? 'btn-primary' : 'btn-outline'}">All Plans</a>
-      <a th:href="@{/plans(status='proposed')}" class="btn btn-sm" th:classappend="${selectedStatus == 'proposed' ? 'btn-primary' : 'btn-outline'}">Proposed</a>
-      <a th:href="@{/plans(status='confirmed')}" class="btn btn-sm" th:classappend="${selectedStatus == 'confirmed' ? 'btn-primary' : 'btn-outline'}">Confirmed</a>
-      <a th:href="@{/plans(status='closed')}" class="btn btn-sm" th:classappend="${selectedStatus == 'closed' ? 'btn-primary' : 'btn-outline'}">Closed</a>
-    </div>
 
-    <div th:if="${#lists.isEmpty(plans)}" style="padding: 24px; background: #f8fafc; border-radius: var(--radius-md); text-align: center; color: #64748b; border: 1px solid var(--border);">
-      No Individual Development Plans found matching your filter.
-    </div>
+    <div th:if="${#lists.isEmpty(plans)}" class="idp-none">No development plans for your team yet.</div>
 
-    <div class="table-responsive" th:if="${!#lists.isEmpty(plans)}">
-      <table>
-        <thead>
-          <tr>
-            <th>Employee</th>
-            <th>Department</th>
-            <th>Readiness</th>
-            <th>Score Index</th>
-            <th>Items</th>
-            <th>Status</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr th:each="p : ${plans}">
-            <td>
-              <b th:text="${employees.get(p.id).nameEn}">Employee</b>
-              <div style="font-size: 12px; color: #64748b;">
-                <span th:text="${employees.get(p.id).empId}">EMP</span> &middot;
-                <span th:text="${employees.get(p.id).designation}">Role</span>
-              </div>
-            </td>
-            <td th:text="${employees.get(p.id).department}">Ops</td>
-            <td>
-              <span class="badge" th:classappend="${#strings.toLowerCase(p.readiness)}" th:text="${p.readiness}">Red</span>
-            </td>
-            <td><b th:text="${p.competencyIndex} + '%'">72%</b></td>
-            <td>
-              <span th:text="${totalItemMap.getOrDefault(p.id, 0)} + ' topics'">5 topics</span>
-              <span th:if="${safetyGateMap.getOrDefault(p.id, 0) > 0}" class="badge red" style="margin-left: 4px; font-size: 11px;"
-                    th:text="${safetyGateMap.get(p.id)} + ' safety'">1 safety</span>
-            </td>
-            <td>
-              <span class="badge" th:classappend="${p.status == 'confirmed' ? 'green' : 'amber'}" th:text="${p.status}">proposed</span>
-            </td>
-            <td>
-              <a th:href="@{/plans/{id}(id=${p.id})}" class="btn btn-primary btn-sm">Open Plan &rarr;</a>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <th:block th:if="${!#lists.isEmpty(plans)}">
+      <div class="idp-search">
+        <input type="search" id="idpSearch" placeholder="Search name, staff ID or % (e.g. 40)" aria-label="Search people by name, staff ID or percentage" autocomplete="off">
+        <span id="idpSearchCount" class="idp-search-count" aria-live="polite"></span>
+      </div>
+      <div class="idp-table team-idp" role="table" aria-label="Team development plans" id="idpTable">
+        <div class="idp-tr idp-th" role="row">
+          <span role="columnheader">Person</span>
+          <span role="columnheader" class="c-score">Score</span>
+          <span role="columnheader" class="c-train">Training</span>
+          <span role="columnheader" class="c-act"><span class="sr-only">Action</span></span>
+        </div>
+        <div class="idp-tr" role="row" th:each="p : ${plans}"
+             th:with="e=${employees.get(p.id)}, tr=${trainingMap.get(p.id)}"
+             th:classappend="${(#strings.toLowerCase(p.readiness) == 'red' ? 'r-safety' : (#strings.toLowerCase(p.readiness) == 'amber' ? 'r-major' : 'r-minor')) + (tr != null and tr[2] > 0 and tr[1] == tr[2] ? ' r-done' : '')}"
+             th:attr="data-name=${e.nameEn + ' ' + e.empId + ' ' + (e.designation ?: '') + ' ' + (e.department ?: '')},data-score=${p.competencyIndex == null ? '' : #numbers.formatDecimal(p.competencyIndex, 1, 0)},data-train=${tr == null or tr[0] < 0 ? '' : tr[0]}">
+          <span role="cell" class="c-topic">
+            <span class="prio-dot" th:classappend="${#strings.toLowerCase(p.readiness) == 'red' ? 'p-red' : (#strings.toLowerCase(p.readiness) == 'amber' ? 'p-amber' : 'p-blue')}"></span>
+            <span class="c-topic-text">
+              <a class="c-name" th:href="@{/plans/{id}(id=${p.id})}" th:text="${e.nameEn}">Name</a>
+              <small>
+                <span th:text="${e.empId + ' · ' + (e.designation ?: '')}">ID · Role</span>
+              </small>
+              <small>
+                <span th:text="${totalItemMap.getOrDefault(p.id, 0) + ' topics'}">5 topics</span>
+                <span class="c-safety" th:if="${safetyGateMap.getOrDefault(p.id, 0) > 0}" th:text="${'· ' + safetyGateMap.get(p.id) + ' safety'}">· 1 safety</span>
+              </small>
+              <span class="c-tags" th:if="${tr != null and tr[2] > 0 and tr[1] > 0}">
+                <span class="t-tag" th:classappend="${tr[1] == tr[2] ? 'done' : ''}" th:text="${tr[1] == tr[2] ? 'Training done' : tr[1] + ' of ' + tr[2] + ' topics trained'}">1 of 4 topics trained</span>
+              </span>
+            </span>
+          </span>
+          <span role="cell" class="c-score" th:classappend="${p.competencyIndex != null and p.competencyIndex.doubleValue() >= 60 ? 'ok' : 'low'}"
+                th:text="${p.competencyIndex == null ? '-' : #numbers.formatDecimal(p.competencyIndex, 1, 0) + '%'}">40%</span>
+          <span role="cell" class="c-train" th:classappend="${tr != null and tr[2] > 0 and tr[1] == tr[2] ? 'ok' : ''}">
+            <b th:text="${tr == null or tr[0] < 0 ? '-' : tr[0] + '%'}">0%</b>
+            <i class="t-bar" th:if="${tr != null and tr[0] >= 0}"><i th:style="${'width:' + tr[0] + '%'}"></i></i>
+          </span>
+          <span role="cell" class="c-act">
+            <a class="btn btn-primary btn-sm" th:href="@{/plans/{id}(id=${p.id})}">Open plan</a>
+          </span>
+        </div>
+      </div>
+      <p class="idp-none" id="idpNone" hidden>No one matches your search.</p>
+    </th:block>
+    <div class="page-foot-nav">
+      <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
     </div>
   </th:block>
 </main>

@@ -91,12 +91,11 @@ public class AssessmentTest {
     public boolean isRequireFullscreen() { return requireFullscreen; }
     public void setRequireFullscreen(boolean requireFullscreen) { this.requireFullscreen = requireFullscreen; }
     public boolean isRequireCamera() { return requireCamera; }
-    /** True only if the (now removed) camera option was switched on for an older test. */
+    /** Always false: the camera option was removed from tests and from the exam screen. */
     public boolean isCameraMandatory() {
-        if (isPractice()) return false;
-        String k = kind == null ? "" : kind.trim().toUpperCase(java.util.Locale.ROOT);
-        // Camera checks were removed from test set-up; only older tests that switched it on still ask for it.
-        return requireCamera && !k.isEmpty();
+        // The camera was removed from the exam screen, so no test may demand it: a test saved with the old
+        // switch on would otherwise refuse every answer ("camera must be on") and flag every candidate.
+        return false;
     }
     public String getStartPin() { return startPin; }
     public void setStartPin(String startPin) { this.startPin = startPin == null ? "" : startPin.trim(); }

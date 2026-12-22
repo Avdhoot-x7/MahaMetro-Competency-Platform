@@ -42,7 +42,7 @@ class SeedDataTests {
         assertEquals(52, competencies.count()); // 44 approved + D32-D39 proposed
         assertEquals(345, roleProfiles.count());
         assertEquals(5, cutScores.findAllByOrderByLevelNoAsc().size());
-        assertEquals(10, roles.count()); // + language_editor (V36)
+        assertEquals(11, roles.count()); // + language_editor (V36), global_executive (V46)
     }
 
     @Test

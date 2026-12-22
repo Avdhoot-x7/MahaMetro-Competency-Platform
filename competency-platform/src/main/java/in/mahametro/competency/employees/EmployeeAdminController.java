@@ -267,6 +267,7 @@ public class EmployeeAdminController {
                                  @RequestParam(value = "accountCategory", required = false, defaultValue = "OPERATIONAL_STAFF") String accountCategory,
                                  @RequestParam(value = "assessee", required = false, defaultValue = "false") boolean assessee,
                                  @RequestParam(value = "extraTimePct", required = false, defaultValue = "0") int extraTimePct,
+                                 @RequestParam(value = "externalPracticalRating", required = false, defaultValue = "") String externalPracticalRating,
                                  Principal principal,
                                  RedirectAttributes redirect) {
         Employee actor = currentUser.requireAny(principal, "access.manage", "employee.manage");
@@ -303,6 +304,18 @@ public class EmployeeAdminController {
             emp.setAssessee(false);
         }
         emp.setExtraTimePct(Math.max(0, Math.min(100, extraTimePct)));
+        String outside = externalPracticalRating == null ? "" : externalPracticalRating.trim();
+        if (outside.isEmpty()) {
+            emp.setExternalPracticalRating(null);   // not received yet
+        } else {
+            try {
+                double v = Double.parseDouble(outside);
+                emp.setExternalPracticalRating(java.math.BigDecimal.valueOf(Math.max(0, Math.min(100, v))));
+            } catch (NumberFormatException ex) {
+                redirect.addFlashAttribute("errorMsg", "Outside practical rating must be a number from 0 to 100.");
+                return "redirect:/admin/employees/" + id;
+            }
+        }
         employees.save(emp);
         if (teamScoring != null) {
             teamScoring.onEmployeeMoved(emp);   // voids an unpublished team score if supervisor/department changed
@@ -425,6 +438,25 @@ public class EmployeeAdminController {
         }
         redirect.addFlashAttribute("successMsg", "Granted role " + roleCode + " [" + effScopeType + (effScopeVal.isEmpty() ? "" : ":" + effScopeVal) + "] to " + target.getEmpId() + ".");
         return "redirect:/admin/employees/" + id;
+    }
+
+    /** Admin home "spaceship": add a global executive by staff ID. Any number of people may hold the role. */
+    @PostMapping("/global-executives/add")
+    @Transactional
+    public String addGlobalExecutive(@RequestParam("empId") String empId, Principal principal, RedirectAttributes redirect) {
+        Employee actor = currentUser.requireAny(principal, "access.manage");
+        String code = empId == null ? "" : empId.trim().toUpperCase();
+        Employee target = employees.findByEmpId(code).orElse(null);
+        if (target == null) {
+            redirect.addFlashAttribute("errorMsg", "No staff record with ID " + code + ".");
+            return "redirect:/";
+        }
+        if (!employeeRoles.existsByEmployeeIdAndRoleCodeAndScopeTypeAndScopeValue(target.getId(), "global_executive", EmployeeRole.SCOPE_ALL, "")) {
+            employeeRoles.save(new EmployeeRole(target.getId(), "global_executive", EmployeeRole.SCOPE_ALL, "", actor.getEmpId()));
+            audit.record(actor.getEmpId(), "role_granted", "employee", target.getEmpId(), "global_executive [ALL]");
+        }
+        redirect.addFlashAttribute("successMsg", target.getNameEn() + " (" + target.getEmpId() + ") is now a Global Executive.");
+        return "redirect:/";
     }
 
     @PostMapping("/{id:\\d+}/roles/{gid:\\d+}/delete")

@@ -35,8 +35,13 @@
         </span>
         <a th:if="${c.canStart()}" th:href="@{/delivery/tests/{id}/briefing(id=${c.test.id})}" class="btn btn-primary btn-sm"
            th:text="${c.state == 'IN_PROGRESS' ? 'Resume' : 'Take test'}">Take test</a>
-        <span th:unless="${c.canStart()}" class="muted" style="font-size:12.5px;">No attempts left</span>
+        <span th:if="${c.locked()}" class="btn btn-sm btn-disabled" aria-disabled="true">Locked</span>
+        <span th:if="${!c.canStart() and !c.locked()}" class="muted" style="font-size:12.5px;">No attempts left</span>
       </summary>
+      <p th:if="${c.locked()}" class="slim-note amber" style="margin:8px 12px 0;">
+        <span th:text="${c.lock}">Finish your IDP training first.</span>
+        <a th:href="@{/plans(view='mine')}">Open my IDP &rarr;</a>
+      </p>
       <div class="test-detail">
         <div><span>Questions</span><b th:text="${c.test.maxItems}">40</b></div>
         <div><span>Time allowed</span><b th:text="${c.test.durationMinutes + ' min'}">30 min</b></div>

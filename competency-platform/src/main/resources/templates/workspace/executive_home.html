@@ -58,7 +58,11 @@
 
 
   <!-- Phase 6: charts and plain-language summary -->
-  <div class="chart-grid">
+  <th:block th:if="${insightJson != null}">
+    <div class="ins-highlights" th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
+    <section th:replace="~{fragments/insights :: insights(${insightJson}, 'Organisation dashboard')}"></section>
+  </th:block>
+  <div class="chart-grid" th:if="${insightJson == null}">
     <div th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
     <div th:replace="~{fragments/charts :: statusBar(${chartStatus}, 'Readiness today')}"></div>
     <div th:replace="~{fragments/charts :: trend(${chartTrend}, 'Organisation average score by month')}"></div>
@@ -171,5 +175,6 @@
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/insights.js}" defer></script>
 </body>
 </html>

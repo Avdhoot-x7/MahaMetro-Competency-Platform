@@ -54,19 +54,22 @@ class ProfileServiceTests {
     }
 
     @Test
-    void missingMethodsShareIsSpreadOverTheRest() {
-        Map<String, Integer> weights = Map.of("knowledge", 35, "sjt", 20, "practical", 35, "rating", 10);
-        assertEquals(80.0, ProfileService.composite(Map.of("knowledge", 80.0), weights));
-        assertEquals(60.0, ProfileService.composite(Map.of("knowledge", 80.0, "practical", 40.0), weights));
+    void testOnlyScoreIsTheTestMark() {
+        assertEquals(80.0, ProfileService.composite(Map.of("knowledge", 80.0), 100.0));
+        assertEquals(70.0, ProfileService.composite(Map.of("knowledge", 80.0, "sjt", 60.0), 100.0));
     }
 
     @Test
-    void ratingCapAt40PercentAndRatingOnlyReturnsNull() {
-        Map<String, Integer> weights = Map.of("knowledge", 20, "rating", 80);
-        // Rating-only cannot establish a score
-        assertEquals(null, ProfileService.composite(Map.of("rating", 90.0), weights));
-        // Rating + objective capped at 40% rating / 60% objective -> 0.6*50 + 0.4*100 = 70.0
-        assertEquals(70.0, ProfileService.composite(Map.of("knowledge", 50.0, "rating", 100.0), weights));
+    void sixtyTwentyTwentyOnceTheSupervisorRates() {
+        // 80 x 60% + 40 x 20% + outside 100 (default, full) x 20% = 48 + 8 + 20
+        assertEquals(76.0, ProfileService.composite(Map.of("knowledge", 80.0, "practical", 40.0), 100.0));
+        // outside rating received: 50
+        assertEquals(66.0, ProfileService.composite(Map.of("knowledge", 80.0, "practical", 40.0), 50.0));
+        // A rating alone never makes a score
+        assertEquals(null, ProfileService.composite(Map.of("rating", 90.0), 100.0));
+        assertEquals(null, ProfileService.composite(Map.of("practical", 90.0), 100.0));
+        // shift rating counts as the supervisor part: 50 x 60% + 92 x 20% + 100 x 20%
+        assertEquals(68.4, ProfileService.composite(Map.of("knowledge", 50.0, "rating", 92.0), 100.0));
 
         assertEquals(25.0, ProfileService.ratingLevelToMidpoint(1));
         assertEquals(47.0, ProfileService.ratingLevelToMidpoint(2));

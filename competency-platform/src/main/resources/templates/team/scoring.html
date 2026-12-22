@@ -12,6 +12,7 @@
 <main class="card wide">
   <div class="page-head">
     <div>
+      <a th:href="@{/}" class="btn btn-outline btn-sm" style="margin-bottom:8px;">&larr; Back to Home</a>
       <h1 style="margin-bottom:4px;">Score my team</h1>
       <p class="muted">Give each person a work score out of 10 and a short remark. When you're done, send the scores to your HoD. People you haven't scored yet don't hold up the others.</p>
     </div>
@@ -65,6 +66,9 @@
         <tr th:if="${#lists.isEmpty(rows)}"><td colspan="4" class="muted" style="text-align:center; padding:20px;">No one reports to you yet.</td></tr>
       </tbody>
     </table>
+  </div>
+  <div class="page-foot-nav">
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
   </div>
 </main>
 

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Supervisor Practical &amp; Behavioural Rating - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
 </head>
 <body>
 <header th:replace="~{fragments/navbar :: navbar('team')}"></header>
@@ -19,7 +20,24 @@
         <span th:text="${target.department}">Dept</span> &middot; Role: <b th:text="${target.roleFamilyCode}">SC</b>
       </p>
     </div>
-    <a th:href="@{${backUrl != null ? backUrl : '/team'}}" class="btn btn-outline btn-sm">&larr; Back</a>
+    <a th:href="@{/team#ratePractical}" class="btn btn-outline btn-sm">&larr; Back to Rate practical</a>
+  </div>
+
+  <div th:if="${ratedNotice}" class="rate-notice" id="ratedNotice" data-swipe-close>
+    <div>
+      <b th:text="${ratedNotice}">You rated 80% to Rohan on C01.</b>
+      <div style="font-size:13px; margin-top:2px;" th:text="${ratedSub}">Pending HoD approval.</div>
+    </div>
+    <div class="rn-actions">
+      <a th:href="@{/team#ratePractical}" class="btn btn-primary btn-sm">Rate another</a>
+      <a th:href="@{/}" class="btn btn-outline btn-sm">Back to Home</a>
+    </div>
+  </div>
+
+  <div th:if="${watch != null}" class="slim-note" th:classappend="${watch.rateOverdue() ? 'amber' : 'blue'}" style="margin-bottom:14px;">
+    <span th:text="${'Tests given: ' + watch.testsGiven + ' of ' + watch.testsAvailable}">Tests given</span>
+    <th:block th:if="${watch.lastTestAt != null}">&middot; <span th:text="${'Latest test ' + #temporals.format(watch.lastTestAt, 'dd MMM yyyy')}"></span></th:block>
+    &middot; <b th:text="${watch.needsRating() ? 'Rating ' + #strings.toLowerCase(watch.rateDueLabel()) + ' (7 days from the latest test)' : watch.rateDueLabel()}">Rating due</b>
   </div>
 
   <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
@@ -27,6 +45,11 @@
 
   <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:20px; margin-bottom:22px;">
     <h2 style="margin-top:0;">Record Field Observation / Practical Assessment</h2>
+    <div th:unless="${canRate}" class="slim-note amber" style="margin-bottom:12px;">
+      <b th:text="${target.nameEn + ' has not taken any test yet.'}">Not tested yet.</b>
+      A practical can be rated only after the person has taken at least one test.
+    </div>
+    <fieldset th:disabled="${!canRate}" style="border:0; padding:0; margin:0;">
     <form th:action="@{/team/rate/{id}(id=${target.id})}" method="post">
       <div style="display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:12px;">
         <div>
@@ -59,7 +82,7 @@
         <div id="ratingLevelWrap" style="display:none;">
           <label for="ratingLevelSel">Supervisor Shift Rating (1–5 Level)</label>
           <select id="ratingLevelSel" name="ratingLevel">
-            <option value="">-- Select Level (Capped at 40% Total Weight) --</option>
+            <option value="">-- Select level --</option>
             <option value="1">1 - Aware (Midpoint 25%)</option>
             <option value="2">2 - Basic (Midpoint 47%)</option>
             <option value="3">3 - Competent (Midpoint 62%)</option>
@@ -69,15 +92,18 @@
         </div>
       </div>
       <div style="margin-top:14px;">
-        <button type="submit" class="btn btn-primary btn-sm">Save Score &amp; Refresh Candidate IDP</button>
+        <p th:if="${showScoreNote}" class="score-note">Note for supervisors: score = test mark &times; 60% + your practical rating &times; 20% + outside practical rating &times; 20%
+          <span th:if="${outsideRating == null}">(outside rating not received yet, counts as 100)</span><span th:unless="${outsideRating == null}" th:text="${'(outside rating for this person: ' + outsideRating + ')'}">(outside rating: 80)</span>.</p>
+        <button type="submit" class="btn btn-primary btn-sm" th:classappend="${!canRate ? 'btn-disabled' : ''}">Save rating</button>
       </div>
     </form>
+    </fieldset>
   </div>
 
   <h2>Previously Recorded Practical &amp; Supervisor Ratings</h2>
   <div class="table-responsive">
     <table>
-      <thead><tr><th>Competency</th><th>Method</th><th>Cycle</th><th>Level / Score (%)</th><th>Moderation</th><th>Recorded By</th></tr></thead>
+      <thead><tr><th>Competency</th><th>Method</th><th>Cycle</th><th>Level / Score (%)</th><th>Status</th><th>Recorded By</th></tr></thead>
       <tbody>
         <tr th:each="entry : ${existingLatest.values()}">
           <td><b th:text="${entry.competencyCode}">C01</b></td>
@@ -88,7 +114,7 @@
             <b th:text="${entry.score} + '%'">80%</b>
           </td>
           <td>
-            <span class="badge" th:classappend="${entry.moderationStatus == 'RELEASED' ? 'green' : 'amber'}" th:text="${entry.moderationStatus}">MOD_PENDING</span>
+            <span class="badge" th:classappend="${entry.moderationStatus == 'RELEASED' ? 'green' : 'amber'}" th:text="${entry.moderationStatus == 'RELEASED' ? 'Approved by HoD' : 'Pending HoD approval'}">Pending HoD approval</span>
           </td>
           <td th:text="${entry.recordedBy}">SUP</td>
         </tr>
@@ -97,6 +123,47 @@
         </tr>
       </tbody>
     </table>
+  </div>
+  <details class="logic-box" id="ratingLogic" th:if="${showScoreNote}">
+    <summary>How the rating counts (L1 to L5) &middot; supervisors only</summary>
+    <div class="logic-body">
+      <p><b>Score = test mark &times; 60% + your practical rating &times; 20% + outside practical rating &times; 20%.</b></p>
+      <ul style="margin:6px 0 10px; padding-left:18px;">
+        <li>Test mark: the person's test result for the competency.</li>
+        <li>Your practical rating: the practical score you enter (a shift rating counts as its level's value).</li>
+        <li>Outside practical rating: from the other practical platform. Until it arrives it counts as full marks (100).</li>
+        <li>Before you rate, the score is the test mark alone. No test means no score.</li>
+        <li>Your rating counts once your HoD approves it.</li>
+      </ul>
+      <div class="table-responsive">
+        <table>
+          <thead><tr><th>Level</th><th>Final score</th><th>Shift rating counts as</th></tr></thead>
+          <tbody>
+            <tr><td><b>L1</b> Aware</td><td>below 40%</td><td>25%</td></tr>
+            <tr><td><b>L2</b> Basic</td><td>40 to 54.9%</td><td>47%</td></tr>
+            <tr><td><b>L3</b> Competent</td><td>55 to 69.9%</td><td>62%</td></tr>
+            <tr><td><b>L4</b> Advanced</td><td>70 to 84.9%</td><td>77%</td></tr>
+            <tr><td><b>L5</b> Expert</td><td>85% and above</td><td>92%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin:12px 0 6px;"><b>Examples</b></p>
+      <div class="table-responsive">
+        <table>
+          <thead><tr><th>What exists</th><th>Calculation</th><th>Final</th><th>Level</th></tr></thead>
+          <tbody>
+            <tr><td>Test 50, not rated yet</td><td>50</td><td>50</td><td>L2</td></tr>
+            <tr><td>Test 50, practical 80, outside not received</td><td>50&times;0.6 + 80&times;0.2 + 100&times;0.2</td><td>66</td><td>L3</td></tr>
+            <tr><td>Test 50, practical 80, outside 60</td><td>50&times;0.6 + 80&times;0.2 + 60&times;0.2</td><td>58</td><td>L3</td></tr>
+            <tr><td>Test 70, shift rating L5, outside not received</td><td>70&times;0.6 + 92&times;0.2 + 100&times;0.2</td><td>80.4</td><td>L4</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+
+  <div class="page-foot-nav">
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
   </div>
 </main>
 

@@ -174,6 +174,20 @@ public class ManualScoringController {
         return "redirect:/scoring/manual";
     }
 
+    private in.mahametro.competency.development.LeaderWorkService leaderWork;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setLeaderWork(in.mahametro.competency.development.LeaderWorkService leaderWork) {
+        this.leaderWork = leaderWork;
+    }
+
+    /** Team watch line for one person (test count, last test, rating due), or null. */
+    private in.mahametro.competency.development.LeaderWorkService.MemberWatch watchOf(Employee target) {
+        if (leaderWork == null) return null;
+        List<in.mahametro.competency.development.LeaderWorkService.MemberWatch> w = leaderWork.watch(List.of(target));
+        return w.isEmpty() ? null : w.get(0);
+    }
+
     @GetMapping("/team/rate/{empId:\\d+}")
     public String showSupervisorRating(@PathVariable("empId") Long empId, Principal principal, Model model) {
         Employee rater = currentUser.requireAny(principal, "team.rate", "access.manage");
@@ -195,6 +209,12 @@ public class ManualScoringController {
                         (a, b) -> b
                 ));
 
+        in.mahametro.competency.development.LeaderWorkService.MemberWatch watch = watchOf(target);
+        model.addAttribute("watch", watch);
+        model.addAttribute("canRate", watch == null || watch.canRate());
+        // The score rule is shown only to supervisors (people who rate their team), as a note on this page.
+        model.addAttribute("showScoreNote", accessService.hasAny(rater.getId(), "team.rate"));
+        model.addAttribute("outsideRating", target.getExternalPracticalRating());
         model.addAttribute("target", target);
         model.addAttribute("competencies", competencies);
         model.addAttribute("existingLatest", existingLatest);
@@ -222,6 +242,11 @@ public class ManualScoringController {
         if (!target.isAssessee() || target.isSystemAdmin()) {
             redirect.addFlashAttribute("errorMsg", "Only operational assessees receive competency ratings.");
             return accessService.hasAny(rater.getId(), "team.view") ? "redirect:/team" : "redirect:/results";
+        }
+        in.mahametro.competency.development.LeaderWorkService.MemberWatch watch = watchOf(target);
+        if (watch != null && !watch.canRate()) {
+            redirect.addFlashAttribute("errorMsg", target.getNameEn() + " has not taken any test yet, so they cannot be rated.");
+            return "redirect:/team/rate/" + empId;
         }
         String safeCode = competencyCode == null ? "" : competencyCode.trim();
         if (safeCode.isEmpty() || !competencyRepository.existsById(safeCode)) {
@@ -271,11 +296,11 @@ public class ManualScoringController {
                 ? safeCode + " (rating L" + storedLevel + " -> midpoint " + (int) boundedScore + "%, PENDING_MODERATION, discrepancy=" + discrepancy + ")"
                 : safeCode + " (practical=" + boundedScore + "%, PENDING_MODERATION)";
         audit.record(rater.getEmpId(), "supervisor_rating_saved", "employee", target.getEmpId(), auditDetail);
-        redirect.addFlashAttribute("successMsg",
-                ("rating".equals(safeMethod)
-                        ? "Recorded L" + storedLevel + " rating (band midpoint " + (int) boundedScore + "%)"
-                        : "Recorded practical score (" + boundedScore + "%)")
-                        + " for " + target.getNameEn() + " on " + safeCode + " [Pending Departmental Moderation].");
+        String shown = "rating".equals(safeMethod)
+                ? "L" + storedLevel + " (" + (int) boundedScore + "%)"
+                : new java.math.BigDecimal(String.valueOf(boundedScore)).stripTrailingZeros().toPlainString() + "%";
+        redirect.addFlashAttribute("ratedNotice", "You rated " + shown + " to " + target.getNameEn() + " on " + safeCode + ".");
+        redirect.addFlashAttribute("ratedSub", "It is now pending HoD approval and counts in the score once approved.");
         return "redirect:/team/rate/" + empId;
     }
 

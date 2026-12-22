@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Publish results - Maha Metro</title>
+  <title>Approve ratings - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
@@ -12,11 +12,13 @@
 <main class="card wide">
   <div class="page-head">
     <div>
-      <h1 style="margin-bottom:4px;">Publish results</h1>
-      <p class="muted">Each supervisor scores their team and sends the scores to you. Read them, send back any you disagree with (with a comment), and publish the rest. People who aren't scored yet stay pending; everyone else's result is published and their profile updates.</p>
+      <a th:href="@{/}" class="btn btn-outline btn-sm" style="margin-bottom:8px;">&larr; Back to Home</a>
+      <h1 style="margin-bottom:4px;">Approve ratings</h1>
+      <p class="muted">Practical ratings from your supervisors wait here as <b>pending HoD approval</b>. A rating counts in
+        the person's score only after you approve it. Each one is due within 7 days of being saved.</p>
     </div>
     <form method="get" th:action="@{/results-release}" th:if="${departments.size() > 1}">
-      <select name="dept" onchange="this.form.submit()" aria-label="Department">
+      <select name="dept" data-submit-on-change="true" aria-label="Department">
         <option value="">All departments</option>
         <option th:each="d : ${departments}" th:value="${d}" th:text="${d}" th:selected="${d == selectedDept}">Operations</option>
       </select>
@@ -26,65 +28,46 @@
   <div th:if="${successMsg}" class="flash-msg ok" th:text="${successMsg}">Saved</div>
   <div th:if="${errorMsg}" class="flash-msg err" th:text="${errorMsg}">Error</div>
 
-  <details class="sup-card" th:each="g : ${groups}" th:open="${g.submitted() > 0}">
+  <details class="sup-card" th:each="g : ${groups}" open>
     <summary>
       <div>
-        <b th:text="${g.supervisorName}">Supervisor</b>
-        <small class="muted" th:text="${g.designation}">Station Manager</small>
+        <b th:text="${g.raterName}">Supervisor</b>
+        <small class="muted" th:text="${'Rated by ' + g.raterEmpId}">Rated by</small>
       </div>
       <div class="sup-meta">
-        <span class="badge" th:classappend="${g.submitted() > 0 ? 'blue' : ''}"
-              th:text="${'Scored ' + g.submitted() + ' of ' + g.total()}">Scored 9 of 10</span>
-        <span th:if="${g.sentBack() > 0}" class="badge red" th:text="${g.sentBack() + ' sent back'}">1 sent back</span>
+        <span class="badge blue" th:text="${#lists.size(g.items) + ' pending HoD approval'}">2 pending</span>
+        <span th:if="${g.overdue() > 0}" class="badge red" th:text="${g.overdue() + ' overdue'}">1 overdue</span>
       </div>
     </summary>
 
-    <div class="table-responsive">
-      <table>
-        <thead><tr><th>Name</th><th>Test result</th><th>Work score</th><th>Supervisor's remark</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          <tr th:each="m : ${g.members}">
-            <td><b th:text="${m.employee.nameEn}">Name</b><small class="muted block" th:text="${m.employee.designation}"></small></td>
-            <td th:text="${m.testScore != null ? m.testScore + '%' : (m.hasNewResult ? 'Pending' : '-')}">72%</td>
-            <td><b th:text="${m.rating != null ? m.rating.workScore + '/10' : '-'}">8/10</b></td>
-            <td class="muted" th:text="${m.rating != null ? m.rating.remark : ''}"></td>
-            <td>
-              <span class="badge" th:classappend="${m.rating == null ? '' : (m.rating.status == 'SUBMITTED' ? 'blue' : (m.rating.status == 'SENT_BACK' ? 'red' : 'amber'))}"
-                    th:text="${m.rating != null and m.rating.status == 'SCORED' ? 'With supervisor' : m.state()}">With HoD</span>
-              <div th:if="${m.rating != null and m.rating.status == 'SENT_BACK'}" class="hod-note" th:text="${'You: ' + m.rating.hodComment}"></div>
-            </td>
-            <td style="white-space:nowrap;">
-              <th:block th:if="${m.rating != null and m.rating.status == 'SUBMITTED'}">
-                <form th:action="@{/results-release/publish}" method="post" style="display:inline;">
-                  <input type="hidden" name="ratingId" th:value="${m.rating.id}">
-                  <input type="hidden" name="dept" th:value="${selectedDept}">
-                  <button type="submit" class="btn btn-success btn-sm">Publish</button>
-                </form>
-                <details class="inline-pop">
-                  <summary class="btn btn-outline btn-sm">Send back</summary>
-                  <form th:action="@{/results-release/send-back/{id}(id=${m.rating.id})}" method="post">
-                    <input type="hidden" name="dept" th:value="${selectedDept}">
-                    <textarea name="comment" required maxlength="1000" rows="2" placeholder="What should the supervisor change?"></textarea>
-                    <button type="submit" class="btn btn-danger btn-sm">Send back</button>
-                  </form>
-                </details>
-              </th:block>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="appr-row appr-head muted" style="font-size:12px; font-weight:700;"><span>Person</span><span>Competency</span><span>Rating</span><span>Time left</span><span></span></div>
+    <div class="appr-row" th:each="p : ${g.items}">
+      <span><b th:text="${p.employee.nameEn}">Name</b><small class="muted block" th:text="${p.employee.designation}"></small></span>
+      <span th:text="${p.score.competencyCode + (p.score.method == 'rating' ? ' · shift rating' : ' · practical')}">C01 · practical</span>
+      <b th:text="${(p.score.ratingLevel != null ? 'L' + p.score.ratingLevel + ' · ' : '') + #numbers.formatDecimal(p.score.score, 1, 0) + '%'}">80%</b>
+      <span><span class="due-tag" th:classappend="${p.overdue() ? 'late' : ''}" th:text="${p.dueLabel()}">3 days left</span></span>
+      <form th:action="@{/results-release/approve/{id}(id=${p.score.id})}" method="post" style="margin:0;">
+        <input type="hidden" name="dept" th:value="${selectedDept}">
+        <button type="submit" class="btn btn-success btn-sm">Approve</button>
+      </form>
     </div>
 
-    <form th:if="${g.submitted() > 0}" th:action="@{/results-release/publish}" method="post" class="publish-bar">
-      <input type="hidden" name="supervisor" th:value="${g.supervisorEmpId}">
+    <form th:if="${#lists.size(g.items) > 1}" th:action="@{/results-release/approve-all}" method="post" class="publish-bar">
+      <input type="hidden" name="rater" th:value="${g.raterEmpId}">
       <input type="hidden" name="dept" th:value="${selectedDept}">
-      <input type="text" name="comment" maxlength="1000" placeholder="Optional comment for this team">
-      <button type="submit" class="btn btn-primary btn-sm"
-              th:text="${'Approve and publish ' + g.submitted() + ' result(s)'}">Approve and publish</button>
+      <button type="submit" class="btn btn-primary btn-sm" th:text="${'Approve all ' + #lists.size(g.items)}">Approve all</button>
     </form>
   </details>
 
-  <p th:if="${#lists.isEmpty(groups)}" class="muted" style="text-align:center; padding:24px;">No staff found in this department.</p>
+  <div th:if="${#lists.isEmpty(groups)}" class="muted" style="text-align:center; padding:24px; border:1px dashed var(--border); border-radius:12px;">
+    <b style="color:var(--text-main);">Nothing pending HoD approval.</b><br>
+    Each department's HoD approves their own department's practical ratings. None are waiting in
+    <span th:text="${selectedDept != null and !selectedDept.isBlank() ? selectedDept : 'your department'}">your department</span>.
+    <div style="margin-top:10px;"><a th:href="@{/dashboards/department}" class="btn btn-outline btn-sm">See departments</a></div>
+  </div>
+  <div class="page-foot-nav">
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+  </div>
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>

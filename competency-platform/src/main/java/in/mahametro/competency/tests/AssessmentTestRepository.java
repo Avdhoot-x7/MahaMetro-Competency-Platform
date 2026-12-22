@@ -17,4 +17,6 @@ public interface AssessmentTestRepository extends JpaRepository<AssessmentTest, 
     Page<AssessmentTest> findByStatus(String status, Pageable pageable);
 
     long countByStatus(String status);
+
+    List<AssessmentTest> findByRetestOfTestId(Long retestOfTestId);
 }

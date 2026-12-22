@@ -22,7 +22,7 @@
         <p>Click a competency to open its sub-competencies, then a sub-competency to see its questions. Click any question to open it.</p>
       </div>
       <div class="space-search">
-        <input type="search" id="qxSearch" placeholder="Search inside the open rows…" aria-label="Search inside the open rows" autocomplete="off">
+        <input type="search" id="qxSearch" placeholder="Search questions by code or words…" aria-label="Search the question bank" autocomplete="off">
         <div class="qx-scope" role="radiogroup" aria-label="What to search">
           <button type="button" role="radio" data-scope="competency" aria-checked="false">Competency</button>
           <button type="button" role="radio" data-scope="sub" aria-checked="false">Sub-comp</button>
@@ -41,6 +41,7 @@
     </div>
 
     <nav class="crumbs" id="qxCrumbs" aria-label="Where you are"></nav>
+    <div class="glass qx-results" id="qxResults" hidden></div>
     <div class="glass" id="qxStage"><div class="qx-loading">Loading…</div></div>
   </div>
 

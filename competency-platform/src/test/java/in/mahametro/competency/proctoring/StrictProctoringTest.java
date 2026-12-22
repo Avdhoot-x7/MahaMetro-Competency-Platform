@@ -1,6 +1,7 @@
 package in.mahametro.competency.proctoring;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -130,25 +131,13 @@ class StrictProctoringTest {
     }
 
     @Test
-    void cameraTestRefusesAnswersUntilThePhotoArrives() throws Exception {
+    void oldCameraSwitchNoLongerBlocksAnswers() throws Exception {
+        // The camera was removed from the exam screen: a test saved with the old switch on must still accept
+        // answers straight away (it used to refuse every answer until a photo arrived).
         Employee cand = candidate();
-        AssessmentTest t = officialTest(AssessmentTest.KIND_T1, true); // camera only when the test asks for it
-        assertTrue(t.isCameraMandatory());
+        AssessmentTest t = officialTest(AssessmentTest.KIND_T1, true);
+        assertFalse(t.isCameraMandatory());
         Attempt a = deliveryService.startOrResumeAttempt(t.getId(), cand);
-
-        mockMvc.perform(post("/delivery/attempts/" + a.getId() + "/answer").with(user(cand.getEmpId())).with(csrf())
-                        .param("position", "1").param("selectedOptions", "1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ok").value(false));
-
-        mockMvc.perform(multipart("/delivery/attempts/" + a.getId() + "/snapshot")
-                        .file(new MockMultipartFile("file", "s.jpg", "image/jpeg", JPEG))
-                        .param("purpose", "start")
-                        .with(user(cand.getEmpId())).with(csrf()))
-                .andExpect(status().isOk());
-        Attempt reloaded = attempts.findById(a.getId()).orElseThrow();
-        assertNotNull(reloaded.getStartPhotoMediaId());
-        assertNotNull(reloaded.getLastSnapshotAt());
 
         mockMvc.perform(post("/delivery/attempts/" + a.getId() + "/answer").with(user(cand.getEmpId())).with(csrf())
                         .param("position", "1").param("selectedOptions", "1"))
@@ -208,13 +197,13 @@ class StrictProctoringTest {
     }
 
     @Test
-    void cameraTestWithoutAnyPhotoIsFlagged() {
+    void oldCameraSwitchNoLongerFlagsForMissingPhotos() {
         Employee cand = candidate();
         AssessmentTest t = officialTest(AssessmentTest.KIND_T2, true);
         Attempt a = deliveryService.startOrResumeAttempt(t.getId(), cand);
         Attempt submitted = deliveryService.submitAttempt(a.getId(), cand);
-        assertEquals(Attempt.STATUS_FLAGGED, submitted.getStatus());
-        assertTrue(submitted.getFlagReason().contains("No opening camera photo"), submitted.getFlagReason());
+        assertNotEquals(Attempt.STATUS_FLAGGED, submitted.getStatus(),
+                "no camera means no camera flag: " + submitted.getFlagReason());
     }
 
     @Test

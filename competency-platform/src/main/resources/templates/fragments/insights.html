@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Interactive dashboard: readiness donut, group comparison (metric switch, tap to open), happening now, gaps, trend.
+     Data comes as one JSON block; insights.js draws it. Every chart also has written numbers, so colour is never the only cue. -->
+<section th:fragment="insights(json, title)" class="insights" data-insights>
+  <script type="application/json" class="insight-data" th:utext="${json}"></script>
+  <div class="ins-head">
+    <h2 th:text="${title}">Dashboard</h2>
+    <span class="ins-hint">Tap or hover a chart for details</span>
+  </div>
+  <div class="ins-kpis" data-chart="kpis"></div>
+  <div class="ins-grid">
+    <div class="ins-card">
+      <div class="ins-title">Readiness</div>
+      <div data-chart="donut"></div>
+    </div>
+    <div class="ins-card">
+      <div class="ins-title">Happening now</div>
+      <div data-chart="flow"></div>
+    </div>
+    <div class="ins-card ins-wide">
+      <div class="ins-title-row">
+        <div class="ins-title" data-group-title>Groups</div>
+        <div class="ins-tabs" role="tablist" aria-label="Compare by">
+          <button type="button" role="tab" class="on" data-metric="avg" aria-selected="true">Average score</button>
+          <button type="button" role="tab" data-metric="readyPct" aria-selected="false">% ready</button>
+          <button type="button" role="tab" data-metric="gates" aria-selected="false">Safety gates</button>
+          <button type="button" role="tab" data-metric="total" aria-selected="false">People</button>
+        </div>
+      </div>
+      <div data-chart="groups"></div>
+    </div>
+    <div class="ins-card">
+      <div class="ins-title">Most common gaps</div>
+      <div data-chart="gaps"></div>
+    </div>
+    <div class="ins-card">
+      <div class="ins-title">Average score by month</div>
+      <div data-chart="trend"></div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

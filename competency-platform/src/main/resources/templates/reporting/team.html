@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Supervisor Team Dashboard - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
   <style>
     .supervisor-hero {
       background: #0f2c59;
@@ -107,7 +108,7 @@
   </div>
 
   <!-- Metric Scorecard Tiles -->
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px;">
+  <div class="kpi-2up" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 12px; margin-bottom: 24px;">
     <div class="card" style="margin:0; border-top:4px solid var(--primary); padding:18px; text-align:center;">
       <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Team Size</div>
       <div style="font-size: 28px; font-weight: 800; color: var(--primary);" th:text="${summary.totalPeople}">0</div>
@@ -229,6 +230,7 @@
             <th data-sort-col="5" data-sort-num="true" style="cursor:pointer;" title="Click to sort">Overall Score % ⬍</th>
             <th data-sort-col="6" data-sort-num="true" style="cursor:pointer;" title="Click to sort">Gaps ⬍</th>
             <th>Safety Gates</th>
+            <th>Status</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -263,14 +265,18 @@
               <span th:if="${r.safetyGates > 0}" class="badge red" th:text="${r.safetyGates}">0</span>
               <span th:if="${r.safetyGates == 0}" style="color:var(--text-muted);">0</span>
             </td>
-            <td style="white-space:nowrap;">
+            <td th:with="w=${watchById[r.id]}">
+              <span th:if="${w != null}" class="badge" th:classappend="${w.statusTone()}" th:text="${w.status}">Under IDP</span>
+            </td>
+            <td style="white-space:nowrap;" th:with="w=${watchById[r.id]}">
               <a th:href="@{/results/{id}(id=${r.id})}" class="btn btn-outline btn-sm" style="padding:3px 9px; font-size:12px;">Profile</a>
-              <a th:href="@{/team/rate/{id}(id=${r.id})}" class="btn btn-primary btn-sm" style="padding:3px 9px; font-size:12px;">Rate Practical</a>
+              <a th:if="${w == null or w.canRate()}" th:href="@{/team/rate/{id}(id=${r.id})}" class="btn btn-primary btn-sm" style="padding:3px 9px; font-size:12px;">Rate Practical</a>
+              <span th:unless="${w == null or w.canRate()}" class="btn btn-sm btn-disabled" style="padding:3px 9px; font-size:12px;" title="No test taken yet">Rate Practical</span>
               <a th:href="@{/results/{id}(id=${r.id})} + '#idp-section'" class="btn btn-outline btn-sm" style="padding:3px 9px; font-size:12px;">IDP</a>
             </td>
           </tr>
           <tr th:if="${staffRows == null or staffRows.isEmpty()}">
-            <td colspan="9" style="text-align: center; color: #777; padding: 28px;">
+            <td colspan="10" style="text-align: center; color: #777; padding: 28px;">
               No direct reports found assigned to your supervisor account.
             </td>
           </tr>
@@ -278,9 +284,33 @@
       </table>
     </div>
   </div>
+  <!-- Rate practical: each rating is due 7 days after the person's latest test -->
+  <section class="rate-list" id="ratePractical" style="margin-top:28px;" th:if="${canRateTeam}">
+    <h2 style="font-size:19px; margin:0 0 4px;">Rate practical</h2>
+    <p class="muted" style="margin:0 0 12px; font-size:13px;">Rate each person within 7 days of their latest test. People who have not taken a test yet cannot be rated.
+      Ratings go to your HoD as <b>pending HoD approval</b>.</p>
+    <div class="rl-row" th:each="w : ${rateList}"
+         th:classappend="${w.rateOverdue() ? 'late' : ''} + ' ' + ${!w.canRate() ? 'untested' : ''}">
+      <span><b th:text="${w.employee.nameEn}">Name</b><small class="muted block" th:text="${w.employee.designation}"></small></span>
+      <span class="muted" style="font-size:13px;" th:text="${w.lastTestAt != null ? 'Test ' + #temporals.format(w.lastTestAt, 'dd MMM') : 'No test yet'}">Test 12 Dec</span>
+      <span><span class="due-tag" th:classappend="${w.rateOverdue() ? 'late' : (w.needsRating() ? '' : 'ok')}"
+                  th:text="${w.needsRating() ? w.rateDueLabel() : (w.canRate() ? 'Rated' : 'Cannot rate yet')}">5 days left</span></span>
+      <span>
+        <a th:if="${w.canRate()}" th:href="@{/team/rate/{id}(id=${w.employee.id})}" class="btn btn-sm"
+           th:classappend="${w.needsRating() ? 'btn-primary' : 'btn-outline'}" th:text="${w.needsRating() ? 'Rate now' : 'Rate again'}">Rate now</a>
+        <span th:unless="${w.canRate()}" class="btn btn-sm btn-disabled" aria-disabled="true" title="No test taken yet">Rate practical</span>
+      </span>
+    </div>
+    <p th:if="${#lists.isEmpty(rateList)}" class="empty-note">No one reports to you yet.</p>
+  </section>
+
+  <div class="page-foot-nav">
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+  </div>
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
 <script th:src="@{/js/dashboards.js}" defer></script>
+<script th:src="@{/js/employee.js}" defer></script>
 </body>
 </html>

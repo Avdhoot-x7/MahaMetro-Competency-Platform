@@ -161,6 +161,48 @@ public class QuestionExplorerController {
         return out;
     }
 
+    /**
+     * Searches the whole bank by code, English or Marathi wording, competency or sub-competency code.
+     * Sealed exam questions match on their code only (their wording stays hidden from all but the super admin).
+     */
+    @GetMapping("/api/search")
+    @ResponseBody
+    @Transactional(readOnly = true)
+    public Map<String, Object> search(@RequestParam(defaultValue = "") String q, Principal principal) {
+        Employee me = currentUser.requireAny(principal, VIEW);
+        boolean superAdmin = access.isSuperAdmin(me.getId());
+        String term = q == null ? "" : q.trim();
+        Map<String, Object> out = new HashMap<>();
+        if (term.length() < 2) {
+            out.put("items", List.of());
+            out.put("total", 0);
+            return out;
+        }
+        if (term.length() > 100) term = term.substring(0, 100);
+        // Question wording is encrypted at rest, so it cannot be matched in SQL: the bank is read through JPA
+        // (which decrypts it) and matched here. Newest first, at most 50 results.
+        String needle = term.toLowerCase(java.util.Locale.ROOT);
+        List<Map<String, Object>> items = new ArrayList<>();
+        List<Question> all = questions.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"));
+        for (Question x : all) {
+            if (!superAdmin && Question.RETIRED.equals(x.getStatus())) continue;
+            String codes = ((x.getCode() == null ? "" : x.getCode()) + " " + (x.getCompetencyCode() == null ? "" : x.getCompetencyCode()) + " "
+                    + (x.getSubCompetencyCode() == null ? "" : x.getSubCompetencyCode())).toLowerCase(java.util.Locale.ROOT);
+            boolean hit = codes.contains(needle);
+            if (!hit && (superAdmin || !QuestionSeal.sealed(x))) {
+                String words = ((x.getStemEn() == null ? "" : x.getStemEn()) + " " + (x.getStemMr() == null ? "" : x.getStemMr()))
+                        .toLowerCase(java.util.Locale.ROOT);
+                hit = words.contains(needle);
+            }
+            if (!hit) continue;
+            items.add(summary(x, superAdmin));
+            if (items.size() >= 50) break;
+        }
+        out.put("items", items);
+        out.put("total", items.size());
+        return out;
+    }
+
     /** Everything about one question for the pop-up. */
     @GetMapping("/api/question/{id:\\d+}")
     @ResponseBody

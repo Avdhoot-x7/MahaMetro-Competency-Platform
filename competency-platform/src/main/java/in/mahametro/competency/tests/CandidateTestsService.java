@@ -23,9 +23,11 @@ public class CandidateTestsService {
 
     /** A test as the employee sees it. deadlineMillis drives the live countdown (null = no closing date). */
     public record TestCard(AssessmentTest test, String state, long attemptsUsed, Long attemptId,
-                           BigDecimal percent, Long deadlineMillis, boolean isNew) {
+                           BigDecimal percent, Long deadlineMillis, boolean isNew, String lock) {
         public boolean isTodo() { return "TODO".equals(state) || "IN_PROGRESS".equals(state); }
-        public boolean canStart() { return isTodo() && (test.getMaxAttempts() <= 0 || attemptsUsed < test.getMaxAttempts() || "IN_PROGRESS".equals(state)); }
+        /** A retest stays locked until the person's IDP training is at 100% (lock says why). */
+        public boolean locked() { return lock != null && !"IN_PROGRESS".equals(state); }
+        public boolean canStart() { return isTodo() && !locked() && (test.getMaxAttempts() <= 0 || attemptsUsed < test.getMaxAttempts() || "IN_PROGRESS".equals(state)); }
 
         /** Hours until the test closes, or -1 when it has no closing date. */
         public long hoursLeft() {
@@ -53,6 +55,13 @@ public class CandidateTestsService {
 
     private final TestService testService;
     private final AttemptRepository attempts;
+
+    private in.mahametro.competency.development.LeaderWorkService retestGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRetestGate(@org.springframework.context.annotation.Lazy in.mahametro.competency.development.LeaderWorkService retestGate) {
+        this.retestGate = retestGate;
+    }
 
     public CandidateTestsService(TestService testService, AttemptRepository attempts) {
         this.testService = testService;
@@ -84,7 +93,8 @@ public class CandidateTestsService {
             Long deadline = t.getEndAt() == null ? null
                     : t.getEndAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
             out.add(new TestCard(t, state, used, latest != null ? latest.getId() : null,
-                    latest != null ? latest.getPercent() : null, deadline, isNew));
+                    latest != null ? latest.getPercent() : null, deadline, isNew,
+                    "DONE".equals(state) || retestGate == null ? null : retestGate.retestLock(me, t)));
         }
         out.sort(Comparator.comparing((TestCard c) -> c.deadlineMillis() == null ? Long.MAX_VALUE : c.deadlineMillis())
                 .thenComparing(c -> c.test().getDisplayTitleEn(), String.CASE_INSENSITIVE_ORDER));

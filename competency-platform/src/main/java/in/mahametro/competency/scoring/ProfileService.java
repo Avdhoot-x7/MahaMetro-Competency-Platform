@@ -27,13 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProfileService {
 
-    /** Share of each measurement method in the composite score, by job group. */
-    private static final Map<String, Map<String, Integer>> WEIGHTS = Map.of(
-            "OPS", Map.of("knowledge", 35, "sjt", 20, "practical", 35, "rating", 10),
-            "MNT", Map.of("knowledge", 40, "sjt", 15, "practical", 35, "rating", 10),
-            "PJS", Map.of("knowledge", 45, "sjt", 30, "practical", 10, "rating", 15),
-            "NT", Map.of("knowledge", 45, "sjt", 30, "practical", 10, "rating", 15),
-            "BEHAVIOURAL", Map.of("knowledge", 0, "sjt", 60, "practical", 0, "rating", 40));
 
     private static final List<String> CYCLE_ORDER = List.of("T0", "T1", "T2", "T3", "EVENT");
     private static final List<String> CATEGORY_ORDER =
@@ -91,6 +84,10 @@ public class ProfileService {
             ids.add(e.getId());
         }
         for (CompetencyScore s : scores.findByEmployeeIdInOrderByIdAsc(ids)) {
+            // Not counted yet: test results while the test window is open, practical ratings awaiting HoD approval.
+            if (CompetencyScore.MOD_PENDING.equalsIgnoreCase(s.getModerationStatus())) {
+                continue;
+            }
             measured.computeIfAbsent(s.getEmployeeId(), k -> new HashMap<>())
                     .computeIfAbsent(s.getCompetencyCode(), k -> new HashMap<>())
                     .computeIfAbsent(s.getCycle(), k -> new HashMap<>())
@@ -103,7 +100,6 @@ public class ProfileService {
             if (family != null) {
                 List<RoleProfile> needs = profileByFamily.computeIfAbsent(family, roleProfiles::findByRoleFamilyCode);
                 Grade grade = e.getGradeCode() == null ? null : gradeByCode.get(e.getGradeCode());
-                String group = groupByFamily.getOrDefault(family, "NT");
                 Map<String, Map<String, Map<String, Double>>> mine = measured.getOrDefault(e.getId(), Map.of());
                 for (RoleProfile need : needs) {
                     Competency c = competencyByCode.get(need.getCompetencyCode());
@@ -111,9 +107,7 @@ public class ProfileService {
                         continue;
                     }
                     int required = LevelRules.requiredLevel(need.getBaseLevel(), grade, c.getCategory());
-                    Map<String, Integer> weights = Competency.BEHAVIOURAL.equals(c.getCategory())
-                            ? WEIGHTS.get("BEHAVIOURAL") : WEIGHTS.getOrDefault(group, WEIGHTS.get("NT"));
-                    Double score = latestComposite(mine.get(c.getCode()), weights);
+                    Double score = latestComposite(mine.get(c.getCode()), e.effectiveExternalRating());
                     rows.add(new ProfileRow(c.getCode(), c.getNameEn(), c.getCategory(), c.isSafetyCritical(),
                             required, score, LevelRules.levelFor(score, cuts)));
                 }
@@ -126,7 +120,7 @@ public class ProfileService {
     }
 
     /** Composite score of the most recent cycle that has any measurement, or null if there is none. */
-    private static Double latestComposite(Map<String, Map<String, Double>> byCycle, Map<String, Integer> weights) {
+    private static Double latestComposite(Map<String, Map<String, Double>> byCycle, double externalRating) {
         if (byCycle == null || byCycle.isEmpty()) {
             return null;
         }
@@ -136,71 +130,56 @@ public class ProfileService {
                 latest = cycle;
             }
         }
-        return composite(byCycle.get(latest), weights);
+        return composite(byCycle.get(latest), externalRating);
     }
 
-    /** Weighted average of measured methods with a strict 40% ceiling on supervisor ratings. */
-    static Double composite(Map<String, Double> byMethod, Map<String, Integer> weights) {
+    /** Share of the test mark, the supervisor's practical rating and the outside-platform practical rating. */
+    static final double TEST_SHARE = 0.60;
+    static final double SUPERVISOR_SHARE = 0.20;
+    static final double OUTSIDE_SHARE = 0.20;
+
+    /**
+     * Competency score (internal rule, shown only to supervisors as a note on the rating page):
+     * test mark x 60% + supervisor practical rating x 20% + outside-platform practical rating x 20%.
+     * <ul>
+     *   <li>Test mark: the average of the test methods measured (knowledge, situational judgement, ...).</li>
+     *   <li>Supervisor rating: the practical score; a shift rating (L1-L5 midpoint) is averaged in when both exist.</li>
+     *   <li>Outside rating: the person's stored value, or full marks until it arrives.</li>
+     *   <li>No test: no score (a rating alone never makes a score).</li>
+     *   <li>Tested but not rated yet: the score is the test mark; the practical part joins once the supervisor rates.</li>
+     * </ul>
+     */
+    static Double composite(Map<String, Double> byMethod, double externalRating) {
         if (byMethod == null || byMethod.isEmpty()) {
             return null;
         }
-        boolean hasRating = byMethod.containsKey("rating");
-        long objectiveCount = byMethod.keySet().stream()
-                .filter(k -> !"rating".equalsIgnoreCase(k))
-                .count();
-        // Framework §2/§6: a supervisor rating alone cannot constitute an assessed competency score
-        if (hasRating && objectiveCount == 0) {
+        double testSum = 0;
+        int testCount = 0;
+        Double practical = null;
+        Double rating = null;
+        for (Map.Entry<String, Double> e : byMethod.entrySet()) {
+            if (e.getValue() == null) continue;
+            String m = e.getKey() == null ? "" : e.getKey().toLowerCase(java.util.Locale.ROOT);
+            if ("practical".equals(m)) practical = e.getValue();
+            else if ("rating".equals(m)) rating = e.getValue();
+            else { testSum += e.getValue(); testCount++; }
+        }
+        if (testCount == 0) {
             return null;
         }
-
-        double objTotal = 0.0;
-        double objWeightSum = 0.0;
-        double ratingVal = byMethod.getOrDefault("rating", 0.0);
-        int ratingWeight = weights != null ? weights.getOrDefault("rating", 0) : 0;
-
-        for (Map.Entry<String, Double> entry : byMethod.entrySet()) {
-            if ("rating".equalsIgnoreCase(entry.getKey())) {
-                continue;
-            }
-            int w = weights != null ? weights.getOrDefault(entry.getKey(), 0) : 0;
-            objTotal += entry.getValue() * w;
-            objWeightSum += w;
+        double test = testSum / testCount;
+        Double supervisor;
+        if (practical != null && rating != null) {
+            supervisor = (practical + rating) / 2.0;
+        } else {
+            supervisor = practical != null ? practical : rating;
         }
-
-        if (!hasRating) {
-            if (objWeightSum == 0) {
-                double meanSum = 0.0;
-                for (double v : byMethod.values()) meanSum += v;
-                return Math.round(10.0 * meanSum / byMethod.size()) / 10.0;
-            }
-            return Math.round(10.0 * objTotal / objWeightSum) / 10.0;
+        if (supervisor == null) {
+            return Math.round(10.0 * test) / 10.0;
         }
-
-        // Objective methods + supervisor rating both present
-        double objAvg;
-        if (objWeightSum == 0) {
-            double meanSum = 0.0;
-            for (Map.Entry<String, Double> entry : byMethod.entrySet()) {
-                if (!"rating".equalsIgnoreCase(entry.getKey())) {
-                    meanSum += entry.getValue();
-                }
-            }
-            objAvg = meanSum / objectiveCount;
-            double combined = objAvg * 0.60 + ratingVal * 0.40;
-            return Math.round(10.0 * combined) / 10.0;
-        }
-
-        double rawTotalWeight = objWeightSum + ratingWeight;
-        double ratingShare = rawTotalWeight > 0 ? (ratingWeight / rawTotalWeight) : 0.0;
-        if (ratingShare > 0.40) {
-            // Cap supervisor rating share at 40% and distribute 60% proportionally across objective methods
-            objAvg = objTotal / objWeightSum;
-            double combined = objAvg * 0.60 + ratingVal * 0.40;
-            return Math.round(10.0 * combined) / 10.0;
-        }
-
-        double total = objTotal + ratingVal * ratingWeight;
-        return Math.round(10.0 * total / rawTotalWeight) / 10.0;
+        double ext = Math.max(0, Math.min(100, externalRating));
+        double total = test * TEST_SHARE + supervisor * SUPERVISOR_SHARE + ext * OUTSIDE_SHARE;
+        return Math.round(10.0 * total) / 10.0;
     }
 
     public int scoreToLevel(double score) {

@@ -65,22 +65,18 @@
       <p style="margin:0; font-size:13.5px; color:var(--text-muted);">
         <span th:text="${employee.designation}">Role</span> &middot;
         Score Index: <b style="color:#0f172a;" th:text="${plan.competencyIndex} + '%'">72%</b> &middot;
-        Status: <b style="color:#0f172a;" th:text="${plan.status == 'confirmed' ? 'Approved' : 'Active Study Plan'}">Active</b>
+        Status: <b style="color:#0f172a;" >Active</b>
       </p>
     </div>
 
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <a th:href="@{/plans}" class="btn btn-outline btn-sm">&larr; Back to Topic Selector</a>
+      <a th:href="${isCandidateSelfView ? '/plans?view=mine' : '/plans?view=team'}" class="btn btn-outline btn-sm" th:text="${isCandidateSelfView ? '← Back to my IDP' : '← Back to team plans'}">&larr; Back</a>
       <a th:if="${!#strings.isEmpty(focusComp)}" th:href="@{/plans/{id}(id=${plan.id})}" class="btn btn-outline btn-sm">Show All Topics</a>
       <button type="button" class="btn btn-outline btn-sm" data-expand-all-wrong="true">Expand All Wrong Questions</button>
     </div>
   </div>
 
   <div th:if="${msg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${msg}">Updated</div>
-
-  <div th:if="${plan.status == 'confirmed'}" style="background:#f0fdf4; border:1px solid #86efac; padding:10px 14px; border-radius:var(--radius-md); margin:14px 0; font-size:13px; color:#166534;">
-    Confirmed by <b th:text="${plan.confirmedBy}">SUP</b> on <span th:text="${#temporals.format(plan.confirmedAt, 'yyyy-MM-dd HH:mm')}">Date</span>.
-  </div>
 
   <p th:if="${#lists.isEmpty(items)}" style="margin-top:20px; color:#059669; font-weight:600;">No gaps found in this plan.</p>
 
@@ -279,15 +275,6 @@
     </div>
   </div>
 
-  <!-- Supervisor / HoD Plan Confirm Form -->
-  <div th:if="${canConfirm}" style="margin-top:24px; padding:18px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:var(--radius-md);">
-    <h3 style="margin:0 0 8px; color:var(--primary);">Approve &amp; Confirm Development Plan</h3>
-    <form th:action="@{/plans/{id}/confirm(id=${plan.id})}" method="post">
-      <label for="confirmNote" style="margin-top:0;">Confirmation Note (Optional)</label>
-      <input type="text" id="confirmNote" name="note" placeholder="Training nomination batch or mentoring schedule">
-      <button type="submit" class="btn btn-primary" style="margin-top:8px;">Confirm Plan</button>
-    </form>
-  </div>
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>

@@ -5,6 +5,30 @@
      Tap a row to see both levels and start practising. Green tick = practised with 60% or more. -->
 <div th:fragment="drillRows(rows, sections)" class="prac-stack">
   <th:block th:with="mine=${rows.?[forMyRole]}, others=${rows.?[!forMyRole]}">
+    <!-- Small "choose what to practise" list, closed until tapped -->
+    <details class="choose-drop" th:if="${!#lists.isEmpty(rows) or !#lists.isEmpty(sections)}">
+      <summary><span>Choose what to practise</span><span class="choose-caret" aria-hidden="true">&#9662;</span></summary>
+      <div class="choose-list" role="list">
+        <div class="choose-group" th:if="${!#lists.isEmpty(mine)}">For my role</div>
+        <a th:each="r : ${mine}" role="listitem" class="choose-item" th:classappend="${'st-' + r.state()}"
+           th:href="@{/practice/start(topic=${'comp:' + r.competencyCode}, limit=50)}">
+          <i aria-hidden="true"></i><span th:text="${r.name}">Topic</span><small th:if="${r.practised()}">&#10003;</small>
+        </a>
+        <div class="choose-group" th:if="${!#lists.isEmpty(others)}">Other competencies</div>
+        <a th:each="r : ${others}" role="listitem" class="choose-item" th:classappend="${'st-' + r.state()}"
+           th:href="@{/practice/start(topic=${'comp:' + r.competencyCode}, limit=50)}">
+          <i aria-hidden="true"></i><span th:text="${r.name}">Topic</span><small th:if="${r.practised()}">&#10003;</small>
+        </a>
+        <th:block th:if="${sections != null and !#lists.isEmpty(sections)}">
+          <div class="choose-group">General topics</div>
+          <a th:each="sec : ${sections}" th:if="${sec.availableQuestions > 0}" role="listitem" class="choose-item st-untested"
+             th:href="@{/practice/start(topic=${sec.key}, limit=50)}">
+            <i aria-hidden="true"></i><span th:text="${sec.titleEn}">Section</span>
+          </a>
+        </th:block>
+      </div>
+    </details>
+
     <div class="prac-legend" th:if="${!#lists.isEmpty(rows)}">
       <span><i class="lg-below"></i>Below required</span>
       <span><i class="lg-untested"></i>Not tested yet</span>

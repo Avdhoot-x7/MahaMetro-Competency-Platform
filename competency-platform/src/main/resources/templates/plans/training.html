@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Training - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('plans')}"></header>
+
+<main class="card wide emp-page train-page">
+  <div class="page-head spread">
+    <div>
+      <h1 th:text="${topicName}">Topic</h1>
+      <p class="page-sub">Training for this topic. Do every part that is available.</p>
+    </div>
+    <a th:href="@{/plans(view='mine')}" class="btn btn-outline btn-sm">&larr; Back to IDP</a>
+  </div>
+
+  <!-- Training score: average of the parts that are available -->
+  <div class="train-score" th:if="${progress != null}">
+    <div class="ts-num">
+      <b th:text="${progress.score == null ? '-' : progress.score + '%'}">0%</b>
+      <span>Training score</span>
+    </div>
+    <div class="ts-bar"><i th:style="${'width:' + (progress.score == null ? 0 : progress.score) + '%'}"></i></div>
+    <span class="ts-tag done" th:if="${progress.done}">Training done</span>
+    <span class="ts-tag" th:if="${!progress.done and progress.practiceDone}">Practice done</span>
+  </div>
+
+  <div class="train-grid">
+    <!-- 1. Files -->
+    <section class="train-card" th:classappend="${#lists.isEmpty(files) ? 'na' : ''}">
+      <div class="tc-head"><span class="tc-num">1</span><b>Study files</b>
+        <span class="tc-count" th:if="${progress != null and progress.files.available}"
+              th:text="${progress.files.done + ' of ' + progress.files.total + ' downloaded'}">0 of 2</span></div>
+      <ul class="tc-list" th:if="${!#lists.isEmpty(files)}">
+        <li th:each="f : ${files}">
+          <span class="tc-title" th:text="${f.title}">File</span>
+          <small th:if="${!#strings.isEmpty(f.guidanceText)}" th:text="${f.guidanceText}">note</small>
+          <a class="btn btn-primary btn-sm" th:href="@{/plans/training/{c}/file/{id}(c=${code}, id=${f.id})}">Download</a>
+        </li>
+      </ul>
+      <div class="tc-empty" th:if="${#lists.isEmpty(files)}">
+        <button type="button" class="btn btn-sm btn-na" disabled>Download</button>
+        <span>Not available</span>
+      </div>
+    </section>
+
+    <!-- 2. Links -->
+    <section class="train-card" th:classappend="${#lists.isEmpty(links) ? 'na' : ''}">
+      <div class="tc-head"><span class="tc-num">2</span><b>Links</b>
+        <span class="tc-count" th:if="${progress != null and progress.links.available}"
+              th:text="${progress.links.done + ' of ' + progress.links.total + ' opened'}">0 of 1</span></div>
+      <ul class="tc-list" th:if="${!#lists.isEmpty(links)}">
+        <li th:each="l : ${links}">
+          <span class="tc-title" th:text="${l.title}">Link</span>
+          <small th:if="${!#strings.isEmpty(l.guidanceText)}" th:text="${l.guidanceText}">note</small>
+          <a class="btn btn-primary btn-sm" target="_blank" rel="noopener noreferrer"
+             th:href="@{/plans/training/{c}/link/{id}(c=${code}, id=${l.id})}">Open link &nearr;</a>
+        </li>
+      </ul>
+      <div class="tc-empty" th:if="${#lists.isEmpty(links)}">
+        <button type="button" class="btn btn-sm btn-na" disabled>Open link</button>
+        <span>Not available</span>
+      </div>
+    </section>
+
+    <!-- 3. Practice test -->
+    <section class="train-card" th:classappend="${progress == null or !progress.practice.available ? 'na' : ''}">
+      <div class="tc-head"><span class="tc-num">3</span><b>Practice test</b>
+        <span class="tc-count" th:if="${progress != null and progress.practiceDone}"
+              th:text="${'Best ' + progress.practice.pct + '%'}">Best 60%</span></div>
+      <th:block th:if="${progress != null and progress.practice.available}">
+        <p class="tc-note">Questions on this topic, with answers and explanations at the end. Practice done on the Practice page counts too.</p>
+        <a class="btn btn-primary btn-sm" th:href="@{/practice/start(topic=${'comp:' + code}, limit=50)}"
+           th:text="${progress.practiceDone ? 'Practise again' : 'Start practice test'}">Start practice test</a>
+      </th:block>
+      <div class="tc-empty" th:if="${progress == null or !progress.practice.available}">
+        <button type="button" class="btn btn-sm btn-na" disabled>Start practice test</button>
+        <span>Not available</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="page-foot-nav">
+    <a th:href="@{/plans(view='mine')}" class="btn btn-outline btn-sm">&larr; Back to IDP</a>
+    <a th:href="@{/}" class="btn btn-outline btn-sm">Home</a>
+  </div>
+</main>
+</body>
+</html>

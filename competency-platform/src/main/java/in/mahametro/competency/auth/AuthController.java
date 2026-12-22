@@ -176,6 +176,68 @@ public class AuthController {
         this.demoDataEnabled = demoDataEnabled;
     }
 
+    private in.mahametro.competency.development.LeaderWorkService leaderWork;
+    private in.mahametro.competency.development.InsightsService insights;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setInsights(in.mahametro.competency.development.InsightsService insights) {
+        this.insights = insights;
+    }
+
+    /** JSON for the interactive dashboard; "{}"-safe when the service is missing or fails. */
+    private String insightJson(java.util.function.Supplier<String> s) {
+        if (insights == null) return null;
+        try {
+            return s.get();
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setLeaderWork(in.mahametro.competency.development.LeaderWorkService leaderWork) {
+        this.leaderWork = leaderWork;
+    }
+
+    /** Bot lines and (for a supervisor) the team watch rows. */
+    @SuppressWarnings("unchecked")
+    private void addLeaderWork(Employee me, Model model, boolean withTeam, boolean approver, String deptFilter) {
+        if (leaderWork == null) {
+            model.addAttribute("botTasks", List.of());
+            return;
+        }
+        List<in.mahametro.competency.development.LeaderWorkService.MemberWatch> team =
+                withTeam ? leaderWork.team(me) : List.of();
+        List<in.mahametro.competency.development.LeaderWorkService.RaterGroup> approvals =
+                approver ? leaderWork.approvals(me, deptFilter) : null;
+        int waiting = model.getAttribute("pendingOfficialCount") instanceof Integer n ? n : 0;
+        java.time.LocalDateTime testsDue = null;
+        Object cards = model.getAttribute("testCards");
+        if (cards instanceof List<?> list) {
+            for (Object o : list) {
+                if (o instanceof in.mahametro.competency.tests.CandidateTestsService.TestCard c
+                        && c.isTodo() && c.deadlineMillis() != null) {
+                    java.time.LocalDateTime d = java.time.LocalDateTime.ofInstant(
+                            java.time.Instant.ofEpochMilli(c.deadlineMillis()), java.time.ZoneId.systemDefault());
+                    if (testsDue == null || d.isBefore(testsDue)) testsDue = d;
+                }
+            }
+        }
+        int[] myTraining = me.isAssessee() ? leaderWork.training(me) : null;
+        model.addAttribute("teamWatch", team);
+        model.addAttribute("behindGoal", team.stream().filter(
+                in.mahametro.competency.development.LeaderWorkService.MemberWatch::behindGoal).toList());
+        model.addAttribute("teamTestsGiven", team.stream().mapToInt(
+                in.mahametro.competency.development.LeaderWorkService.MemberWatch::testsGiven).sum());
+        model.addAttribute("teamTestsAvailable", team.stream().mapToInt(
+                in.mahametro.competency.development.LeaderWorkService.MemberWatch::testsAvailable).sum());
+        model.addAttribute("toRateCount", team.stream().filter(
+                in.mahametro.competency.development.LeaderWorkService.MemberWatch::needsRating).count());
+        model.addAttribute("approvalCount", approvals == null ? 0
+                : approvals.stream().mapToInt(g -> g.items().size()).sum());
+        model.addAttribute("botTasks", leaderWork.botTasks(me.isAssessee(), waiting, testsDue, team, approvals, myTraining));
+    }
+
     private in.mahametro.competency.employees.DepartmentDirectory departmentDirectory;
     private in.mahametro.competency.access.OtpService otpService;
 
@@ -222,6 +284,14 @@ public class AuthController {
             model.addAttribute("assesseeCount", employees.countByActiveTrueAndAssesseeTrue());
             model.addAttribute("inactiveOrLocked", employees.countInactiveOrLocked());
             model.addAttribute("pendingRequests", accessRequestRepository.countByStatus(AccessRequest.STATUS_PENDING));
+            // Global executives (the "spaceship" on admin home) and departments (its planets)
+            List<Employee> globalExecs = employeeRoleRepository.findByRoleCode("global_executive").stream()
+                    .map(r -> employees.findById(r.getEmployeeId()).orElse(null))
+                    .filter(java.util.Objects::nonNull).distinct()
+                    .sorted(java.util.Comparator.comparing(Employee::getNameEn, String.CASE_INSENSITIVE_ORDER)).toList();
+            model.addAttribute("globalExecs", globalExecs);
+            model.addAttribute("planetDepts", employees.findDistinctAssesseeDepartments().stream()
+                    .filter(d -> d != null && !d.isBlank()).limit(6).toList());
             model.addAttribute("flaggedAttempts", attemptRepository.countByStatus(Attempt.STATUS_FLAGGED));
             model.addAttribute("inProgressAttempts", attemptRepository.countByStatus(Attempt.STATUS_IN_PROGRESS));
             model.addAttribute("approvedQuestions", questionRepository.countByStatus(Question.APPROVED));
@@ -231,6 +301,20 @@ public class AuthController {
             model.addAttribute("pendingReqList", accessRequestRepository.findByStatusOrderByCreatedAtDesc(AccessRequest.STATUS_PENDING)
                     .stream().limit(5).toList());
             return "workspace/admin_home";
+        }
+
+        // 2A. Global Executive: every department's dashboards; their team is all HoDs. More than one may exist.
+        boolean isGlobalExec = employeeRoleRepository.findByEmployeeId(me.getId()).stream()
+                .anyMatch(r -> "global_executive".equalsIgnoreCase(r.getRoleCode()));
+        if (isGlobalExec && !me.isAssessee()) {
+            in.mahametro.competency.reporting.DashboardSummary orgSummary = reportingService.getOrgDashboard();
+            model.addAttribute("orgSummary", orgSummary);
+            model.addAttribute("insightJson", insightJson(() -> insights.organisation()));
+            model.addAttribute("hods", insights == null ? List.of() : insights.hods());
+            model.addAttribute("highlights", in.mahametro.competency.reporting.ChartModels.highlights("the organisation", orgSummary,
+                    in.mahametro.competency.reporting.ChartModels.trend(
+                            snapshotService == null ? List.of() : snapshotService.trendForOrganisation(12)), List.of()));
+            return "workspace/global_home";
         }
 
         // 2. Non-Assessee Corporate Executive or Assessment Cell Officer
@@ -259,6 +343,7 @@ public class AuthController {
             addLeadershipCharts(model, "the organisation", orgSummary,
                     snapshotService == null ? List.of() : snapshotService.trendForOrganisation(12), attention);
             model.addAttribute("myTeam", myTeamService == null ? List.of() : myTeamService.directReports(me, true));
+            model.addAttribute("insightJson", insightJson(() -> insights.organisation()));
             return "workspace/executive_home";
         }
 
@@ -352,6 +437,8 @@ public class AuthController {
             model.addAttribute("lowStaff", reportingService.getDepartmentStaffRows(dept, fAsc).stream().limit(5).toList());
             model.addAttribute("isAssessee", me.isAssessee());
             model.addAttribute("myTeam", myTeamService == null ? List.of() : myTeamService.directReports(me, false));
+            addLeaderWork(me, model, false, true, "");
+            model.addAttribute("insightJson", insightJson(() -> insights.department(dept)));
             addLeadershipCharts(model, dept.isEmpty() ? "your department" : dept, deptSummary,
                     snapshotService == null ? List.of() : snapshotService.trendForDepartment(dept, 12),
                     reportingService.getDepartmentStaffRows(dept, fAsc).stream().limit(1).toList());
@@ -367,6 +454,8 @@ public class AuthController {
             model.addAttribute("supervisorSummary", supSummary);
             model.addAttribute("teamRows", teamRows);
             model.addAttribute("isAssessee", me.isAssessee());
+            addLeaderWork(me, model, true, false, "");
+            model.addAttribute("insightJson", insightJson(() -> insights.team(me)));
             addLeadershipCharts(model, "your team", supSummary,
                     snapshotService == null ? List.of() : snapshotService.trendForReportingOfficer(me.getEmpId(), 12), teamRows);
             return "workspace/supervisor_home";

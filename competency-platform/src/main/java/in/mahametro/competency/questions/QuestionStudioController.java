@@ -567,6 +567,10 @@ public class QuestionStudioController {
             @RequestParam(value = "extraPrompt", defaultValue = "") String extraPrompt,
             @RequestParam(value = "refinementFeedback", defaultValue = "") String refinementFeedback,
             @RequestParam(value = "includeWeaknessLoop", defaultValue = "false") boolean includeWeaknessLoop,
+            @RequestParam(value = "useMix", defaultValue = "false") boolean useMix,
+            @RequestParam(value = "mixEasy", defaultValue = "20") int mixEasy,
+            @RequestParam(value = "mixMedium", defaultValue = "50") int mixMedium,
+            @RequestParam(value = "mixHard", defaultValue = "30") int mixHard,
             Principal principal) {
         Employee me = currentUser.requireAny(principal, "question.write", "question.manage", "access.manage");
         if (!rateLimiter.allow("ai-studio:" + me.getEmpId(), 30, 300L)) {
@@ -574,7 +578,7 @@ public class QuestionStudioController {
         }
         AiQuestionGeneratorService.StudioRequest req = buildStudioRequest(
                 me, provider, apiKey, modelName, customEndpoint, department, sectionKey, competencyCode,
-                targetLevel, timeSeconds, qtype, 2, confusionLevel, sourceRef, resourceId, referenceText,
+                targetLevel, timeSeconds, qtype, 5, confusionLevel, sourceRef, resourceId, referenceText,
                 scenarioPrompt, extraPrompt, refinementFeedback, includeWeaknessLoop, true, false);
         req.roleFamilies = roleFamilies;
         req.subCompetencyCode = subCompetencyCode.isBlank() ? null : subCompetencyCode.trim();
@@ -584,6 +588,10 @@ public class QuestionStudioController {
         req.subTopicId = req.topicId == null ? null : subTopicId;
         req.marks = marks;
         req.partialCredit = partialCredit;
+        String mixError = applyMix(req, useMix, mixEasy, mixMedium, mixHard);
+        if (mixError != null) {
+            return Map.of("ok", false, "error", mixError);
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         try {
             List<AiQuestionGeneratorService.PreviewDraft> previews = generator.previewQuestions(req);
@@ -635,6 +643,10 @@ public class QuestionStudioController {
             @RequestParam(value = "extraPrompt", defaultValue = "") String extraPrompt,
             @RequestParam(value = "refinementFeedback", defaultValue = "") String refinementFeedback,
             @RequestParam(value = "includeWeaknessLoop", defaultValue = "false") boolean includeWeaknessLoop,
+            @RequestParam(value = "useMix", defaultValue = "false") boolean useMix,
+            @RequestParam(value = "mixEasy", defaultValue = "20") int mixEasy,
+            @RequestParam(value = "mixMedium", defaultValue = "50") int mixMedium,
+            @RequestParam(value = "mixHard", defaultValue = "30") int mixHard,
             @RequestParam(value = "saveAsDraft", defaultValue = "true") boolean saveAsDraft,
             @RequestParam(value = "previewApproved", defaultValue = "false") boolean previewApproved,
             @RequestParam(value = "bypassPreview", defaultValue = "false") boolean bypassPreview,
@@ -674,8 +686,32 @@ public class QuestionStudioController {
         req.subTopicId = req.topicId == null ? null : subTopicId;
         req.marks = marks;
         req.partialCredit = partialCredit;
+        String mixError = applyMix(req, useMix, mixEasy, mixMedium, mixHard);
+        if (mixError == null && (nItems < 1 || nItems > AiQuestionGeneratorService.MAX_BATCH)) {
+            mixError = "Number of questions must be between 1 and " + AiQuestionGeneratorService.MAX_BATCH + ".";
+        }
+        if (mixError != null) {
+            redirect.addFlashAttribute("errorMsg", mixError);
+            return "redirect:" + safeBack + "?sectionKey=" + url(sectionKey) + "&provider=" + url(provider);
+        }
 
         return executeBatchGeneration(req, me, safeBack, redirect);
+    }
+
+    /** Difficulty mix: percentages must be 0-100 and add up to 100. Returns an error, or null. */
+    static String applyMix(AiQuestionGeneratorService.StudioRequest req, boolean useMix, int easy, int medium, int hard) {
+        req.useMix = useMix;
+        if (!useMix) return null;
+        if (easy < 0 || medium < 0 || hard < 0 || easy > 100 || medium > 100 || hard > 100) {
+            return "Difficulty mix percentages must be between 0 and 100.";
+        }
+        if (easy + medium + hard != 100) {
+            return "Difficulty mix must add up to 100% (now " + (easy + medium + hard) + "%).";
+        }
+        req.mixEasy = easy;
+        req.mixMedium = medium;
+        req.mixHard = hard;
+        return null;
     }
 
     private boolean ensureProgrammerCanEditSection(Employee me, String sectionKey, boolean claimIfFree, RedirectAttributes redirect) {
@@ -930,7 +966,7 @@ public class QuestionStudioController {
         req.targetLevel = Math.max(1, Math.min(5, targetLevel));
         req.timeSeconds = Math.max(20, Math.min(600, timeSeconds));
         req.qtype = qtype;
-        req.nItems = Math.max(1, Math.min(25, nItems));
+        req.nItems = Math.max(1, Math.min(AiQuestionGeneratorService.MAX_BATCH, nItems));
         req.confusionLevel = confusionLevel;
         req.sourceRef = sourceRef;
         req.resourceId = resourceId;

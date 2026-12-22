@@ -69,6 +69,13 @@ public class DeliveryService {
     }
 
 
+    private in.mahametro.competency.development.LeaderWorkService retestGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRetestGate(@org.springframework.context.annotation.Lazy in.mahametro.competency.development.LeaderWorkService retestGate) {
+        this.retestGate = retestGate;
+    }
+
     public DeliveryService(AssessmentTestRepository testRepository, TestService testService,
             AttemptRepository attemptRepository, AttemptItemRepository attemptItemRepository,
             QuestionOptionRepository optionRepository, QuestionRepository questionRepository,
@@ -128,6 +135,13 @@ public class DeliveryService {
 
         if (!testService.isEligible(test, candidate)) {
             throw new IllegalStateException("You are not eligible to take this test.");
+        }
+        if (retestGate != null && attemptRepository.findFirstByTestIdAndEmployeeIdAndStatus(
+                testId, candidate.getId(), Attempt.STATUS_IN_PROGRESS).isEmpty()) {
+            String lock = retestGate.retestLock(candidate, test);
+            if (lock != null) {
+                throw new IllegalStateException(lock);
+            }
         }
 
         if (!test.isPractice() && !in.mahametro.competency.core.NetworkRanges.allows(test.getAllowedNetworks(), clientIp)) {
@@ -504,7 +518,10 @@ public class DeliveryService {
                     measuredScore,
                     "auto_test_" + attemptId
             );
-            cs.setModerationStatus(CompetencyScore.MOD_PENDING);
+            // Results stay hidden from dashboards until the test window closes for everyone; a test with no
+            // closing date (or one already closed) shows at once. ResultReleaseSweeper releases them later.
+            boolean windowOpen = test.getEndAt() != null && java.time.LocalDateTime.now().isBefore(test.getEndAt());
+            cs.setModerationStatus(windowOpen ? CompetencyScore.MOD_PENDING : CompetencyScore.MOD_RELEASED);
             competencyScoreRepository.save(cs);
             if (moderationService != null) {
                 moderationService.evaluateDiscrepancies(candidate.getId(), compCode, test.getKind());

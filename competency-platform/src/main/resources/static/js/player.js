@@ -162,8 +162,9 @@
     }).catch(function () {});
   }
 
+  /* Returns 'saved', 'refused' (server said no: stay on this question) or 'offline' (kept for retry). */
   async function saveAnswerImmediate() {
-    if (submittingOrEnded) return;
+    if (submittingOrEnded) return 'saved';
     var res = gatherResponse();
     var hasAns = Boolean((res.selectedOptions && res.selectedOptions.trim()) || (res.answeredText && res.answeredText.trim()) || hasAudioMedia);
     updateLiveAnsweredCounter(hasAns);
@@ -191,22 +192,30 @@
         var data = await resp.json();
         if (data.redirectUrl) {
           triggerAutoSubmitOverlay('Time Expired', 'Your exam deadline elapsed and responses were submitted.', data.redirectUrl);
-          return;
+          return 'saved';
         }
         if (data.ok === false) {
           if (lbl) lbl.textContent = 'Not saved';
           showToast(data.error || 'Answer not saved.', true);
-          return;
+          return 'refused';
         }
         if (lbl) lbl.textContent = 'Saved';
+        var toast = document.getElementById('statusToast');
+        if (toast) toast.style.display = 'none';
         markOnline();
-      } else {
-        if (lbl) lbl.textContent = 'Save error - retrying';
-        if (resp.status >= 500 || resp.status === 0) markOffline();
+        return 'saved';
       }
+      if (lbl) lbl.textContent = 'Save error - retrying';
+      if (resp.status === 403 || resp.status === 401) {
+        showToast('Your session has ended. Please sign in again; answers saved so far are kept.', true);
+        return 'refused';
+      }
+      markOffline();
+      return 'offline';
     } catch (e) {
       if (lbl) lbl.textContent = 'Offline - your answer will be saved when the connection returns';
       markOffline();
+      return 'offline';
     }
   }
 
@@ -253,7 +262,8 @@
     var targetUrl = '/delivery/attempts/' + cfg.attemptId + '?pos=' + encodeURIComponent(pNum);
     try {
       clearTimeout(saveTimer);
-      await saveAnswerImmediate();
+      var saved = await saveAnswerImmediate();
+      if (saved === 'refused') { navigating = false; return; }   // stay here; the reason is on screen
       await sendBehaviorEvent('item_leave', String(cfg.currentPos), false);
 
       var resp = await fetch(targetUrl, {

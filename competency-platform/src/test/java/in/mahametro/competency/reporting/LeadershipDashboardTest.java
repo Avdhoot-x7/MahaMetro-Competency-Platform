@@ -105,9 +105,10 @@ class LeadershipDashboardTest {
         if (System.getenv("DUMP_HTML") != null) java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv("DUMP_HTML")), html);
         assertTrue(html.contains("In plain words"), "highlights");
         assertTrue(html.contains("3 of 3 people in your team have been assessed"), html.contains("chart-grid") ? "sentence" : "no charts");
-        assertTrue(html.contains("Readiness today"));
-        assertTrue(html.contains("status-seg"));
-        assertTrue(html.contains("trend-line"), "trend chart drawn");
+        // Interactive dashboard (drawn by insights.js from the JSON block)
+        assertTrue(html.contains("data-insights"), "interactive dashboard present");
+        assertTrue(html.contains("\"readiness\":{\"Green\""), "readiness data");
+        assertTrue(html.contains("\"trend\":[{"), "trend data");
         assertTrue(html.contains("up 5 points since"), "trend sentence");
         assertTrue(html.contains("Lowest score: Member 2"));
         assertFalse(html.contains("Exception"));

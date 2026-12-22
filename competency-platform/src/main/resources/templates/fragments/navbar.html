@@ -10,7 +10,7 @@
         <div class="brand-subtitle">Competency &amp; Evaluation Portal</div>
       </div>
     </a>
-    <a th:if="${navSafetyAlert == true}" th:href="@{/plans}" class="nav-alert" title="Safety refresher training is due">
+    <a th:if="${navSafetyAlert == true}" th:href="@{/plans(view='mine')}" class="nav-alert" title="Safety refresher training is due">
       <span class="nav-alert-dot" aria-hidden="true"></span><span class="nav-alert-text">Training due</span>
     </a>
     <button type="button" id="navToggleBtn" class="nav-toggle-btn" aria-expanded="false" aria-controls="primaryNavCollapse" aria-label="Toggle navigation menu">
@@ -27,12 +27,11 @@
         <a th:href="@{/practice}" class="top-nav-link" th:classappend="${activeTab == 'practice'} ? ' active' : ''">Practice</a>
         <a th:href="@{/delivery}" class="top-nav-link" th:classappend="${activeTab == 'delivery'} ? ' active' : ''">Assessments</a>
         <a th:href="@{/me}" class="top-nav-link" th:classappend="${activeTab == 'me'} ? ' active' : ''">My Results</a>
-        <a th:href="@{/plans}" class="top-nav-link" th:classappend="${activeTab == 'plans'} ? ' active' : ''">IDP</a>
+        <a th:href="@{/plans(view='mine')}" class="top-nav-link" th:classappend="${activeTab == 'plans'} ? ' active' : ''">IDP</a>
       </th:block>
 
       <!-- Line leadership -->
       <a th:if="${navIsSupervisor == true and navIsOrgExec != true}" th:href="@{/team}" class="top-nav-link" th:classappend="${activeTab == 'team'} ? ' active' : ''">My Team</a>
-      <a th:if="${navIsSupervisor == true and navIsOrgExec != true}" th:href="@{/team/scoring}" class="top-nav-link" th:classappend="${activeTab == 'scoring'} ? ' active' : ''">Score My Team</a>
       <a th:if="${navIsHod == true and navIsOrgExec != true}" th:href="@{/dashboards/department}" class="top-nav-link" th:classappend="${activeTab == 'department'} ? ' active' : ''">Department</a>
 
       <!-- Management & Executive (flat for pure exec, grouped dropdown for Cell/Admin so 1280px stays clean) -->
@@ -101,7 +100,7 @@
       <a th:if="${navIsCell == true}" th:href="@{/profile-scores}" class="top-nav-link" th:classappend="${activeTab == 'profilescores'} ? ' active' : ''">Profile Scores</a>
 
       <!-- Non-Cell HoD / Moderator links remain flat -->
-      <a th:if="${navCanModerate == true and navIsCell != true and navIsSysAdmin != true}" th:href="@{/results-release}" class="top-nav-link" th:classappend="${activeTab == 'moderation'} ? ' active' : ''">Publish Results</a>
+      <a th:if="${navCanModerate == true and navIsCell != true and navIsSysAdmin != true}" th:href="@{/results-release}" class="top-nav-link" th:classappend="${activeTab == 'moderation'} ? ' active' : ''">Approve Ratings</a>
 
       <!-- Grouped Governance & Scoring dropdown for Cell / Admin (keeps 1280px single row) -->
       <div class="nav-dropdown" th:if="${navIsCell == true or navIsSysAdmin == true}">
@@ -115,7 +114,7 @@
           <a th:href="@{/admin/framework/sub-competencies}" class="top-nav-link">Sub-competencies</a>
           <a th:href="@{/admin/framework/role-marking}" class="top-nav-link">Role Marking</a>
           <a th:href="@{/questions/tagging}" class="top-nav-link">Tag Items</a>
-          <a th:if="${navCanModerate == true}" th:href="@{/results-release}" class="top-nav-link" th:classappend="${activeTab == 'moderation'} ? ' active' : ''">Publish Results</a>
+          <a th:if="${navCanModerate == true}" th:href="@{/results-release}" class="top-nav-link" th:classappend="${activeTab == 'moderation'} ? ' active' : ''">Approve Ratings</a>
           <a th:href="@{/admin/interventions}" class="top-nav-link" th:classappend="${activeTab == 'interventions'} ? ' active' : ''">Interventions</a>
           <a th:if="${navIsAuditViewer == true or navIsSysAdmin == true}" th:href="@{/admin/audit}" class="top-nav-link" th:classappend="${activeTab == 'audit'} ? ' active' : ''">Audit Logs</a>
           <a th:if="${navIsProctor == true}" th:href="@{/proctor/flags}" class="top-nav-link" th:classappend="${activeTab == 'proctor'} ? ' active' : ''">Proctoring</a>

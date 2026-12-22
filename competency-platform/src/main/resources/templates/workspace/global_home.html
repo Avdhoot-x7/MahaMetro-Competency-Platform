@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Global Executive - Maha Metro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: navbar('home')}"></header>
+
+<main class="card wide">
+  <section class="lead-hero global">
+    <div>
+      <span class="lead-chip">Global Executive</span>
+      <h1>Welcome, <span th:text="${employee.nameEn}">Executive</span></h1>
+      <p><span th:text="${employee.designation}">Director</span> &middot; every department, every Head of Department</p>
+    </div>
+    <div class="lead-actions">
+      <a href="#hodTeam" class="btn btn-primary btn-sm">My HoDs</a>
+      <a th:href="@{/dashboards/org}" class="btn btn-outline btn-sm">Organisation scorecard</a>
+      <a th:href="@{/results(sort='score_desc')}" class="btn btn-outline btn-sm">All scores</a>
+    </div>
+  </section>
+
+  <div th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
+  <th:block th:if="${insightJson != null}"><section th:replace="~{fragments/insights :: insights(${insightJson}, 'All departments')}"></section></th:block>
+
+  <!-- Their team: every Head of Department -->
+  <section class="hod-team" id="hodTeam">
+    <div class="sec-row">
+      <h2>My team: Heads of Department</h2>
+      <span class="muted-sm" th:text="${hods.size() + ' HoDs'}">4 HoDs</span>
+    </div>
+    <p th:if="${hods.isEmpty()}" class="muted-sm">No Head of Department has been set up yet. The admin can give the HoD role from Staff records.</p>
+    <div class="hod-grid">
+      <article th:each="h : ${hods}" class="hod-card"
+               th:classappend="${h.avg() == null ? 'none' : (h.avg() >= 70 ? 'ok' : (h.avg() >= 55 ? 'mid' : 'bad'))}">
+        <header>
+          <div class="hod-avatar" th:text="${#strings.substring(h.hod().nameEn, 0, 1)}">K</div>
+          <div class="hod-name">
+            <b th:text="${h.hod().nameEn}">Kavita Rao</b>
+            <small th:text="${h.department() + ' · ' + h.hod().empId}">Operations</small>
+          </div>
+          <div class="hod-score">
+            <b th:text="${h.avg() != null ? h.avg() + '%' : '-'}">72%</b>
+            <small>avg score</small>
+          </div>
+        </header>
+        <div class="bar-track"><span class="bar-fill" th:style="${'width:' + (h.avg() != null ? h.avg() : 0) + '%'}"></span></div>
+        <dl class="hod-facts">
+          <div><dt>People</dt><dd th:text="${h.people()}">30</dd></div>
+          <div><dt>Ready</dt><dd th:text="${h.readyPct() + '%'}">40%</dd></div>
+          <div><dt>Safety gates</dt><dd th:text="${h.gates()}" th:classappend="${h.gates() > 0 ? 'c-red' : ''}">0</dd></div>
+          <div><dt>Direct reports</dt><dd th:text="${h.teamSize()}">2</dd></div>
+          <div><dt>Ratings to approve</dt><dd th:text="${h.pendingApprovals()}" th:classappend="${h.pendingApprovals() > 0 ? 'c-amber' : ''}">0</dd></div>
+        </dl>
+        <footer>
+          <a th:href="@{/dashboards/department(dept=${h.department()})}" class="btn btn-primary btn-sm">Open department</a>
+          <a th:href="@{/results/{id}(id=${h.hod().id})}" class="btn btn-outline btn-sm">HoD profile</a>
+        </footer>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/insights.js}" defer></script>
+</body>
+</html>

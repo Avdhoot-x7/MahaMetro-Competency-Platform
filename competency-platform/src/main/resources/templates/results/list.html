@@ -80,7 +80,7 @@
   </div>
 
   <!-- Filter & Sort Form -->
-  <form th:action="@{/results}" method="get" class="row" style="background: #f8fafc; padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 16px; flex-wrap:wrap; gap:10px;">
+  <form th:action="@{/results}" method="get" class="row filter-row" style="background: #f8fafc; padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 16px; flex-wrap:wrap; gap:10px;">
     <input name="q" type="text" th:value="${filter.q}" placeholder="Search ID, name, designation..." style="flex: 2; min-width:160px;">
     <select th:if="${canFilterAllDepts}" name="department" style="flex: 1.5; min-width:140px;">
       <option value="">All Departments</option>
@@ -197,6 +197,9 @@
         Next Page &rarr;
       </a>
     </div>
+  </div>
+  <div class="page-foot-nav">
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
   </div>
 </main>
 

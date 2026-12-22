@@ -41,6 +41,9 @@ public class Employee {
     private String accountCategory = CAT_OPERATIONAL_STAFF;
     @jakarta.persistence.Column(name = "is_assessee")
     private boolean assessee = true;
+    /** Practical rating from another platform, out of 100. Null = not received yet (counted as full marks). */
+    @jakarta.persistence.Column(name = "external_practical_rating")
+    private java.math.BigDecimal externalPracticalRating;
     private LocalDateTime consentAt;
     private LocalDateTime lastLogin;
     private String source = "manual";
@@ -107,6 +110,12 @@ public class Employee {
     public String getAccountCategory() { return accountCategory; }
     public void setAccountCategory(String accountCategory) { this.accountCategory = accountCategory != null ? accountCategory : CAT_OPERATIONAL_STAFF; }
     public boolean isAssessee() { return assessee; }
+    public java.math.BigDecimal getExternalPracticalRating() { return externalPracticalRating; }
+    public void setExternalPracticalRating(java.math.BigDecimal v) { this.externalPracticalRating = v; }
+    /** Outside-platform practical rating used in the score: the stored value, or full marks (100) until one arrives. */
+    public double effectiveExternalRating() {
+        return externalPracticalRating == null ? 100.0 : Math.max(0, Math.min(100, externalPracticalRating.doubleValue()));
+    }
     public void setAssessee(boolean assessee) { this.assessee = assessee; }
     public boolean isSystemAdmin() { return CAT_SYSTEM_ADMIN.equalsIgnoreCase(accountCategory) || "ADMIN".equalsIgnoreCase(empId); }
     public LocalDateTime getConsentAt() { return consentAt; }

@@ -222,15 +222,16 @@
     .exam-timer.t-red { background:#fef2f2 !important; color:#dc2626 !important; border-color:#fca5a5 !important; }
     .exam-timer.t-glow { background:#dc2626 !important; color:#fff !important; border-color:#b91c1c !important; animation:timerGlow 1s ease-in-out infinite; }
     @keyframes timerGlow { 0%,100% { box-shadow:0 0 0 0 rgba(220,38,38,.7); } 50% { box-shadow:0 0 18px 6px rgba(220,38,38,.55); } }
-    .time-alert { position:fixed; top:-80px; left:50%; transform:translateX(-50%); z-index:900; background:#b91c1c; color:#fff; font-weight:700; font-size:15px;
-      padding:12px 22px; border-radius:0 0 12px 12px; box-shadow:0 8px 24px rgba(0,0,0,.25); transition:top .35s ease; white-space:nowrap; }
+    .time-alert { position:fixed; top:-60px; left:50%; transform:translateX(-50%); z-index:900; background:#b91c1c; color:#fff; font-weight:700; font-size:13px;
+      padding:7px 14px; border-radius:0 0 10px 10px; box-shadow:0 6px 16px rgba(0,0,0,.22); transition:top .35s ease; max-width:min(300px, 86vw); text-align:center; line-height:1.3; }
     .time-alert.amber { background:#b45309; }
     .time-alert.show { top:0; }
+    #statusToast { position:fixed; top:0; left:50%; transform:translateX(-50%); z-index:899; max-width:min(320px, 88vw); margin:0 !important; border-radius:0 0 10px 10px !important; box-shadow:0 6px 16px rgba(0,0,0,.15); text-align:center; }
     .question-box .lang-tools { flex-wrap:wrap; }
     .q-marks { font-size:12px; color:var(--text-muted); margin-left:6px; }
     @media (max-width: 640px) {
       .exam-timer { font-size:24px !important; min-width:104px; padding:2px 10px !important; }
-      .time-alert { font-size:13.5px; padding:10px 16px; white-space:normal; width:92%; text-align:center; }
+      .time-alert { font-size:12.5px; padding:6px 12px; }
       .exam-top-bar { flex-wrap:nowrap !important; align-items:flex-start !important; }
       .cand-name { font-size:13.5px !important; }
     }

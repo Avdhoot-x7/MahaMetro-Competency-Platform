@@ -170,7 +170,9 @@ public class IdpResourceController {
     }
 
     @GetMapping("/idp-resources/{id:\\d+}/file")
-    public ResponseEntity<Resource> downloadAttachment(@PathVariable("id") Long id, Principal principal) {
+    public ResponseEntity<Resource> downloadAttachment(@PathVariable("id") Long id,
+                                                       @org.springframework.web.bind.annotation.RequestParam(value = "download", defaultValue = "false") boolean download,
+                                                       Principal principal) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login required.");
         }
@@ -208,7 +210,7 @@ public class IdpResourceController {
         String safeName = media.getFilename() == null || media.getFilename().isBlank()
                 ? "study-material"
                 : media.getFilename().replaceAll("[^a-zA-Z0-9._ -]", "_");
-        String disposition = safeInline ? "inline" : "attachment";
+        String disposition = safeInline && !download ? "inline" : "attachment";
 
         return ResponseEntity.ok()
                 .contentType(contentType)

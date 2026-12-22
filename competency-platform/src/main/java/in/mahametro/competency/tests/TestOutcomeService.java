@@ -21,7 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>PASSED: taken, result published, score at or above the test's pass mark.</li>
  *   <li>FAILED: taken, result published, below the pass mark.</li>
  *   <li>MISSED: the test window has closed and it was not taken.</li>
- *   <li>AWAITING: taken, but the result is not published yet (supervisor score / HoD approval).</li>
+ *   <li>AWAITING: taken, but the result is not shown yet (it is shown once the test window has closed).</li>
+ *   <li>PASSED_RETEST: failed or missed, then the automatic retest was passed.</li>
  *   <li>DUE: not taken yet and the window is still open.</li>
  * </ul>
  * Overall: any MISSED or FAILED makes the profile Red ("Fail"); every required test PASSED makes it Green
@@ -98,9 +99,7 @@ public class TestOutcomeService {
                 .collect(Collectors.toSet());
         LocalDateTime now = LocalDateTime.now();
 
-        List<TestResult> results = new ArrayList<>();
-        boolean anyBad = false;
-        boolean allPassed = true;
+        List<TestResult> raw = new ArrayList<>();
         for (AssessmentTest t : required) {
             Attempt done = byTest.getOrDefault(t.getId(), List.of()).stream()
                     .filter(a -> Attempt.STATUS_SCORED.equalsIgnoreCase(a.getStatus())
@@ -115,9 +114,24 @@ public class TestOutcomeService {
             } else {
                 state = done.getPercent().doubleValue() >= t.getPassPercent() ? "PASSED" : "FAILED";
             }
+            raw.add(new TestResult(t, state, done != null ? done.getPercent() : null, done != null ? done.getId() : null));
+        }
+        // A passed retest clears the failure of the test it repeats.
+        Set<Long> clearedByRetest = raw.stream()
+                .filter(r -> r.test().getRetestOfTestId() != null && "PASSED".equals(r.state()))
+                .map(r -> r.test().getRetestOfTestId())
+                .collect(Collectors.toSet());
+        List<TestResult> results = new ArrayList<>();
+        boolean anyBad = false;
+        boolean allPassed = true;
+        for (TestResult r : raw) {
+            String state = r.state();
+            if (("FAILED".equals(state) || "MISSED".equals(state)) && clearedByRetest.contains(r.test().getId())) {
+                state = "PASSED_RETEST";
+            }
             if ("MISSED".equals(state) || "FAILED".equals(state)) anyBad = true;
-            if (!"PASSED".equals(state)) allPassed = false;
-            results.add(new TestResult(t, state, done != null ? done.getPercent() : null, done != null ? done.getId() : null));
+            if (!"PASSED".equals(state) && !"PASSED_RETEST".equals(state)) allPassed = false;
+            results.add(new TestResult(r.test(), state, r.percent(), r.attemptId()));
         }
         String overall = anyBad ? FAIL : (allPassed ? PASS : IN_PROGRESS);
         return new Outcome(overall, results);

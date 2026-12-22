@@ -132,6 +132,60 @@
     }
   }
 
+  /* ---- Revise loop: every round's notes are kept and sent together ---- */
+  var changeNotes = [];
+  var round = 1;
+  function drawChanges() {
+    var list = document.getElementById('changeLog');
+    var all = document.getElementById('genRefinementAll');
+    var lbl = document.getElementById('roundLabel');
+    if (lbl) lbl.textContent = 'Round ' + round;
+    if (all) all.value = changeNotes.map(function (n, i) { return (i + 1) + '. ' + n; }).join('\n');
+    if (!list) return;
+    list.innerHTML = '';
+    changeNotes.forEach(function (n) { var li = document.createElement('li'); li.textContent = n; list.appendChild(li); });
+    list.hidden = changeNotes.length === 0;
+  }
+
+  /* ---- Difficulty mix ---- */
+  function mixCounts(n, e, m, h) {
+    var t = e + m + h; if (n <= 0 || t <= 0) return [0, n > 0 ? n : 0, 0];
+    var ex = [n * e / t, n * m / t, n * h / t];
+    var out = ex.map(Math.floor), left = n - out[0] - out[1] - out[2];
+    while (left > 0) {
+      var best = -1, bestRem = -1;
+      for (var i = 2; i >= 0; i--) { var r = ex[i] - out[i]; if (r > bestRem + 1e-9) { bestRem = r; best = i; } }
+      out[best]++; ex[best] = out[best]; left--;
+    }
+    return out;
+  }
+  function mixValues() {
+    var g = function (id) { var el = document.getElementById(id); return el ? Math.max(0, parseInt(el.value || '0', 10) || 0) : 0; };
+    return [g('mixEasy'), g('mixMedium'), g('mixHard')];
+  }
+  function mixValid() {
+    var v = mixValues(), sum = v[0] + v[1] + v[2];
+    var n = parseInt((document.getElementById('genCount') || {}).value || '0', 10);
+    var box = document.getElementById('mixSummary');
+    if (!box) return true;
+    if (sum !== 100) { box.classList.add('bad'); box.textContent = 'Easy + Medium + Hard must add up to 100% (now ' + sum + '%).'; return false; }
+    if (!(n >= 1 && n <= 100)) { box.classList.add('bad'); box.textContent = 'Number of questions must be between 1 and 100.'; return false; }
+    return true;
+  }
+  function drawMix() {
+    var v = mixValues(), sum = v[0] + v[1] + v[2];
+    var n = parseInt((document.getElementById('genCount') || {}).value || '0', 10) || 0;
+    var w = sum > 0 ? v.map(function (x) { return (x * 100 / sum) + '%'; }) : ['0%', '0%', '0%'];
+    ['mixBarE', 'mixBarM', 'mixBarH'].forEach(function (id, i) { var el = document.getElementById(id); if (el) el.style.width = w[i]; });
+    var box = document.getElementById('mixSummary');
+    if (!box) return;
+    box.classList.remove('bad');
+    if (!mixValid()) return;
+    var b = mixCounts(n, v[0], v[1], v[2]), p = mixCounts(5, v[0], v[1], v[2]);
+    box.textContent = 'Batch of ' + n + ': ' + b[0] + ' easy · ' + b[1] + ' medium · ' + b[2] + ' hard.  Preview of 5: '
+      + p[0] + ' easy · ' + p[1] + ' medium · ' + p[2] + ' hard.';
+  }
+
   async function runPreview() {
     var panel = document.getElementById('previewPanel');
     var errBox = document.getElementById('previewError');
@@ -218,6 +272,7 @@
         card.innerHTML =
           '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">' +
             '<span class="badge blue">Preview #' + (idx + 1) + '</span>' +
+            (item.difficultyBand ? '<span class="diff-badge diff-' + escapeHtml(String(item.difficultyBand).toLowerCase()) + '">' + escapeHtml(item.difficultyBand) + '</span>' : '') +
             '<span class="badge">' + escapeHtml(item.qtype) + '</span>' +
             '<span class="badge amber">DoD ' + escapeHtml(item.targetLevel) + ' · ' + escapeHtml(item.timeSeconds) + 's · ' + escapeHtml(item.bloom) + '</span>' +
           '</div>' +
@@ -289,13 +344,38 @@
     });
 
     var btnPrev = document.getElementById('btnPreview');
-    if (btnPrev) btnPrev.addEventListener('click', runPreview);
+    if (btnPrev) btnPrev.addEventListener('click', function () { if (mixValid()) runPreview(); });
     var btnRegen = document.getElementById('btnRegenPreview');
-    if (btnRegen) btnRegen.addEventListener('click', runPreview);
+    if (btnRegen) btnRegen.addEventListener('click', function () {
+      var box = document.getElementById('genRefinement');
+      var note = box ? box.value.trim() : '';
+      if (note) { changeNotes.push(note); box.value = ''; }
+      round++;
+      drawChanges();
+      if (mixValid()) runPreview();
+    });
+    var btnClear = document.getElementById('btnClearChanges');
+    if (btnClear) btnClear.addEventListener('click', function () { changeNotes = []; round = 1; drawChanges(); });
+
+    ['mixEasy', 'mixMedium', 'mixHard', 'genCount'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('input', function () { drawMix(); if (id !== 'genCount') invalidatePreviewOnConfigChange(); });
+    });
+    var mixReset = document.getElementById('mixReset');
+    if (mixReset) mixReset.addEventListener('click', function () {
+      document.getElementById('mixEasy').value = 20;
+      document.getElementById('mixMedium').value = 50;
+      document.getElementById('mixHard').value = 30;
+      drawMix();
+    });
+    drawMix();
 
     var studioForm = document.getElementById('studioGenForm');
     if (studioForm) {
-      studioForm.addEventListener('submit', function () {
+      studioForm.addEventListener('submit', function (ev) {
+        var pending = document.getElementById('genRefinement');
+        if (pending && pending.value.trim()) { changeNotes.push(pending.value.trim()); pending.value = ''; drawChanges(); }
+        if (!mixValid()) { ev.preventDefault(); return; }
         var genBtn = document.getElementById('btnGenerate');
         var approveBtn = document.getElementById('btnApprovePreviewGen');
         if (genBtn) { genBtn.disabled = true; genBtn.textContent = 'Generating Batch...'; }

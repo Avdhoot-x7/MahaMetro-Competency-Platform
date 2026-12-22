@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>System Administration Console - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/ship.css}">
 </head>
 <body>
 <header th:replace="~{fragments/navbar :: navbar('home')}"></header>
@@ -26,6 +27,9 @@
       <a th:href="@{/admin/audit}" class="btn btn-outline btn-sm">Audit Logs</a>
     </div>
   </div>
+
+  <div th:if="${successMsg}" class="flash-msg" style="background:var(--success-light); color:var(--success); border-color:#bbf7d0;" th:text="${successMsg}">Saved</div>
+  <div th:if="${errorMsg}" class="flash-msg" style="background:var(--danger-light); color:var(--danger); border-color:#fecaca;" th:text="${errorMsg}">Error</div>
 
   <!-- Governance KPI Strip -->
   <div class="kpi-grid">
@@ -166,6 +170,59 @@
     </div>
   </div>
 </main>
+
+<!-- Global executives: a spaceship that stays put while the page scrolls; planets are the departments. Tap to open. -->
+<details class="exec-ship" id="execShip">
+  <summary aria-label="Global executives">
+    <span class="ship-scene" aria-hidden="true">
+      <span class="ship-orbit o1"><i class="planet p1"></i></span>
+      <span class="ship-orbit o2"><i class="planet p2"></i></span>
+      <span class="ship-orbit o3"><i class="planet p3"></i></span>
+      <svg class="ship-svg" viewBox="0 0 120 80">
+        <defs>
+          <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2e8f0"/><stop offset="1" stop-color="#64748b"/></linearGradient>
+          <radialGradient id="dome" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#bae6fd"/><stop offset="1" stop-color="#0284c7"/></radialGradient>
+        </defs>
+        <ellipse class="ship-beam" cx="60" cy="66" rx="20" ry="5"/>
+        <path d="M60 26 C38 26 30 36 30 36 L90 36 C90 36 82 26 60 26Z" fill="url(#dome)" stroke="#0c4a6e" stroke-width="1.2"/>
+        <ellipse cx="60" cy="42" rx="46" ry="10" fill="url(#hull)" stroke="#334155" stroke-width="1.4"/>
+        <ellipse cx="60" cy="40" rx="30" ry="4" fill="#f8fafc" opacity=".55"/>
+        <circle class="ship-light l1" cx="28" cy="44" r="2.4"/><circle class="ship-light l2" cx="44" cy="48" r="2.4"/>
+        <circle class="ship-light l3" cx="60" cy="49.5" r="2.4"/><circle class="ship-light l2" cx="76" cy="48" r="2.4"/>
+        <circle class="ship-light l1" cx="92" cy="44" r="2.4"/>
+      </svg>
+      <b class="ship-count" th:text="${globalExecs != null ? globalExecs.size() : 0}">1</b>
+    </span>
+    <span class="ship-label">Global Executives</span>
+  </summary>
+  <div class="ship-panel">
+    <div class="ship-panel-head">
+      <b>Global Executives</b>
+      <small>See every department and all HoDs</small>
+    </div>
+    <ul class="ship-crew">
+      <li th:each="g : ${globalExecs}">
+        <span class="crew-dot" th:text="${#strings.substring(g.nameEn, 0, 1)}">R</span>
+        <a th:href="@{/admin/employees/{id}(id=${g.id})}" th:text="${g.nameEn}">Name</a>
+        <small th:text="${g.empId}">ID</small>
+      </li>
+      <li th:if="${globalExecs == null or globalExecs.isEmpty()}" class="crew-empty">No global executive yet.</li>
+    </ul>
+    <form th:action="@{/admin/employees/global-executives/add}" method="post" class="ship-add">
+      <label for="gexEmp">Add a global executive</label>
+      <div>
+        <input id="gexEmp" name="empId" type="text" required placeholder="Staff ID, e.g. E1024" autocomplete="off">
+        <button type="submit" class="btn btn-primary btn-sm">Add</button>
+      </div>
+      <small>More than one person can hold this role. Remove it from their staff record.</small>
+    </form>
+    <div class="ship-planets" th:if="${planetDepts != null and !planetDepts.isEmpty()}">
+      <small>Planets = departments they watch</small>
+      <span th:each="d, st : ${planetDepts}" class="planet-tag" th:classappend="${'pt' + (st.index % 3 + 1)}" th:text="${d}">Operations</span>
+    </div>
+  </div>
+</details>
+
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>

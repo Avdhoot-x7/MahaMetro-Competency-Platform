@@ -242,6 +242,37 @@ public class ModerationService {
                 safeNote.isEmpty() ? "Calibration confirmed & released" : safeNote);
     }
 
+    /**
+     * HoD approval of one practical rating (method practical or rating). Only that score is released: test
+     * results in the same competency follow the test-window rule and are not touched here.
+     */
+    @Transactional
+    public CompetencyScore approveRating(Long scoreId, Employee hod) {
+        CompetencyScore cs = scoreRepository.findById(scoreId)
+                .orElseThrow(() -> new IllegalArgumentException("Rating not found."));
+        if (!"practical".equalsIgnoreCase(cs.getMethod()) && !"rating".equalsIgnoreCase(cs.getMethod())) {
+            throw new IllegalArgumentException("Only practical ratings need HoD approval.");
+        }
+        Employee target = employeeRepository.findById(cs.getEmployeeId())
+                .orElseThrow(() -> new IllegalArgumentException("Employee not found."));
+        if (target.getId().equals(hod.getId())) {
+            throw new org.springframework.security.access.AccessDeniedException("You cannot approve your own rating.");
+        }
+        enforceDepartmentScope(hod, target);
+        if (!CompetencyScore.MOD_PENDING.equalsIgnoreCase(cs.getModerationStatus())) {
+            return cs;
+        }
+        cs.setModerationStatus(CompetencyScore.MOD_RELEASED);
+        cs.setModeratedBy(hod.getEmpId());
+        cs.setModeratedAt(LocalDateTime.now());
+        cs.setModerationNote("Approved by HoD");
+        scoreRepository.save(cs);
+        reportingService.refreshSummary(target.getId());
+        audit.record(hod.getEmpId(), "rating_approved", "competency_score", cs.getId().toString(),
+                target.getEmpId() + " " + cs.getCompetencyCode() + " " + cs.getMethod() + " " + cs.getScore());
+        return cs;
+    }
+
     @Transactional
     public int releaseEmployeeCycle(Long employeeId, String cycle, Employee moderator, String note) {
         Employee target = employeeRepository.findById(employeeId)

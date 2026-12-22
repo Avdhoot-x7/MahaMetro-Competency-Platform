@@ -118,11 +118,19 @@
     <div style="color:#9a3412; font-size:13.5px;">
       <b>Operational Safety Notice:</b> <b th:text="${summary.blockedSafetyDutyCount}">1</b> staff member(s) in <span th:text="${dept}">Department</span> currently require safety refresher completion and follow-up sign-off before independent safety duty.
     </div>
-    <a th:href="@{/moderation(dept=${dept})}" class="btn btn-danger btn-sm">Open Moderation Queue &rarr;</a>
+    <a th:href="@{/plans(view='team')}" class="btn btn-danger btn-sm">See their training plans &rarr;</a>
   </div>
 
+  <th:block th:if="${insightJson != null}"><section th:replace="~{fragments/insights :: insights(${insightJson}, ${dept + ' department'})}"></section></th:block>
   <!-- Metric Scorecard Tiles -->
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px;">
+  <div class="now-strip" th:if="${statusCounts != null and insightJson == null}">
+    <b>Happening now:</b>
+    <span th:each="e : ${statusCounts}" class="badge"
+          th:classappend="${e.key == 'Passed' ? 'green' : (e.key == 'Result awaited' ? 'blue' : (e.key == 'Test due' ? 'amber' : 'red'))}"
+          th:text="${e.key + ' ' + e.value}">Under IDP 3</span>
+  </div>
+
+  <div class="kpi-2up" th:if="${insightJson == null}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 12px; margin-bottom: 24px;">
     <div class="card" style="margin:0; border-top:4px solid var(--primary); padding:18px; text-align:center;">
       <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Workforce Total</div>
       <div style="font-size: 28px; font-weight: 800; color: var(--primary);" th:text="${summary.totalPeople}">0</div>
@@ -150,7 +158,7 @@
 
   <!-- Readiness Distribution Bar -->
   <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-md); padding:14px 18px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-    <div style="display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600;">
+    <div style="display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; flex-wrap:wrap;">
       <span>Readiness Health:</span>
       <span><b class="badge red" th:text="${summary.redCount}">0</b> Red (Safety Critical / &lt;70% Met)</span>
       <span><b class="badge amber" th:text="${summary.amberCount}">0</b> Amber (Developing)</span>
@@ -270,6 +278,7 @@
             <th data-sort-col="5" data-sort-num="true" style="cursor:pointer;" title="Click to sort">Overall Score % ⬍</th>
             <th data-sort-col="6" data-sort-num="true" style="cursor:pointer;" title="Click to sort">Gaps ⬍</th>
             <th>Safety Gates</th>
+            <th>Status</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -304,13 +313,16 @@
               <span th:if="${r.safetyGates > 0}" class="badge red" th:text="${r.safetyGates}">0</span>
               <span th:if="${r.safetyGates == 0}" style="color:var(--text-muted);">0</span>
             </td>
+            <td th:with="w=${watchById[r.id]}">
+              <span th:if="${w != null}" class="badge" th:classappend="${w.statusTone()}" th:text="${w.status}">Under IDP</span>
+            </td>
             <td>
               <a th:href="@{/results/{id}(id=${r.id})}" class="btn btn-outline btn-sm" style="padding:3px 9px; font-size:12px;">Profile</a>
               <a th:href="@{/results/{id}(id=${r.id})} + '#idp-section'" class="btn btn-outline btn-sm" style="padding:3px 9px; font-size:12px;">IDP</a>
             </td>
           </tr>
           <tr th:if="${staffRows == null or staffRows.isEmpty()}">
-            <td colspan="9" style="text-align: center; color: #777; padding: 28px;">
+            <td colspan="10" style="text-align: center; color: #777; padding: 28px;">
               No staff records found in this department.
             </td>
           </tr>
@@ -318,9 +330,13 @@
       </table>
     </div>
   </div>
+  <div class="page-foot-nav">
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+  </div>
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/insights.js}" defer></script>
 <script th:src="@{/js/dashboards.js}" defer></script>
 </body>
 </html>

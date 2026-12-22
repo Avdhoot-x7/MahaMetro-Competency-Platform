@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Head of Department Console - Maha Metro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/employee.css}">
 </head>
 <body>
 <header th:replace="~{fragments/navbar :: navbar('home')}"></header>
@@ -21,9 +22,16 @@
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <a th:href="@{/dashboards/department(sort='score_desc')}" class="btn btn-primary btn-sm">Full Dept Dashboard (High &rarr; Low)</a>
       <a th:href="@{/dashboards/department(sort='score_asc')}" class="btn btn-outline btn-sm">Sort Low &rarr; High</a>
+      <a th:href="@{/results-release}" class="btn btn-outline btn-sm">Approve ratings</a>
       <a th:href="@{/results/export(department=${employee.department})}" class="btn btn-outline btn-sm">Export Excel</a>
     </div>
   </div>
+
+  <!-- Work waiting for the HoD (7 days for each) -->
+  <a th:if="${approvalCount != null and approvalCount > 0}" th:href="@{/results-release}" class="slim-note amber" style="display:block; text-decoration:none; margin-bottom:12px;">
+    <b th:text="${approvalCount == 1 ? '1 practical rating is pending HoD approval' : approvalCount + ' practical ratings are pending HoD approval'}">2 ratings pending</b>
+    &middot; each is due within 7 days of being saved. Approve now &rarr;
+  </a>
 
   <!-- Department KPIs -->
   <div class="kpi-grid">
@@ -45,7 +53,11 @@
   </div>
 
   <!-- Phase 6: charts and plain-language summary -->
-  <div class="chart-grid">
+  <th:block th:if="${insightJson != null}">
+    <div class="ins-highlights" th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
+    <section th:replace="~{fragments/insights :: insights(${insightJson}, 'Department dashboard')}"></section>
+  </th:block>
+  <div class="chart-grid" th:if="${insightJson == null}">
     <div th:replace="~{fragments/charts :: highlights(${highlights})}"></div>
     <div th:replace="~{fragments/charts :: statusBar(${chartStatus}, 'Readiness today')}"></div>
     <div th:replace="~{fragments/charts :: trend(${chartTrend}, 'Department average score by month')}"></div>
@@ -55,7 +67,7 @@
 
   <!-- My team: the people who report to the HoD directly (normally the supervisors) -->
   <div th:replace="~{fragments/myteam :: myteam(${myTeam}, 'My team', 'Their team')}"></div>
-  <p style="margin-top:8px;"><a th:href="@{/results-release}" class="btn btn-primary btn-sm">Publish results</a>
+  <p style="margin-top:8px;"><a th:href="@{/results-release}" class="btn btn-primary btn-sm">Approve ratings</a>
      <a th:href="@{/dashboards/department(sort='score_asc')}" class="btn btn-outline btn-sm">Whole department list</a></p>
 
   <!-- Optional Collapsed Self-Assessment Drawer (Never clutters top landing screen) -->
@@ -70,12 +82,15 @@
         <a th:href="@{/delivery}" class="btn btn-primary btn-sm">My Scheduled Assessments (<span th:text="${pendingOfficialCount ?: 0}">0</span> pending)</a>
         <a th:href="@{/practice}" class="btn btn-outline btn-sm">Practice Tests</a>
         <a th:href="@{/me}" class="btn btn-outline btn-sm">My Results</a>
-        <a th:href="@{/plans}" class="btn btn-outline btn-sm">My Individual Development Plan</a>
+        <a th:href="@{/plans(view='mine')}" class="btn btn-outline btn-sm">My Individual Development Plan</a>
       </div>
     </div>
   </details>
 </main>
 
+<div th:replace="~{fragments/bot :: leaderBot(${botTasks})}"></div>
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/insights.js}" defer></script>
+<script th:src="@{/js/employee.js}" defer></script>
 </body>
 </html>

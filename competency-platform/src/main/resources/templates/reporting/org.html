@@ -64,8 +64,9 @@
     </div>
   </div>
 
+  <th:block th:if="${insightJson != null}"><section th:replace="~{fragments/insights :: insights(${insightJson}, 'All departments')}"></section></th:block>
   <!-- Metric Scorecard Tiles -->
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px;">
+  <div class="kpi-2up" th:if="${insightJson == null}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 12px; margin-bottom: 24px;">
     <div class="card" style="margin:0; border-top:4px solid var(--primary); padding:18px; text-align:center;">
       <div style="font-size: 11.5px; font-weight:700; text-transform:uppercase; color: var(--text-muted); margin-bottom:4px;">Total Workforce</div>
       <div style="font-size: 28px; font-weight: 800; color: var(--primary);" th:text="${summary.totalPeople}">0</div>
@@ -214,8 +215,12 @@
     <a th:href="@{/results}" class="btn btn-primary">Browse &amp; Filter All Staff Assessment Profiles &rarr;</a>
     <a th:if="${navIsSysAdmin or navIsCell}" th:href="@{/admin/employees}" class="btn btn-outline">Employee Master Registry &rarr;</a>
   </div>
+  <div class="page-foot-nav">
+    <a th:href="@{/}" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+  </div>
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/insights.js}" defer></script>
 </body>
 </html>

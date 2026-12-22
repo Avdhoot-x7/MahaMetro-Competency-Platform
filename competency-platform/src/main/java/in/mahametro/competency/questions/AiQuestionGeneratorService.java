@@ -96,6 +96,13 @@ public class AiQuestionGeneratorService {
         public String reviewerFeedback = "";
         /** Filled by the service: what a DoD 4-5 item for the sub-competency must make the candidate do. */
         public String highDodTask = "";
+        /** Difficulty mix in percent (easy = DoD 2, medium = DoD 3, hard = DoD 4 or the chosen DoD if higher). */
+        public boolean useMix = false;
+        public int mixEasy = 20;
+        public int mixMedium = 50;
+        public int mixHard = 30;
+        /** Highest DoD allowed for the chosen sub-competency (FR-28); 5 when none is chosen. */
+        public int maxLevel = 5;
     }
 
     public record PreviewDraft(
@@ -222,6 +229,7 @@ public class AiQuestionGeneratorService {
         }
         req.subCompetencyCode = sub.getCode();
         req.competencyCode = sub.getCompetencyCode();
+        req.maxLevel = Math.max(1, Math.min(5, sub.getMaxDod()));
         if (req.targetLevel > sub.getMaxDod()) {
             logs.add("DoD " + req.targetLevel + " lowered to " + sub.getMaxDod() + ", the maximum for " + sub.getCode() + " (FR-28).");
             req.targetLevel = sub.getMaxDod();
@@ -264,7 +272,7 @@ public class AiQuestionGeneratorService {
 
     /** Step 1 Preview: produces sample questions BEFORE writing batch into Question Bank. */
     public List<PreviewDraft> previewQuestions(StudioRequest req) throws Exception {
-        int previewCount = "passage".equalsIgnoreCase(req.qtype) ? 2 : 2;
+        int previewCount = "passage".equalsIgnoreCase(req.qtype) ? 2 : Math.max(1, Math.min(5, req.nItems <= 0 ? 5 : Math.min(5, req.nItems)));
         StudioRequest copy = cloneWithCount(req, previewCount);
         String inputError = applySubCompetencyInputs(copy, new ArrayList<>());
         if (inputError != null) {
@@ -275,11 +283,7 @@ public class AiQuestionGeneratorService {
                 ? weaknessLoop.buildWeaknessPromptContext(copy.department, copy.sectionKey, copy.competencyCode)
                 : "";
 
-        if (!"builtin".equalsIgnoreCase(copy.provider)) {
-            List<String> logs = new ArrayList<>();
-            return synthesizeViaExternalLlm(copy, resolvedContext, weaknessCtx, previewCount, logs);
-        }
-        return synthesizeViaAdaptiveEngine(copy, resolvedContext, weaknessCtx, previewCount);
+        return synthesizeWithMix(copy, resolvedContext, weaknessCtx, previewCount, new ArrayList<>());
     }
 
     /** Step 2 Batch Commit: persists N validated items as DRAFT or SUBMITTED. */
@@ -289,7 +293,7 @@ public class AiQuestionGeneratorService {
         String batchId = "GEN-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now());
         result.batchId = batchId;
 
-        int requested = Math.max(1, Math.min(25, req.nItems));
+        int requested = Math.max(1, Math.min(MAX_BATCH, req.nItems));
         String inputError = applySubCompetencyInputs(req, result.batchLogs);
         if (inputError != null) {
             result.batchLogs.add(inputError);
@@ -307,7 +311,7 @@ public class AiQuestionGeneratorService {
 
         if (!"builtin".equalsIgnoreCase(req.provider)) {
             try {
-                drafts = synthesizeViaExternalLlm(req, resolvedContext, weaknessCtx, requested, result.batchLogs);
+                drafts = synthesizeWithMix(req, resolvedContext, weaknessCtx, requested, result.batchLogs);
             } catch (Exception ex) {
                 result.batchLogs.add("Provider error (" + req.provider + "): " + ex.getMessage());
                 audit.record(req.authorEmpId, "ai_generation_failed", "question_batch", batchId,
@@ -316,7 +320,13 @@ public class AiQuestionGeneratorService {
                 return result;
             }
         } else {
-            drafts = synthesizeViaAdaptiveEngine(req, resolvedContext, weaknessCtx, requested);
+            try {
+                drafts = synthesizeWithMix(req, resolvedContext, weaknessCtx, requested, result.batchLogs);
+            } catch (Exception ex) {
+                result.batchLogs.add("Generation error: " + ex.getMessage());
+                result.blockedCount = requested;
+                return result;
+            }
         }
 
         String compCode = (req.competencyCode != null && !req.competencyCode.isBlank())
@@ -1482,6 +1492,13 @@ public class AiQuestionGeneratorService {
         c.pool = src.pool;
         c.topicId = src.topicId;
         c.subTopicId = src.subTopicId;
+        c.reviewerFeedback = src.reviewerFeedback;
+        c.highDodTask = src.highDodTask;
+        c.useMix = src.useMix;
+        c.mixEasy = src.mixEasy;
+        c.mixMedium = src.mixMedium;
+        c.mixHard = src.mixHard;
+        c.maxLevel = src.maxLevel;
         return c;
     }
 
@@ -1497,6 +1514,68 @@ public class AiQuestionGeneratorService {
             case "short_text", "audio_response" -> 180;
             default -> 90;
         };
+    }
+
+    /** Most questions one batch may ask for (the programmer types the number). */
+    public static final int MAX_BATCH = 100;
+
+    /**
+     * Splits n questions into [easy, medium, hard] by percentages using largest remainders; a tie goes to the
+     * harder band. 5 questions at 20/50/30 gives 1 easy, 2 medium, 2 hard.
+     */
+    public static int[] mixCounts(int n, int easyPct, int mediumPct, int hardPct) {
+        int e = Math.max(0, easyPct), m = Math.max(0, mediumPct), h = Math.max(0, hardPct);
+        int total = e + m + h;
+        if (n <= 0) return new int[]{0, 0, 0};
+        if (total <= 0) return new int[]{0, n, 0};
+        double[] exact = {n * e / (double) total, n * m / (double) total, n * h / (double) total};
+        int[] out = {(int) Math.floor(exact[0]), (int) Math.floor(exact[1]), (int) Math.floor(exact[2])};
+        int left = n - out[0] - out[1] - out[2];
+        while (left > 0) {
+            int best = -1;
+            double bestRem = -1;
+            for (int i = 2; i >= 0; i--) {           // hard first on ties
+                double rem = exact[i] - out[i];
+                if (rem > bestRem + 1e-9) { bestRem = rem; best = i; }
+            }
+            out[best]++;
+            exact[best] = out[best];                  // each band gets at most one extra
+            left--;
+        }
+        return out;
+    }
+
+    /** Generates count drafts, split into easy / medium / hard groups when the mix is on. */
+    private List<PreviewDraft> synthesizeWithMix(StudioRequest req, String ctx, String weaknessCtx,
+                                                 int count, List<String> logs) throws Exception {
+        if (!req.useMix) {
+            return synthesizeOnce(req, ctx, weaknessCtx, count, logs);
+        }
+        int[] split = mixCounts(count, req.mixEasy, req.mixMedium, req.mixHard);
+        int cap = Math.max(1, Math.min(5, req.maxLevel));
+        int[] levels = {Math.min(2, cap), Math.min(3, cap), Math.min(Math.max(4, req.targetLevel), cap)};
+        String[] names = {"easy", "medium", "hard"};
+        logs.add("Difficulty mix: " + split[0] + " easy, " + split[1] + " medium, " + split[2] + " hard.");
+        List<PreviewDraft> all = new ArrayList<>();
+        for (int i = 2; i >= 0; i--) {               // hard first: the costliest group fails early if the provider is down
+            if (split[i] == 0) continue;
+            StudioRequest part = cloneWithCount(req, split[i]);
+            part.targetLevel = levels[i];
+            if (part.targetLevel < 4) part.highDodTask = "";
+            if (levels[i] < new int[]{2, 3, 4}[i]) {
+                logs.add("The " + names[i] + " group uses DoD " + levels[i] + ", the highest allowed for this topic.");
+            }
+            all.addAll(synthesizeOnce(part, ctx, weaknessCtx, split[i], logs));
+        }
+        return all;
+    }
+
+    private List<PreviewDraft> synthesizeOnce(StudioRequest req, String ctx, String weaknessCtx,
+                                              int count, List<String> logs) throws Exception {
+        if (!"builtin".equalsIgnoreCase(req.provider)) {
+            return synthesizeViaExternalLlm(req, ctx, weaknessCtx, count, logs);
+        }
+        return synthesizeViaAdaptiveEngine(req, ctx, weaknessCtx, count);
     }
 
     private String bandForLevel(int level) {

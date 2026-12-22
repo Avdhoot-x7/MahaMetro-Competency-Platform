@@ -1,0 +1,63 @@
+/* Admin home: global executives as a spaceship with orbiting planets. position:fixed keeps it in one place while scrolling. */
+.exec-ship { position:fixed; right:22px; bottom:22px; z-index:900; }
+.exec-ship > summary { list-style:none; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; outline:none; }
+.exec-ship > summary::-webkit-details-marker { display:none; }
+.ship-scene { position:relative; width:132px; height:118px; display:block; border-radius:50%;
+  background:radial-gradient(circle at 50% 55%, rgba(30,58,138,.95) 0%, rgba(15,23,42,.96) 62%, rgba(15,23,42,0) 63%);
+  box-shadow:0 12px 32px -10px rgba(15,23,42,.6); }
+.ship-scene::before { content:""; position:absolute; inset:0; border-radius:50%; opacity:.8;
+  background-image:radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 80% 70%, #bae6fd, transparent), radial-gradient(1px 1px at 35% 80%, #fff, transparent),
+    radial-gradient(1px 1px at 55% 45%, #e0f2fe, transparent), radial-gradient(1px 1px at 15% 60%, #fff, transparent); }
+.ship-svg { position:absolute; left:50%; top:50%; width:92px; transform:translate(-50%,-55%); animation:ship-hover 3.6s ease-in-out infinite; filter:drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+.ship-beam { fill:rgba(125,211,252,.35); animation:ship-beam 3.6s ease-in-out infinite; }
+.ship-light { fill:#fde047; animation:ship-blink 1.4s infinite; }
+.ship-light.l2 { animation-delay:.45s; fill:#86efac; } .ship-light.l3 { animation-delay:.9s; fill:#f9a8d4; }
+.ship-orbit { position:absolute; left:50%; top:50%; border:1px dashed rgba(148,163,184,.35); border-radius:50%; animation:ship-spin linear infinite; }
+.ship-orbit.o1 { width:84px; height:84px; margin:-42px 0 0 -42px; animation-duration:9s; }
+.ship-orbit.o2 { width:104px; height:104px; margin:-52px 0 0 -52px; animation-duration:14s; animation-direction:reverse; }
+.ship-orbit.o3 { width:124px; height:124px; margin:-62px 0 0 -62px; animation-duration:20s; }
+.planet { position:absolute; top:-5px; left:50%; width:10px; height:10px; margin-left:-5px; border-radius:50%; }
+.planet.p1 { background:radial-gradient(circle at 35% 30%, #fde68a, #d97706); }
+.planet.p2 { width:13px; height:13px; top:-6px; background:radial-gradient(circle at 35% 30%, #a5f3fc, #0e7490); box-shadow:0 0 0 2px rgba(165,243,252,.25); }
+.planet.p3 { width:8px; height:8px; top:-4px; background:radial-gradient(circle at 35% 30%, #fecaca, #b91c1c); }
+.ship-count { position:absolute; right:10px; top:10px; min-width:24px; height:24px; padding:0 6px; border-radius:12px; background:#f97316; color:#fff; font-size:12.5px; display:grid; place-items:center; border:2px solid #0f172a; }
+.ship-label { font-size:11.5px; font-weight:800; color:#0f2c59; background:#fff; border:1px solid #cbd5e1; padding:2px 10px; border-radius:999px; box-shadow:0 2px 6px rgba(15,23,42,.12); }
+.exec-ship > summary:focus-visible .ship-scene { outline:3px solid #38bdf8; outline-offset:3px; }
+.exec-ship[open] .ship-scene { box-shadow:0 0 0 4px rgba(56,189,248,.35), 0 12px 32px -10px rgba(15,23,42,.6); }
+.ship-panel { position:absolute; right:0; bottom:calc(100% + 10px); width:min(320px, calc(100vw - 32px)); background:#0f172a; color:#e2e8f0; border-radius:16px; padding:14px; border:1px solid #1e3a8a;
+  box-shadow:0 18px 40px -12px rgba(2,6,23,.7); animation:ship-panel .25s ease-out; max-height:min(70vh, 520px); overflow:auto; }
+.ship-panel-head { display:flex; flex-direction:column; margin-bottom:8px; }
+.ship-panel-head b { font-size:15px; color:#fff; } .ship-panel-head small { color:#94a3b8; font-size:12px; }
+.ship-crew { list-style:none; margin:0 0 10px; padding:0; display:flex; flex-direction:column; gap:6px; }
+.ship-crew li { display:flex; align-items:center; gap:8px; background:rgba(30,58,138,.35); border-radius:10px; padding:6px 8px; }
+.ship-crew a { color:#fff; font-weight:700; text-decoration:none; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ship-crew a:hover { text-decoration:underline; }
+.ship-crew small { color:#93c5fd; font-size:11.5px; }
+.crew-dot { width:26px; height:26px; border-radius:50%; background:linear-gradient(135deg,#38bdf8,#6366f1); color:#fff; font-weight:800; font-size:12px; display:grid; place-items:center; flex-shrink:0; }
+.crew-empty { color:#94a3b8; font-size:12.5px; }
+.ship-add label { display:block; font-size:12px; font-weight:700; color:#cbd5e1; margin:0 0 4px; }
+.ship-add > div { display:flex; gap:6px; }
+.ship-add input { flex:1; min-width:0; background:#1e293b; border:1px solid #334155; color:#fff; border-radius:8px; padding:6px 8px; margin:0; }
+.ship-add small { display:block; color:#94a3b8; font-size:11px; margin-top:4px; }
+.ship-planets { margin-top:10px; display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+.ship-planets small { width:100%; color:#94a3b8; font-size:11px; }
+.planet-tag { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; color:#0f172a; }
+.planet-tag.pt1 { background:#fde68a; } .planet-tag.pt2 { background:#a5f3fc; } .planet-tag.pt3 { background:#fecaca; }
+@keyframes ship-hover { 0%,100% { transform:translate(-50%,-58%); } 50% { transform:translate(-50%,-48%); } }
+@keyframes ship-beam { 0%,100% { opacity:.25; } 50% { opacity:.7; } }
+@keyframes ship-blink { 0%,100% { opacity:1; } 50% { opacity:.25; } }
+@keyframes ship-spin { to { transform:rotate(360deg); } }
+@keyframes ship-panel { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+@media (max-width: 640px) {
+  .exec-ship { right:12px; bottom:12px; }
+  .ship-scene { width:92px; height:84px; }
+  .ship-svg { width:64px; }
+  .ship-orbit.o1 { width:58px; height:58px; margin:-29px 0 0 -29px; }
+  .ship-orbit.o2 { width:72px; height:72px; margin:-36px 0 0 -36px; }
+  .ship-orbit.o3 { width:86px; height:86px; margin:-43px 0 0 -43px; }
+  .ship-label { font-size:10.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ship-svg, .ship-orbit, .ship-light, .ship-beam { animation:none; }
+}

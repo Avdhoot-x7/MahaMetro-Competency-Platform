@@ -108,7 +108,7 @@
 
   <div style="margin-top:24px; display:flex; gap:10px; flex-wrap:wrap;">
     <a th:href="@{/delivery/attempts/{id}/summary(id=${attempt.id})}" class="btn btn-outline">&larr; Back to Result</a>
-    <a th:href="@{/plans}" class="btn btn-accent">Open Learning Plan (IDP) &rarr;</a>
+    <a th:href="@{/plans(view='mine')}" class="btn btn-accent">Open Learning Plan (IDP) &rarr;</a>
   </div>
 </main>
 

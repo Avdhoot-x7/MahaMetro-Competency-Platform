@@ -150,9 +150,18 @@ class CandidateUxAndIdpResourceTest {
         // Candidate lands on /plans (Topic Selector Dropdown mode) even though plan is STILL 'proposed'
         mockMvc.perform(get("/plans").with(user(cand.getEmpId())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"topicPicker\"")))
-                .andExpect(content().string(containsString("Author-Curated CO2 Fire Guide")))
+                .andExpect(content().string(containsString("class=\"idp-table\"")))
+                .andExpect(content().string(containsString("/plans/training/C01")))
                 .andExpect(content().string(containsString("Start training")));
+
+        // "Start training" opens the topic's training page: files, links and the practice test
+        mockMvc.perform(get("/plans/training/C01").with(user(cand.getEmpId())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Author-Curated CO2 Fire Guide")))
+                .andExpect(content().string(containsString("/plans/training/C01/file/" + uploaded.getId())))
+                .andExpect(content().string(containsString("Training score")));
+        mockMvc.perform(get("/plans/training/C01/file/" + uploaded.getId()).with(user(cand.getEmpId())))
+                .andExpect(status().is3xxRedirection());
 
         // Candidate opens /plans/{id}?comp=C01 and sees authored resource, course URL, PDF download, and wrong question
         mockMvc.perform(get("/plans/" + plan.getId()).param("comp", "C01").with(user(cand.getEmpId())))

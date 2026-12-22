@@ -58,6 +58,7 @@ public class DemoDataLoader implements ApplicationRunner {
         }
         ensureSuperAdmin();
         if (employees.findByEmpId("DEMO-CELL").isPresent()) {
+            ensureGlobalExecutive();
             return;
         }
         String hash = passwordEncoder.encode(PASSWORD);
@@ -73,6 +74,16 @@ public class DemoDataLoader implements ApplicationRunner {
         add(hash, "DEMO-PROC", "Pooja Nair", "Proctor", "HR", "HRA", "G2", "", "proctor", "ALL", "", false);
         add(hash, "DEMO-CELL", "Rahul Gokhale", "Assessment Cell Officer", "HR", "HRA", "G4", "", "cell", "ALL", "", false);
         demoQuestions.create(programmer, expert);
+        ensureGlobalExecutive();
+    }
+
+    /** Test login for the Global Executive (sees every department; their team is all HoDs). Added once. */
+    private void ensureGlobalExecutive() {
+        if (employees.findByEmpId("DEMO-GEX").isPresent()) {
+            return;
+        }
+        add(passwordEncoder.encode(PASSWORD), "DEMO-GEX", "Rajesh Kulkarni", "Global Executive Director", "Corporate",
+                "CORP", "G5", "", "global_executive", "ALL", "", false);
     }
 
     /**

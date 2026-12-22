@@ -47,8 +47,43 @@
     <div><span>Readiness</span><b th:text="${profile.readiness == 'Green' ? 'Ready' : (profile.readiness == 'Amber' ? 'In progress' : (profile.readiness == 'Red' ? 'Training' : '-'))}">Ready</b></div>
     <div><span>Score</span><b th:text="${profile.index != null ? profile.index + '%' : '-'}">0%</b></div>
     <div><span>To improve</span><b th:text="${profile.gaps}" th:classappend="${profile.gaps > 0 ? 'c-red' : ''}">0</b></div>
-    <div><span>Safety topics</span><b th:text="${profile.safetyGates}" th:classappend="${profile.safetyGates > 0 ? 'c-red' : ''}">0</b></div>
+    <button type="button" class="stat-jump" data-jump-filter="SAFETY" aria-label="Show safety topics in the topic table">
+      <span>Safety topics &rsaquo;</span><b th:text="${profile.safetyGates}" th:classappend="${profile.safetyGates > 0 ? 'c-red' : ''}">0</b></button>
+    <div title="Practical rating from the outside practical platform">
+      <span>Outside practical</span>
+      <b th:text="${employee.externalPracticalRating != null ? #numbers.formatDecimal(employee.externalPracticalRating, 1, 0) + ' / 100' : '100 / 100'}">100 / 100</b>
+    </div>
   </div>
+
+  <!-- Each test, one row -->
+  <section class="my-tests" th:if="${testRows != null and !#lists.isEmpty(testRows)}">
+    <div class="sec-head">
+      <h2>Test results</h2>
+      <span class="page-count" id="testPageInfo" th:text="${testRows.size() + ' tests, newest first'}">12 tests</span>
+    </div>
+    <div class="test-pages" id="testPages" data-page-size="5">
+    <details th:each="t, st : ${testRows}" class="test-result-row" th:classappend="${t.passed() ? 'ok' : (t.percent != null ? 'bad' : '')}"
+             th:attr="data-index=${st.index}" th:hidden="${st.index >= 5}">
+      <summary>
+        <span class="thin-name" th:text="${t.title}">Test</span>
+        <span class="tr-date" th:text="${t.when != null ? #temporals.format(t.when, 'dd MMM yyyy') : ''}">12 Dec 2026</span>
+        <b class="tr-pct" th:text="${t.percent != null ? #numbers.formatDecimal(t.percent, 1, 1) + '%' : '-'}">72%</b>
+      </summary>
+      <div class="tr-open">
+        <span th:text="${t.label()}">Passed</span>
+        <span th:text="${'Pass mark ' + t.passPercent + '%'}">Pass mark 60%</span>
+        <span th:text="${t.questions + ' questions'}">20 questions</span>
+        <a th:href="@{/delivery/attempts/{id}/summary(id=${t.attemptId})}" class="btn btn-primary btn-sm">Open details</a>
+        <a th:href="@{/delivery/attempts/{id}/idp(id=${t.attemptId})}" class="btn btn-outline btn-sm">IDP</a>
+      </div>
+    </details>
+    </div>
+    <div class="pager" id="testPager" th:if="${testRows.size() > 5}">
+      <button type="button" class="btn btn-outline btn-sm" data-page-step="-1" disabled>&larr; Newer</button>
+      <span class="pager-label" id="testPagerLabel" th:text="${'1-5 of ' + testRows.size()}">1-5 of 12</span>
+      <button type="button" class="btn btn-outline btn-sm" data-page-step="1">Older &rarr;</button>
+    </div>
+  </section>
 
   <!-- Topic scores -->
   <section class="topic-scores" th:if="${!#lists.isEmpty(profile.rows)}">
@@ -102,24 +137,6 @@
   </section>
   <p th:if="${#lists.isEmpty(profile.rows)}" class="empty-note">No topics are set for your role yet.</p>
 
-  <!-- Each test, one row -->
-  <section class="my-tests" th:if="${testRows != null and !#lists.isEmpty(testRows)}">
-    <h2>Test results</h2>
-    <details th:each="t : ${testRows}" class="test-result-row" th:classappend="${t.passed() ? 'ok' : (t.percent != null ? 'bad' : '')}">
-      <summary>
-        <span class="thin-name" th:text="${t.title}">Test</span>
-        <span class="tr-date" th:text="${t.when != null ? #temporals.format(t.when, 'dd MMM yyyy') : ''}">12 Dec 2026</span>
-        <b class="tr-pct" th:text="${t.percent != null ? #numbers.formatDecimal(t.percent, 1, 1) + '%' : '-'}">72%</b>
-      </summary>
-      <div class="tr-open">
-        <span th:text="${t.label()}">Passed</span>
-        <span th:text="${'Pass mark ' + t.passPercent + '%'}">Pass mark 60%</span>
-        <span th:text="${t.questions + ' questions'}">20 questions</span>
-        <a th:href="@{/delivery/attempts/{id}/summary(id=${t.attemptId})}" class="btn btn-primary btn-sm">Open details</a>
-        <a th:href="@{/delivery/attempts/{id}/idp(id=${t.attemptId})}" class="btn btn-outline btn-sm">IDP</a>
-      </div>
-    </details>
-  </section>
 
   <div class="end-bar" th:if="${plan != null and canConfirmPlan}">
     <div class="end-left">
@@ -134,9 +151,9 @@
 <div th:if="${safetyDutyBlocked == true}" class="float-notice" role="alert" id="safetyNotice">
   <button type="button" class="float-close" data-close-notice="safetyNotice" aria-label="Close">&times;</button>
   <b th:text="${own ? 'Safety training needed' : 'Safety training needed for this employee'}">Safety training needed</b>
-  <p th:if="${own}">Some safety topics are below the required level. Finish the refresher training and the follow-up test before doing safety duties on your own.</p>
+  <p th:if="${own}">Finish the refresher training and the follow-up test before doing safety duties alone.</p>
   <p th:if="${!own}">Some safety topics are below the required level. Independent safety duty stays blocked until the refresher and re-test are done.</p>
-  <a th:href="@{/plans}" class="float-link" th:if="${own}">See what to study &rarr;</a>
+  <a th:href="@{/plans(view='mine')}" class="float-link" th:if="${own}">See what to study &rarr;</a>
 </div>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>

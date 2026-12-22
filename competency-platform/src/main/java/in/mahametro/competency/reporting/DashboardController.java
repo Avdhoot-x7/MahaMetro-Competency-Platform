@@ -43,6 +43,28 @@ public class DashboardController {
         this.employeeRoles = employeeRoles;
     }
 
+    private in.mahametro.competency.development.LeaderWorkService leaderWork;
+    private in.mahametro.competency.development.InsightsService insights;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setInsights(in.mahametro.competency.development.InsightsService insights) {
+        this.insights = insights;
+    }
+
+    private String insightJson(java.util.function.Supplier<String> s) {
+        if (insights == null) return null;
+        try {
+            return s.get();
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setLeaderWork(in.mahametro.competency.development.LeaderWorkService leaderWork) {
+        this.leaderWork = leaderWork;
+    }
+
     @GetMapping("/team")
     public String supervisorTeam(@ModelAttribute StaffFilter filter,
                                  Principal principal, Model model) {
@@ -61,6 +83,20 @@ public class DashboardController {
         model.addAttribute("summary", summary);
         model.addAttribute("staffRows", staffRows);
         model.addAttribute("filter", filter);
+        List<in.mahametro.competency.development.LeaderWorkService.MemberWatch> watch =
+                leaderWork == null ? List.of() : leaderWork.team(user);
+        java.util.Map<Long, in.mahametro.competency.development.LeaderWorkService.MemberWatch> watchById = new java.util.HashMap<>();
+        watch.forEach(w -> watchById.put(w.employee().getId(), w));
+        // Rate practical list: due soonest first, then rated, then people with no test (cannot be rated yet).
+        List<in.mahametro.competency.development.LeaderWorkService.MemberWatch> rateList = new java.util.ArrayList<>(watch);
+        rateList.sort(java.util.Comparator
+                .comparingInt((in.mahametro.competency.development.LeaderWorkService.MemberWatch w) ->
+                        w.needsRating() ? 0 : (w.canRate() ? 1 : 2))
+                .thenComparing(w -> w.rateDue() == null ? java.time.LocalDateTime.MAX : w.rateDue())
+                .thenComparing(w -> w.employee().getNameEn(), String.CASE_INSENSITIVE_ORDER));
+        model.addAttribute("rateList", rateList);
+        model.addAttribute("watchById", watchById);
+        model.addAttribute("canRateTeam", access.hasAny(user.getId(), "team.rate", "access.manage"));
         return "reporting/team";
     }
 
@@ -117,6 +153,21 @@ public class DashboardController {
         model.addAttribute("summary", summary);
         model.addAttribute("staffRows", deptStaffRows);
         model.addAttribute("filter", filter);
+        // What is happening in the department now: Under IDP (failed, retest not open yet), Under retest, ...
+        java.util.Map<Long, in.mahametro.competency.development.LeaderWorkService.MemberWatch> watchById = new java.util.HashMap<>();
+        java.util.Map<String, Integer> statusCounts = new java.util.LinkedHashMap<>();
+        for (String k : List.of("Under IDP", "Under retest", "Result awaited", "Test due", "Passed")) statusCounts.put(k, 0);
+        if (leaderWork != null && deptStaffRows.size() <= 400) {
+            List<Employee> people = employees.findAllById(deptStaffRows.stream().map(StaffSummaryRow::getId).toList());
+            for (var w : leaderWork.watch(people)) {
+                watchById.put(w.employee().getId(), w);
+                if (statusCounts.containsKey(w.status())) statusCounts.merge(w.status(), 1, Integer::sum);
+            }
+        }
+        model.addAttribute("watchById", watchById);
+        model.addAttribute("statusCounts", statusCounts);
+        final String insightDept = selectedDept;
+        model.addAttribute("insightJson", selectedDept.isEmpty() ? null : insightJson(() -> insights.department(insightDept)));
         return "reporting/department";
     }
 
@@ -127,6 +178,7 @@ public class DashboardController {
 
         model.addAttribute("user", user);
         model.addAttribute("summary", summary);
+        model.addAttribute("insightJson", insightJson(() -> insights.organisation()));
         return "reporting/org";
     }
 

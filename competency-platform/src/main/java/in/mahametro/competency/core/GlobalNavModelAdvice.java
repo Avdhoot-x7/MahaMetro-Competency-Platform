@@ -103,7 +103,8 @@ public class GlobalNavModelAdvice {
         boolean isProgrammer = accessService.hasAny(me.getId(), "question.write");
         boolean isAuditViewer = accessService.hasAny(me.getId(), "audit.view");
         boolean canManageStaff = isSysAdmin || accessService.hasAny(me.getId(), "employee.manage");
-        boolean canModerate = isHod || isCell || isSysAdmin;
+        // Approving ratings is the HoD's job; org-wide viewers (executive, global executive) only watch.
+        boolean canModerate = (isHod && !isOrgExec) || isCell || isSysAdmin;
         boolean canApproveProfiles = isSysAdmin || accessService.hasAny(me.getId(), "role_profile.approve");
 
         model.addAttribute("navUser", me);

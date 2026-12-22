@@ -179,7 +179,10 @@
     var term = input.value.trim().toLowerCase();
     stage.querySelectorAll('tr.search-hide').forEach(function (r) { r.classList.remove('search-hide'); });
     stage.querySelectorAll('tr.search-hit').forEach(function (r) { r.classList.remove('search-hit'); });
-    if (!term) { note.textContent = ''; return; }
+    var results = document.getElementById('qxResults');
+    if (results && scope !== 'q') { results.hidden = true; results.innerHTML = ''; }
+    if (!term) { note.textContent = ''; if (results) { results.hidden = true; results.innerHTML = ''; } return; }
+    if (scope === 'q') { searchBank(term, note, results); return; }
     var rows = stage.querySelectorAll('tr[data-level="' + scope + '"]');
     if (!rows.length) {
       note.textContent = scope === 'competency' ? 'Nothing loaded yet.'
@@ -198,8 +201,32 @@
     });
     note.textContent = hits + ' of ' + rows.length + ' open ' + LEVEL_NAMES[scope] + ' match';
   }
+  /* Question search runs on the server across the whole bank (not only the open rows). */
+  var searchSeq = 0;
+  function searchBank(term, note, results) {
+    if (!results) return;
+    if (term.length < 2) { note.textContent = 'Type at least 2 letters.'; results.hidden = true; return; }
+    var my = ++searchSeq;
+    note.textContent = 'Searching…';
+    getJson(base + 'search?q=' + encodeURIComponent(term)).then(function (res) {
+      if (my !== searchSeq) return;                       // a newer search has started
+      results.innerHTML = '';
+      var items = res.items || [];
+      note.textContent = items.length === 0 ? 'No question matches "' + term + '".'
+        : (items.length >= 50 ? 'First 50 matches; type more to narrow down.' : items.length + ' question(s) match.');
+      if (!items.length) { results.hidden = true; return; }
+      var head = el('div', { cls: 'qx-results-head' }, [
+        el('b', { text: 'Search results' }),
+        el('button', { type: 'button', cls: 'qx-btn', text: 'Clear', onclick: function () {
+          var input = document.getElementById('qxSearch'); input.value = ''; applyFilter(); input.focus(); } })
+      ]);
+      results.appendChild(head);
+      results.appendChild(questionTable(items));
+      results.hidden = false;
+    }).catch(function (e) { if (my === searchSeq) note.textContent = 'Search failed: ' + e.message; });
+  }
   var searchTimer;
-  function onSearch() { clearTimeout(searchTimer); searchTimer = setTimeout(applyFilter, 150); }
+  function onSearch() { clearTimeout(searchTimer); searchTimer = setTimeout(applyFilter, 250); }
   function setScope(btn) {
     scope = btn.getAttribute('data-scope');
     document.querySelectorAll('.qx-scope button').forEach(function (b) {

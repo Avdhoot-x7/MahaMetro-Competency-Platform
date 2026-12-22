@@ -198,3 +198,7 @@ tr.open .chev { transform: rotate(90deg); }
 .qx-btn.danger { background: rgba(239, 68, 68, .15); border-color: rgba(239, 68, 68, .45); color: #fecaca; }
 .qx-btn.danger:hover { background: rgba(239, 68, 68, .3); }
 @media (max-width: 760px) { .space-search { align-items: stretch; } }
+/* Question bank search results (whole bank, from the server) */
+.qx-results { margin-bottom:14px; }
+.qx-results-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px 4px; }
+.qx-results-head b { font-size:14px; }

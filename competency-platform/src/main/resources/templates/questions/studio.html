@@ -7,6 +7,7 @@
   <meta name="_csrf_header" th:if="${_csrf}" th:content="${_csrf.headerName}">
   <title th:text="${isCellStudio ? 'Cell Question Studio (BYOK + Weakness Loop) - Maha Metro' : 'AI BYOK Question Studio - Maha Metro'}">AI Question Studio</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/studio-mix.css}">
 </head>
 <body>
 <header th:replace="~{fragments/navbar :: navbar(${activeTab})}"></header>
@@ -372,8 +373,8 @@
         </div>
       </div>
       <div>
-        <label style="margin-top:0;">Batch Count (1-25)</label>
-        <input type="number" id="genCount" name="nItems" min="1" max="25" value="5">
+        <label style="margin-top:0;" for="genCount">Number of questions in the batch (1-100)</label>
+        <input type="number" id="genCount" name="nItems" min="1" max="100" value="20" required>
       </div>
       <div>
         <label style="margin-top:0;">Save Destination Status</label>
@@ -382,6 +383,23 @@
           <option value="false">Submit Directly to SME Queue</option>
         </select>
       </div>
+    </div>
+
+    <!-- Difficulty mix -->
+    <input type="hidden" name="useMix" value="true">
+    <div class="mix-box" id="mixBox">
+      <div class="mix-head">
+        <b>Difficulty mix</b>
+        <span class="mix-note">Easy = DoD 2 · Medium = DoD 3 · Hard = DoD 4 (or your DoD if higher), never above the topic's maximum.</span>
+      </div>
+      <div class="mix-row">
+        <label class="mix-field mix-easy">Easy %<input type="number" id="mixEasy" name="mixEasy" min="0" max="100" value="20"></label>
+        <label class="mix-field mix-medium">Medium %<input type="number" id="mixMedium" name="mixMedium" min="0" max="100" value="50"></label>
+        <label class="mix-field mix-hard">Hard %<input type="number" id="mixHard" name="mixHard" min="0" max="100" value="30"></label>
+        <button type="button" class="btn btn-outline btn-sm" id="mixReset">Reset 20 / 50 / 30</button>
+      </div>
+      <div class="mix-bar" aria-hidden="true"><i id="mixBarE"></i><i id="mixBarM"></i><i id="mixBarH"></i></div>
+      <div id="mixSummary" class="mix-summary">Batch of 20: 4 easy · 10 medium · 6 hard. Preview: 1 easy · 2 medium · 2 hard.</div>
     </div>
 
     <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px; margin-bottom:10px;">
@@ -424,7 +442,7 @@
         </div>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <button type="button" id="btnPreview" class="btn btn-primary">Step 1: Preview 2 Sample Questions First</button>
+        <button type="button" id="btnPreview" class="btn btn-primary">Step 1: Preview 5 sample questions</button>
         <button type="submit" id="btnGenerate" class="btn btn-accent">Step 2: Approve &amp; Generate Batch in Bank &rarr;</button>
       </div>
     </div>
@@ -442,16 +460,23 @@
       <div id="previewError" style="display:none; background:#fef2f2; border:1px solid #dc2626; color:#991b1b; padding:10px; border-radius:6px; margin-bottom:10px;"></div>
       <div id="previewCards" style="display:flex; flex-direction:column; gap:12px;"></div>
 
-      <div style="margin-top:14px; padding-top:12px; border-top:1px solid #bae6fd;">
-        <label style="margin-top:0; font-weight:700; color:#0369a1;">Suggest Changes / Refine Type, Options, or Marathi Before Full Generation:</label>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start;">
-          <textarea id="genRefinement" name="refinementFeedback" rows="2" style="flex:1 1 360px; margin:0;"
-                    placeholder="e.g., 'Switch to SJT ranking, add specific RMF 15 km/h vs 25 km/h trap in Option B, and keep Marathi technical clauses shorter.'"></textarea>
-          <div style="display:flex; flex-direction:column; gap:6px;">
-            <button type="button" id="btnRegenPreview" class="btn btn-primary btn-sm">Regenerate Preview w/ Changes</button>
-            <button type="submit" id="btnApprovePreviewGen" class="btn btn-accent btn-sm">Approve Preview &amp; Generate Full Batch &rarr;</button>
-          </div>
+      <!-- Revise loop: review, write what to change, generate again; every round's notes are kept -->
+      <div class="revise-box">
+        <div class="revise-head">
+          <b>Review and revise</b>
+          <span id="roundLabel" class="badge blue">Round 1</span>
         </div>
+        <ol id="changeLog" class="change-log" hidden></ol>
+        <input type="hidden" id="genRefinementAll" name="refinementFeedback" value="">
+        <label for="genRefinement" style="margin-top:6px; font-weight:600;">What should change in the next round?</label>
+        <textarea id="genRefinement" rows="3" style="margin:0;"
+                  placeholder="e.g. Make option B a closer trap (15 km/h vs 25 km/h), shorten the Marathi stem, use a tunnel scenario."></textarea>
+        <div class="revise-actions">
+          <button type="button" id="btnRegenPreview" class="btn btn-primary btn-sm">Apply changes &amp; generate again</button>
+          <button type="button" id="btnClearChanges" class="btn btn-outline btn-sm">Start over (clear notes)</button>
+          <button type="submit" id="btnApprovePreviewGen" class="btn btn-accent btn-sm">Questions look right: generate full batch &rarr;</button>
+        </div>
+        <p class="revise-help">All notes above are sent with every new round and with the final batch, so earlier fixes are not lost.</p>
       </div>
     </div>
   </form>

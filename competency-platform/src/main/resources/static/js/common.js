@@ -77,6 +77,48 @@
     }
   });
 
+  /* Swipe a message left or right to close it (save messages, alerts) on every page.
+     The floating notices on employee pages have their own handler in employee.js. */
+  function setupSwipeClose(n) {
+    if (n.getAttribute('data-swipe-bound')) return;
+    n.setAttribute('data-swipe-bound', '1');
+    n.style.touchAction = 'pan-y';
+    var startX = null, startY = 0, dx = 0, pid = null;
+    n.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('button, a, input, select, textarea')) return;
+      startX = e.clientX; startY = e.clientY; dx = 0; pid = e.pointerId;
+      try { n.setPointerCapture(pid); } catch (err) { /* old browser */ }
+      n.style.transition = 'none';
+    });
+    n.addEventListener('pointermove', function (e) {
+      if (startX === null || e.pointerId !== pid) return;
+      dx = e.clientX - startX;
+      if (Math.abs(e.clientY - startY) > Math.abs(dx) + 20) return;
+      n.style.transform = 'translateX(' + dx + 'px)';
+      n.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / 220));
+    });
+    function end() {
+      if (startX === null) return;
+      startX = null;
+      if (Math.abs(dx) > 70) {
+        n.style.transition = 'transform .22s ease, opacity .22s ease';
+        n.style.transform = 'translateX(' + (dx > 0 ? 120 : -120) + 'vw)';
+        n.style.opacity = '0';
+        setTimeout(function () { n.hidden = true; n.style.display = 'none'; }, 230);
+      } else {
+        n.style.transition = 'transform .18s ease, opacity .18s ease';
+        n.style.transform = '';
+        n.style.opacity = '';
+      }
+    }
+    n.addEventListener('pointerup', end);
+    n.addEventListener('pointercancel', end);
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.flash-msg, .alert-ok, .alert.success, .alert.error, [data-swipe-close]').forEach(setupSwipeClose);
+  });
+
   document.addEventListener('change', function (e) {
     var sel = e.target.closest('[data-submit-on-change]');
     if (sel && sel.form) {

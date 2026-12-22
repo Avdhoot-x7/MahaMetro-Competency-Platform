@@ -70,6 +70,10 @@ public class ResultsController {
     @GetMapping("/me")
     public String mine(Principal principal, Model model) {
         Employee me = currentUser.get(principal);
+        if (!me.isAssessee()) {
+            // People who don't take tests (executives, admins) have no results of their own: an empty page helps no one.
+            return "redirect:/";
+        }
         Profile prof = profiles.build(me);
         ProfileSummary summary = summaryRepository.findById(me.getId()).orElse(null);
         model.addAttribute("employee", me);
@@ -210,6 +214,8 @@ public class ResultsController {
             out.add(new TestResultRow(a.getId(), t.getDisplayTitleEn(), a.getSubmittedAt() != null ? a.getSubmittedAt() : a.getStartedAt(),
                     a.getPercent(), t.getPassPercent(), a.getStatus(), t.getMaxItems()));
         }
+        out.sort(java.util.Comparator.comparing(TestResultRow::when,
+                java.util.Comparator.nullsLast(java.util.Comparator.<java.time.LocalDateTime>reverseOrder())));
         return out;
     }
 

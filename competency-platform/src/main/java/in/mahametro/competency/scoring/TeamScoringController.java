@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-/** Supervisor "Score my team" and HoD "Publish results" (replaces the old moderation console). */
+/** HoD "Approve ratings" (practical ratings pending HoD approval). The old "Score my team" page now redirects. */
 @Controller
 public class TeamScoringController {
 
@@ -22,6 +22,13 @@ public class TeamScoringController {
     private final ModerationService scope;
     private final EmployeeRepository employees;
     private final CurrentUser currentUser;
+
+    private in.mahametro.competency.development.LeaderWorkService leaderWork;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setLeaderWork(in.mahametro.competency.development.LeaderWorkService leaderWork) {
+        this.leaderWork = leaderWork;
+    }
 
     public TeamScoringController(TeamScoringService service, ModerationService scope,
                                  EmployeeRepository employees, CurrentUser currentUser) {
@@ -31,15 +38,11 @@ public class TeamScoringController {
         this.currentUser = currentUser;
     }
 
+    /** "Score my team" was removed: rating now happens in Rate practical on the My Team page. */
     @GetMapping("/team/scoring")
-    public String team(Principal principal, Model model) {
-        Employee me = currentUser.requireAny(principal, "team.rate", "team.view");
-        List<TeamScoringService.MemberRow> rows = service.team(me);
-        model.addAttribute("rows", rows);
-        model.addAttribute("toSend", rows.stream().filter(r -> r.rating() != null
-                && TeamRating.SCORED.equals(r.rating().getStatus())).count());
-        model.addAttribute("activeTab", "scoring");
-        return "team/scoring";
+    public String team(Principal principal) {
+        currentUser.requireAny(principal, "team.rate", "team.view");
+        return "redirect:/team#ratePractical";
     }
 
     @PostMapping("/team/scoring/{employeeId:\\d+}")
@@ -65,6 +68,7 @@ public class TeamScoringController {
         return "redirect:/team/scoring";
     }
 
+    /** HoD: practical ratings pending HoD approval, grouped by the supervisor who rated, most urgent first. */
     @GetMapping("/results-release")
     public String hod(@RequestParam(defaultValue = "") String dept, Principal principal, Model model) {
         Employee me = currentUser.requireAny(principal,
@@ -72,11 +76,47 @@ public class TeamScoringController {
         Set<String> allowed = scope.resolveAllowedDepartments(me);
         List<String> depts = allowed == null ? employees.findDistinctAssesseeDepartments() : List.copyOf(allowed);
         String selected = dept.isBlank() && allowed != null && !depts.isEmpty() ? depts.get(0) : dept;
-        model.addAttribute("groups", service.departmentGroups(me, selected));
+        model.addAttribute("groups", leaderWork == null ? List.of() : leaderWork.approvals(me, selected));
         model.addAttribute("departments", depts);
         model.addAttribute("selectedDept", selected);
         model.addAttribute("activeTab", "moderation");
         return "team/publish";
+    }
+
+    @PostMapping("/results-release/approve/{scoreId:\\d+}")
+    public String approve(@PathVariable Long scoreId, @RequestParam(defaultValue = "") String dept,
+                          Principal principal, RedirectAttributes redirect) {
+        Employee me = currentUser.requireAny(principal,
+                "department.view", "scoring.manual", "test.manage", "framework.manage", "access.manage");
+        try {
+            CompetencyScore cs = scope.approveRating(scoreId, me);
+            String who = employees.findById(cs.getEmployeeId()).map(Employee::getNameEn).orElse("the employee");
+            redirect.addFlashAttribute("successMsg", "Approved: " + who + ", " + cs.getCompetencyCode() + " "
+                    + cs.getScore().stripTrailingZeros().toPlainString() + "%. It now counts in their score.");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            redirect.addFlashAttribute("errorMsg", ex.getMessage());
+        }
+        return "redirect:/results-release?dept=" + java.net.URLEncoder.encode(dept, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @PostMapping("/results-release/approve-all")
+    public String approveAll(@RequestParam(defaultValue = "") String rater, @RequestParam(defaultValue = "") String dept,
+                             Principal principal, RedirectAttributes redirect) {
+        Employee me = currentUser.requireAny(principal,
+                "department.view", "scoring.manual", "test.manage", "framework.manage", "access.manage");
+        int n = 0;
+        if (leaderWork != null) {
+            for (var g : leaderWork.approvals(me, dept)) {
+                if (!g.raterEmpId().equals(rater)) continue;
+                for (var p : g.items()) {
+                    scope.approveRating(p.score().getId(), me);
+                    n++;
+                }
+            }
+        }
+        redirect.addFlashAttribute(n > 0 ? "successMsg" : "errorMsg",
+                n > 0 ? "Approved " + n + " rating(s). They now count in each person's score." : "Nothing waiting to approve.");
+        return "redirect:/results-release?dept=" + java.net.URLEncoder.encode(dept, java.nio.charset.StandardCharsets.UTF_8);
     }
 
     @PostMapping("/results-release/publish")

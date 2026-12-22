@@ -160,6 +160,11 @@ public class SecurityConfig {
         if (path.startsWith("/questions")) {
             return accessService.hasAny(id, "question.write", "question.approve", "question.manage", "access.manage");
         }
+        if (path.startsWith("/plans/training") || path.matches("/plans/\\d+.*") || path.startsWith("/practice/start")) {
+            // Personal deep links (one person's training page or plan) may have been saved by whoever used this
+            // browser before; land on Home instead of a "not found" page.
+            return false;
+        }
         if (path.startsWith("/dashboards/org")) {
             return accessService.hasAny(id, "org.view");
         }

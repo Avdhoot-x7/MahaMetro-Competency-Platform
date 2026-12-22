@@ -125,11 +125,26 @@ public class TestPaperService {
      */
     @Transactional
     public void buildPaper(AssessmentTest test, int count, long seed) {
+        buildPaper(test, count, seed, java.util.Set.of());
+    }
+
+    /**
+     * Same as {@link #buildPaper(AssessmentTest, int, long)} but avoids the given questions (used for a retest, so it
+     * does not repeat the first paper). Avoided questions are used only when the bank has too few others.
+     */
+    @Transactional
+    public void buildPaper(AssessmentTest test, int count, long seed, java.util.Set<Long> avoid) {
         Filter f = Filter.of(test);
         List<Object> args = new ArrayList<>();
         String w = where(f, args);
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT q.id AS id, COALESCE(q.sub_competency_code, q.competency_code) AS grp FROM question q WHERE "
                 + w + " ORDER BY q.exposure_count, q.id", args.toArray());
+        if (avoid != null && !avoid.isEmpty()) {
+            List<Map<String, Object>> fresh = rows.stream().filter(r -> !avoid.contains(((Number) r.get("id")).longValue())).toList();
+            if (fresh.size() >= count) {
+                rows = fresh;
+            }
+        }
         if (rows.size() < count) {
             throw new IllegalArgumentException("Only " + rows.size() + " approved exam questions match what you chose, but the test needs "
                     + count + ". Choose more areas, relax the filters, lower the number of questions, or add questions first.");
